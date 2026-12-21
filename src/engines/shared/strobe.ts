@@ -23,6 +23,8 @@ export class Stroboscope {
   /** revolutions per second as drawn */
   shownRevPerSec = 0;
   enabled = true;
+  /** while easing back onto the true angle: how far the drawing still is from it, rad */
+  private lag: number | null = null;
 
   /**
    * @param period the angle after which the mechanism repeats, rad (4 pi for a four-stroke)
@@ -41,17 +43,21 @@ export class Stroboscope {
     const revs = (simOmega / TAU) * ts; // rev/s as it would appear on screen
     const limit = this.enabled ? this.limit : Infinity;
     if (Math.abs(revs) <= limit) {
-      let err = wrapSigned(this.angle - simAngle, P);
+      // the difference is carried from frame to frame: measured afresh it would include the shaft's own motion, and never die away
+      let err = this.strobing ? (this.lag ?? wrapSigned(this.angle - simAngle, P)) : 0;
       if (this.strobing && Math.abs(err) > 0.03 && frame.dtReal > 0) {
         err *= Math.exp(-frame.dtReal / 0.1);
+        this.lag = err;
       } else {
         err = 0;
         this.strobing = false;
+        this.lag = null;
       }
       this.angle = (((simAngle + err) % P) + P) % P;
       this.shownRevPerSec = revs;
     } else {
       this.strobing = true;
+      this.lag = null;
       const a = Math.abs(revs);
       const shown = this.curve(a) * Math.sign(revs);
       this.shownRevPerSec = shown;

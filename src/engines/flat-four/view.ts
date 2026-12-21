@@ -113,6 +113,8 @@ export class FlatFourView implements EngineView {
   showCycle = true;
 
   private strobing = false;
+  /** while easing back onto the true angle: how far the drawing still is from it, rad */
+  private viewLag: number | null = null;
   private shownRevPerSec = 0;
   private thermalOn = false;
   private gasShared = makeGasShared();
@@ -456,18 +458,22 @@ export class FlatFourView implements EngineView {
     const revs = (sim.omega / TAU) * ts; // rev/s as it would appear on screen
     const limit = this.stroboscope ? 1.6 : Infinity;
     if (Math.abs(revs) <= limit) {
-      let err = wrapSigned(this.viewTheta - sim.theta, FOUR_PI);
+      // the difference is carried from frame to frame: measured afresh it would include the crank's own motion, and never die away
+      let err = this.strobing ? (this.viewLag ?? wrapSigned(this.viewTheta - sim.theta, FOUR_PI)) : 0;
       if (this.strobing && Math.abs(err) > 0.03 && frame.dtReal > 0) {
         // ease back onto the true angle
         err *= Math.exp(-frame.dtReal / 0.1);
+        this.viewLag = err;
       } else {
         err = 0;
         this.strobing = false;
+        this.viewLag = null;
       }
       this.viewTheta = (((sim.theta + err) % FOUR_PI) + FOUR_PI) % FOUR_PI;
       this.shownRevPerSec = revs;
     } else {
       this.strobing = true;
+      this.viewLag = null;
       const a = Math.abs(revs);
       const shown = (limit + 0.9 * Math.log(1 + (a - limit) / limit)) * Math.sign(revs);
       this.shownRevPerSec = shown;

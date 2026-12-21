@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ADDITION, Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
 
 /**
@@ -75,6 +75,16 @@ export function latheX(profile: [number, number][], segments = 48): THREE.Buffer
   );
   g.rotateZ(-Math.PI / 2);
   return dropDegenerate(g);
+}
+
+/**
+ * Give a solid back its edges. A lathe blends the normals of neighbouring
+ * faces even across a square corner, which on a large part makes a drum look
+ * like a ball; this keeps the blending only where faces meet at less than
+ * `angle` (rad).
+ */
+export function crisp(g: THREE.BufferGeometry, angle = 0.6): THREE.BufferGeometry {
+  return toCreasedNormals(g, angle);
 }
 
 /** Remove zero-area triangles (they appear where a lathe profile touches its axis). */

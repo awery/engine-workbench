@@ -820,6 +820,17 @@ p {
   background: rgba(25, 25, 25, 0.88);
   font-size: 11.5px;
 }
+/* no room for the table and the unfolded chart together: the table makes way (see shared/hudFit.ts) */
+.cycle-hud.hud-tight > .cycle-title,
+.cycle-hud.hud-tight > .cycle-row,
+.cycle-hud.hud-tight > .cycle-legend {
+  display: none;
+}
+.cycle-hud.hud-tight > .loco-meters {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 .cycle-title {
   margin-bottom: 6px;
   font-size: 11px;
@@ -1139,6 +1150,102 @@ p {
 }
 .pulse-tip .map-tip-row b {
   min-width: 54px;
+}
+
+/* cylinders, governor and the last forty seconds (built by the locomotive's view) */
+.loco-hud {
+  position: relative;
+  /* the four panels of the chart are small multiples of one kind of thing, a measured quantity: one series colour */
+  --series-1: #338ced;
+  --grid: #303030;
+  --axis: #474747;
+}
+.loco-hud .cycle-row {
+  grid-template-columns: 20px 132px 58px 50px;
+  height: 15px;
+}
+.loco-hud .cycle-bar {
+  height: 7px;
+}
+.loco-hud .cycle-cursor {
+  top: -2px;
+  height: 11px;
+}
+.loco-hud .cycle-row.dead .cycle-num,
+.loco-hud .cycle-row.dead .cycle-p {
+  color: var(--warning);
+}
+.loco-meters {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.loco-meter-row {
+  display: grid;
+  grid-template-columns: 62px 1fr 64px;
+  align-items: center;
+  gap: 8px;
+  height: 17px;
+}
+.loco-meter-name {
+  color: var(--text-2);
+}
+.loco-meter {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: #34363a;
+}
+.loco-meter-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--series-1);
+}
+.loco-meter-tick {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+  box-shadow: 0 0 0 1px rgba(15, 16, 18, 0.9);
+}
+.loco-meter-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.loco-line {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* a set point or a limit, not a series: dashed, in the secondary text colour */
+.loco-ref {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.loco-key {
+  margin-top: 2px;
+  padding-top: 5px;
+}
+.map-key.limit::before {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--text-2);
+}
+.loco-tip {
+  top: 20px;
+}
+.loco-tip .map-tip-row b {
+  min-width: 62px;
 }
 
 /* warning lights: only the lit ones show */
@@ -1922,7 +2029,8 @@ p {
 }
 .lever .control-value {
   color: var(--text-2);
-  white-space: nowrap;
+  /* a value may be given in two lines */
+  white-space: pre;
   text-align: center;
 }
 
@@ -1977,4 +2085,96 @@ p {
   .toast {
     animation: none;
   }
+}
+
+/* six units, manoeuvring meters and the indicator card (built by the marine engine's view) */
+.marine-hud {
+  /* as wide as a row of the table, so that the legend wraps under it */
+  width: 318px;
+  /* the card has one series, the loop, and a marker for the present moment */
+  --series-2: #e76624;
+}
+.marine-hud .cycle-row {
+  grid-template-columns: 12px 150px 58px 50px;
+  height: 16px;
+}
+/* each segment is as wide as the part of the turn it stands for */
+.marine-hud .cycle-seg {
+  flex: 1 1 0;
+}
+.cycle-seg.scavenge,
+.cycle-key.scavenge::before {
+  background: var(--intake);
+}
+.cycle-row[data-stroke='scavenge'] .cycle-seg.scavenge {
+  opacity: 1;
+}
+/* starting air is pushing this piston down */
+.marine-hud .cycle-row.air .cycle-seg.power,
+.cycle-key.air::before {
+  background: #e3ecf5;
+}
+.marine-hud .cycle-row.air .cycle-seg.power {
+  opacity: 1;
+}
+.marine-hud .cycle-legend {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.marine-hud .loco-meter-row {
+  grid-template-columns: 62px 1fr 78px;
+}
+.unit-pick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.unit-pick-label {
+  margin-right: 4px;
+  color: var(--text-2);
+}
+.unit-btn {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.unit-btn:hover,
+.unit-btn:focus-visible {
+  border-color: var(--text-2);
+  color: var(--text);
+  outline: none;
+}
+.unit-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+/* the area inside the loop is the work of one turn */
+.marine-hud .card-loop {
+  fill: rgba(51, 140, 237, 0.14);
+}
+.marine-hud .card-loop.stale {
+  opacity: 0.45;
+}
+.card-mark {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.card-figures {
+  margin-top: 5px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.marine-hud .map-tip {
+  top: 46px;
 }

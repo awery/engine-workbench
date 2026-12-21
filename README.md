@@ -2,13 +2,15 @@
 
 A workbench for understanding engines, in the browser. An engine stands on a test bench in 3D; you cut it open, watch the air, fuel, oil and exhaust move through it, read its gauges, and operate it yourself, including starting it, stalling it and breaking it.
 
-Three engines can be put on the bench:
+Five engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **cross-plane V8** car engine with fuel injection, a control unit and liquid cooling, on a test bed with a dynamometer;
-- a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft.
+- a **locomotive diesel**: a turbocharged four-stroke V12 driving a traction alternator, worked by notches from idle to full power;
+- a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
+- a **low-speed marine diesel**: a six-cylinder two-stroke crosshead engine as tall as a house, started on compressed air, reversible, and turning a ship's propeller directly.
 
-The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (radial, turbofan, locomotive and marine diesels, rocket) can follow.
+The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (radial, inline four, turbofan, turboprop, rocket) can follow.
 
 ## Running it
 
@@ -30,7 +32,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=v8-crossplane` or `?engine=turbojet`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=v8-crossplane`, `?engine=locomotive-diesel`, `?engine=turbojet` or `?engine=marine-two-stroke`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -64,6 +66,16 @@ The engine stands on a test bed, coupled to a **dynamometer**: that is the load,
 - **Cutaways**: a front corner sawn out, a cross section through both banks, a long section through crankshaft and dynamometer, the left bank's moving parts laid bare, and the timing chain.
 - **Faults**: a dead coil, a clogged injector, a vacuum leak, a weak fuel pump, low-octane fuel, a stuck thermostat, a broken belt, oil loss, a flat battery.
 
+### The locomotive diesel
+
+A diesel has no throttle plate and no spark: the governor moves the fuel racks, and the heat of compression lights the fuel. The engine stands coupled to its **traction alternator**, which feeds a bank of resistors in place of the traction motors.
+
+- **Start** it as on a locomotive: battery switch, control and fuel pump, hold the start switch on PRIME until the oil pressure is up, then START. With "Engine run" and "Generator field" on, the **throttle** has an idle position and eight notches; each notch asks the governor for a speed and the alternator for a power.
+- **The overlay** lists the twelve cylinders in firing order with their pressures, shows what the governor is doing (speed against the speed asked for, fuel rack against its limit, boost, air excess), and keeps a record of **the last 40 seconds**: pull the throttle open and watch the rack jump, the boost follow seconds later, and the power wait for the boost.
+- **Procedures** include a run through the notches, turbo lag and smoke with and without the fuel limiter, moving the injection timing, tripping the overspeed, and finding a dead cylinder from the exhaust temperatures.
+- **Cutaways**: a quarter cut, a cross section through both banks, the valve gear, a long section, one bank laid bare, the turbocharger, and the timing gears.
+- **Faults**: an injector stuck shut, a fouled turbocharger, a fouled intercooler, dead radiator fans, oil loss, a sticking fuel rack, weak batteries.
+
 ### The turbojet
 
 There are no strokes to follow here: the overlay shows pressure and temperature at each station along the engine instead, and the **compressor map** with the working point moving on it.
@@ -73,6 +85,18 @@ There are no strokes to follow here: the overlay shows pressure and temperature 
 - **Procedures** include a full power run, a failed start and the blow-out that clears the fuel, a relight in flight, and provoking a surge on purpose.
 - **Cutaways**: a quarter of the casings removed, a long section coloured by gas temperature, and sections through a compressor stage, the combustion chamber and the turbine.
 - **Faults**: dead igniters, a worn-out battery, a bleed valve stuck open or shut, compressor damage, intake icing, a failed tank pump, an oil leak.
+
+### The marine diesel
+
+Everything about this engine is slow and large: half a metre of bore, two metres of stroke, 127 turns a minute at full power. It is drawn at true speed, with two figures standing by it for scale. There is no gearbox and no clutch: the crankshaft turns the propeller, so to go astern the engine itself is stopped and started the other way round.
+
+- **Two strokes, no valves in the usual sense.** Near the bottom of its stroke the piston uncovers a ring of ports and air from the scavenge receiver sweeps up the cylinder, pushing the burned gas out through the one exhaust valve in the cover. Open **Scavenge ports** or **Cover and exhaust valve** in slow motion to watch it. The overlay shows where each of the six units is in its turn.
+- **Start** it: oil pump, jacket water and preheater (it is never started cold), fuel pumps, blowers on AUTO, turning gear out, main starting air valve open. Then hold **START**: air at 30 bar is let into each cylinder in turn and pushes the pistons round until the fuel lights. Every start takes a bite out of the air bottles.
+- **Manoeuvre** with the direction handle and the speed lever, whose positions are the telegraph orders from dead slow to sea speed. Going **astern**, the fuel cams are turned on the camshaft and the air distributor set over: watch the camshaft in the **Scavenge ports** view. The thrust arrow at the propeller and the ship's speed show what comes of it; forty-five thousand tonnes answer slowly ("Ship response" under **Conditions** hurries them).
+- **Indicator card.** Fold it open in the overlay: pressure in one cylinder against the position of its piston, as an engineer takes it. The area of the loop is the work of that cylinder.
+- **Procedures** include working up to sea speed, stopping and going astern, a crash stop with the starting air used as a brake, running without the auxiliary blowers, a dock trial with the ship moored, moving the injection timing, and finding a leaking exhaust valve from the pressures and exhaust temperatures of the six units.
+- **Cutaways**: a quarter cut, a cross section from bedplate to exhaust valve, the cover and exhaust valve, the scavenge ports, a long section, the running gear (crank, connecting rod, crosshead, piston rod), the turbocharger and air cooler, and the chain drive of the camshaft.
+- **Faults**: a leaking exhaust valve, a fuel pump cut out, a scavenge fire, a starting air leak, failed blowers, a failed jacket water pump, a fouled turbocharger. **Conditions** add the sea: its temperature, the load of the hull, a seaway that lifts the propeller out of the water.
 
 ## What is simulated
 
@@ -104,6 +128,29 @@ Known simplifications: the manifold pressure at idle reads a little low (about 9
 
 Reference figures at sea level, 15 °C: 320 kW (430 hp) at 5,900 rpm, 590 N·m between 4,000 and 4,600 rpm, a 650 rpm warm idle.
 
+### Locomotive diesel
+
+- **Cylinders**: all twelve integrated by crank angle, with compression ignition: the fuel is injected by a cam-driven pump, waits out an ignition delay that depends on the pressure and temperature it meets, then burns partly at once and partly as it mixes. Too little air for the fuel and the rest leaves as smoke.
+- **Turbocharger**: a turbine driven by the exhaust and a compressor on the same shaft, with its own inertia, which is where turbo lag comes from; an intercooler; manifolds that fill and empty.
+- **Governor**: holds the speed of each notch by moving the fuel racks, held back by a limiter that follows the boost pressure; an overspeed trip that stays out until it is reset.
+- **Load**: a traction alternator whose output is set by the notch and its field switch.
+- **Starting, oil, cooling**: batteries and starter, an electric pump that brings the oil pressure up before cranking, a low-oil shutdown, radiators with fans.
+
+Reference figures at sea level, 15 °C: 2,400 kW (3,220 hp) at 1,050 rpm in notch 8 with 2.3 bar of boost; idle at 450 rpm.
+
+### Marine two-stroke
+
+- **Cylinders**: six two-stroke cycles integrated by crank angle. Air comes in through ports the piston uncovers and gas leaves through the exhaust valve; how well the cylinder is swept depends on the pressure difference between scavenge and exhaust receivers, so an engine without enough air chokes on its own exhaust. Compression ignition as in the locomotive, with fuel cams that can be turned for running astern.
+- **Air**: scavenge and exhaust receivers, a turbocharger, an air cooler that works against the sea temperature, and two electric blowers in series with it for starting and low load.
+- **Governor**: a speed setting from the lever, the fuel index, limiters by speed (shaft torque) and by scavenge pressure, shut-downs for overspeed and for lost oil pressure.
+- **Starting air**: bottles, a compressor that refills them, a distributor that opens each cylinder's starting valve over the first part of its down stroke, and the reversing gear.
+- **Propeller and ship**: a fixed propeller whose thrust and torque depend on its speed and the ship's, a hull with resistance and a great deal of mass, a quay to be moored to, and waves.
+- **Auxiliaries**: oil and jacket water pumps, the preheater, the fuel pumps, and the heat that all of them carry to the sea.
+
+Reference figures, loaded ship in calm water: 9.5 MW at 127 rpm with 2.5 bar of scavenge pressure, about 140 bar at the end of compression and 180 bar peak, a little over 1,000 kN of thrust at 14 knots. Dead slow is 32 rpm.
+
+Known simplifications: one turbocharger serves all six cylinders through receivers at constant pressure; the exhaust cams are not shifted for running astern, where their timing comes out five degrees early; the propeller shaft is a few metres long where a ship's runs for tens of metres.
+
 ### Turbojet
 
 - **Compressor**: a map of pressure ratio and efficiency against flow and speed, with a surge line that moves with the bleed valve, blade damage and intake icing.
@@ -132,7 +179,9 @@ src/
   engines/
     index.ts       the list of engines
     shared/        what engines have in common: rig building, thermal colours,
-                   the stroboscope, the cylinder-gas shader, the sound worklet's plumbing
+                   the stroboscope, the cylinder-gas shaders, the sound worklet's plumbing,
+                   and for the two diesels diesel.ts (a compression-ignition cylinder)
+                   and turbo.ts (a turbocharger)
     flat-four/     the first engine
       sim.ts         the simulation
       model/         geometry of every part, built in code
@@ -144,6 +193,9 @@ src/
     v8/            the same layout; its view adds the firing-order and exhaust-pulse overlay
     turbojet/      the same layout, with cycle.ts (the gas-turbine cycle and compressor map)
                    and a gas-path overlay in place of the stroke display
+    locomotive/    the same layout; its overlay adds the governor's meters and a record
+                   of the last 40 seconds
+    marine/        the same layout; its overlay adds the manoeuvring meters and the indicator card
 test/              geometry and behaviour tests, one pair of files per engine
 scripts/           the calibration reports
 ```
@@ -160,9 +212,9 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-The engines marked "Planned" in the Engine tab (radial, inline four, locomotive diesel, turbofan, turboprop, marine two-stroke, rocket) are placeholders for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller.
+The engines marked "Planned" in the Engine tab (radial, inline four, turbofan, turboprop, rocket) are placeholders for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, and the gas shader for piston engines.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, and `DieselCylinder` and `Turbocharger`, on which both diesels are built.
 
 Things worth copying from the existing engines:
 
