@@ -147,10 +147,15 @@ export function blowerMotorGeometry(): THREE.BufferGeometry {
 
 // ───────────────────────────── the ship round the engine ─────────────────────────────
 
+/** How far above the bench's floor whatever stands on it begins, m. */
+const FLOOR_GAP = 0.004;
+
 export function tankTopGeometry(): THREE.BufferGeometry {
   const T = L.TANK_TOP;
-  const h = Y.tankTop - Y.floor;
-  return box(T.x1 - T.x0, h, T.z1 - T.z0).translate((T.x0 + T.x1) / 2, Y.floor + h / 2, (T.z0 + T.z1) / 2);
+  // a hair above the bench's floor: seen from inside through a cut, an underside level with the floor flickers
+  const y0 = Y.floor + FLOOR_GAP;
+  const h = Y.tankTop - y0;
+  return box(T.x1 - T.x0, h, T.z1 - T.z0).translate((T.x0 + T.x1) / 2, y0 + h / 2, (T.z0 + T.z1) / 2);
 }
 
 /** The bearing that carries the shaft where it leaves the hull. */
@@ -162,8 +167,9 @@ export function sternBearingGeometry(): THREE.BufferGeometry {
     [Z.stern + 0.35, 0.42],
     [Z.stern + 0.35, r],
   ]);
-  const h = -0.38 - Y.floor;
-  return merge([ring, box(1.0, h, 0.5).translate(0, Y.floor + h / 2, Z.stern), box(1.6, 0.12, 0.5003).translate(0, Y.floor + 0.06, Z.stern)]);
+  const y0 = Y.floor + FLOOR_GAP;
+  const h = -0.38 - y0;
+  return merge([ring, box(1.0, h, 0.5).translate(0, y0 + h / 2, Z.stern), box(1.6, 0.12, 0.5003).translate(0, y0 + 0.06, Z.stern)]);
 }
 
 /** The gallery along the camshaft side, from which the fuel pumps are reached. */

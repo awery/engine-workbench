@@ -9,7 +9,8 @@ import * as L from './layout';
  * the batteries. True metres.
  */
 
-const FL = L.FLOOR;
+/** the foot of everything that stands on the floor */
+const FL = L.FLOOR + L.FLOOR_GAP;
 
 // ───────────────────────────── skid ─────────────────────────────
 

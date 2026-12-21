@@ -171,6 +171,8 @@ export const FRONT_COVER = { z0: FRAME.half, z1: FRAME.half + 0.11 };
 // ───────────────────────────── the rest of the plant ─────────────────────────────
 
 export const FLOOR = -1.0;
+/** Whatever stands on the floor begins this far above it, m: seen from inside through a cut, an underside level with the floor flickers. */
+export const FLOOR_GAP = 0.003;
 export const RAIL = { x: 0.56, w: 0.2, top: FRAME.base, z0: -2.95, z1: 1.56 };
 export const ALTERNATOR = { z0: -2.55, z1: -1.62, r: 0.6, wall: 0.07, rotorR: 0.45, exciter: -2.86, box: { y: 0.66, w: 0.5, h: 0.16, d: 0.42, z: -2.1 } };
 export const OIL_COOLER = { x: 0.67, y: -0.12, r: 0.11, z0: 0.1, z1: 1.2 };
@@ -185,7 +187,9 @@ export const FAN_Z = [RADIATOR.z0 + 0.58, RADIATOR.z1 - 0.58];
 export const LOAD_BANK = { x0: -2.4, x1: -1.45, z0: -2.7, z1: -1.3, y1: 0.75, fanR: 0.36 };
 export const BATTERY = { x0: -2.1, x1: -1.45, z0: -1.0, z1: -0.1, y1: -0.42 };
 export const TANK = { x0: 1.3, x1: 2.2, z0: -0.9, z1: 2.2, y1: -0.28, wall: 0.012 };
-export const TANK_FUEL = { floor: FLOOR + 0.06 + TANK.wall, fullHeight: TANK.y1 - FLOOR - 0.06 - 2 * TANK.wall - 0.03 };
+/** the fuel stands a hair above the tank's inside bottom, for the same reason */
+const FUEL_FLOOR = FLOOR + FLOOR_GAP + 0.06 + TANK.wall + 0.002;
+export const TANK_FUEL = { floor: FUEL_FLOOR, fullHeight: TANK.y1 - TANK.wall - 0.03 - FUEL_FLOOR };
 export const TRANSFER_PUMP = v3(1.12, -0.72, -0.55);
 export const FIGURE = v3(1.3, FLOOR, -2.25);
 

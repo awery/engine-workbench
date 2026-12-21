@@ -193,6 +193,13 @@ const seaSpeed: Checklist = {
       },
     },
     {
+      text: 'Jacket preheater OFF',
+      detail: 'At dead slow the engine makes too little heat to keep its own jackets warm, so the preheater stayed on. From half ahead up it heats its water itself, and before long it will need the cooler instead. The preheater would cut out on its own thermostat anyway; switched off, it stays off.',
+      controls: ['preheat'],
+      done: (s) => i(s).preheat < 0.5,
+      auto: (api) => api.set('preheat', 0),
+    },
+    {
       text: `Speed lever to sea speed (${RATED_RPM} rpm)`,
       detail: 'Now the engine waits for two things at once: the ship, and its own turbocharger. More fuel makes more exhaust, the turbine spins the compressor faster, the scavenge pressure rises, and only then does the limiter allow more fuel. Speed up "Ship response" under Conditions if you are in a hurry.',
       controls: ['lever', 'shipRate'],

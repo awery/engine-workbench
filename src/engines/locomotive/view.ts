@@ -376,7 +376,8 @@ export class LocomotiveView implements EngineView {
     const at = this.rig.output.getWorldPosition(this.scratch);
     const cutAway = cut.cuts('fixture') && cut.isRemoved(at);
     const show = this.showOutput && sim.loadPower > 5e3 && !cutAway;
-    this.outputText.style.display = show ? '' : 'none';
+    // hide the object, not the element: the label renderer sets the element's display itself on every frame
+    this.outputLabel.visible = show;
     if (!show) return;
     const text = `${formatValue(sim.loadPower, 'power', units)} · ${formatValue(sim.altVolts, 'voltage', units, 0)} · ${formatValue(sim.altAmps, 'current', units, 0)}`;
     if (this.outputText.textContent !== text) this.outputText.textContent = text;
