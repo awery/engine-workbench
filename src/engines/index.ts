@@ -1,5 +1,6 @@
 import type { EngineDefinition } from '../core/types';
 import { flatFour } from './flat-four';
+import { inlineFour } from './inline-four';
 import { locomotive } from './locomotive';
 import { marine } from './marine';
 import { radial } from './radial';
@@ -32,10 +33,7 @@ export const ENGINES: EngineDefinition[] = [
   flatFour,
   radial,
   v8,
-  planned('inline-four-car', 'Inline-four car engine', 'automotive', 'Water-cooled, fuel-injected, twin overhead camshafts, with a clutch and a dynamometer brake as the load.', [
-    ['Layout', '4 cylinders in line, 16 valves, liquid-cooled'],
-    ['To explore', 'Injection and ignition maps, variable valve timing, cooling circuit, turbocharger'],
-  ]),
+  inlineFour,
   locomotive,
   turbojet,
   turbofan,

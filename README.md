@@ -4,18 +4,19 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Eight engines can be put on the bench:
+Nine engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
 - a **cross-plane V8** car engine with fuel injection, a control unit and liquid cooling, on a test bed with a dynamometer;
+- a **turbocharged inline four** of the kind most cars now carry: two litres, direct injection, a camshaft that shifts its own timing, and a clutch to a dynamometer that can also play the part of the car;
 - a **locomotive diesel**: a turbocharged four-stroke V12 driving a traction alternator, worked by notches from idle to full power;
 - a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
 - a **two-spool turbofan** of the kind airliners fly on: a big fan on one shaft, the core on another, most of the thrust from air that never burns, and a thrust reverser;
 - a **free-turbine turboprop**: a small reverse-flow gas generator whose exhaust drives a separate power turbine, a two-stage planetary gearbox and a four-bladed propeller that governs, reverses and feathers;
 - a **low-speed marine diesel**: a six-cylinder two-stroke crosshead engine as tall as a house, started on compressed air, reversible, and turning a ship's propeller directly.
 
-The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (an inline four, a rocket) can follow.
+The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (a rocket) can follow.
 
 ## Running it
 
@@ -37,7 +38,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=locomotive-diesel`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop` or `?engine=marine-two-stroke`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop` or `?engine=marine-two-stroke`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -82,6 +83,19 @@ The engine stands on a test bed, coupled to a **dynamometer**: that is the load,
 - **Procedures** include a power run that sweeps the speed at full throttle, a load that lugs the engine down until it stalls, an experiment with the spark timing until the engine knocks, and finding a dead cylinder from the gauges.
 - **Cutaways**: a front corner sawn out, a cross section through both banks, a long section through crankshaft and dynamometer, the left bank's moving parts laid bare, and the timing chain.
 - **Faults**: a dead coil, a clogged injector, a vacuum leak, a weak fuel pump, low-octane fuel, a stuck thermostat, a broken belt, oil loss, a flat battery.
+
+### The turbocharged inline four
+
+Two litres in four cylinders: a turbocharger blows the cylinders full, so that the small engine pulls like a much larger one when asked and burns little fuel when not. It stands on the same kind of test bed, but behind a **clutch** this time, and the dynamometer has a fourth mode: ROAD makes it a 1450 kg car in six gears.
+
+- **Start** it with the key, as the V8. The control unit holds the boost back until the engine is warm.
+- **Turbo lag.** Floor the pedal at 1800 rpm and the torque comes in two parts: at once what the engine can draw in by itself, then, over two or three seconds, the rest as the exhaust spins the turbocharger up. The overlay's **compressor map** shows the working point climbing towards the surge line; lift off with the diverter valve failed and watch it thrown back across it.
+- **Cam timing.** A phaser turns the intake camshaft against its sprocket, up to 50 degrees. The overlay's **control unit maps** show the advance it looks up from speed and load, with the spark advance and the boost it asks for; "Intake cam" under **Calibration** overrides it, and the cam timing procedure measures what each setting is worth.
+- **Clutch.** In ROAD mode move off from rest as in a car: clutch down, first gear, a little pedal, let the clutch up. Too little pedal and it stalls, too much and the clutch slips and heats. The 0–100 km/h time is measured for you.
+- **The overlay** lists the four cylinders in firing order, 1-3-4-2, and folds open the compressor map, the control unit's maps, or the exhaust pulses ahead of the turbine.
+- **Procedures** include a warm-up, a power run, turbo lag, the cam timing experiment and pulling away through the gears.
+- **Cutaways**: a quarter cut, a cross section through cylinder 1 and its valves, a long section through crankshaft, clutch and dynamometer, the turbocharger sawn through, and the timing chain with the cam phaser.
+- **Faults**: a wastegate stuck shut, a split charge-air hose, a failed diverter valve, a stuck cam phaser, a dead coil, low-octane fuel, a worn clutch, a thermostat stuck open, oil loss, a flat battery.
 
 ### The locomotive diesel
 
@@ -182,6 +196,19 @@ Known simplifications: one manifold state serves all nine cylinders; the simulat
 
 Reference figures at sea level, 15 °C: 320 kW (430 hp) at 5,900 rpm, 590 N·m between 4,000 and 4,600 rpm, a 650 rpm warm idle.
 
+### Turbocharged inline four
+
+- **Cylinders**: all four integrated by crank angle as in the V8, with four valves each, fuel sprayed straight into the cylinder during the intake stroke (its evaporation cools the charge; a cold engine still loses some to the walls), the intake valve timing moved by the cam phaser, and an autoignition integral that knocks sooner the more boost and the hotter the charge.
+- **Turbocharger**: the shared turbine and compressor, with a compressor map whose speed lines turn over at the surge line; a wastegate the control unit opens to hold the boost it wants; a diverter valve that lets the charge round again when the throttle shuts; an air-to-air intercooler and a charge pipe that can split.
+- **Fuel**: an in-tank pump at 5 bar, a cam-driven high-pressure pump and a rail held between 45 and 220 bar.
+- **Control unit**: as in the V8, and also the boost target and wastegate, the cam advance from a map, an overboost cut, knock retard that takes boost away as well as spark, and fault codes for each of these.
+- **Clutch and load**: a dry single-plate clutch with its torsional damper, which slips, heats and fades when hot; the dynamometer as for the V8, or a car with six gears, rolling resistance and air drag.
+- **Cooling, oil and electrics**: as in the V8; the turbocharger shaft is fed from the engine's oil.
+
+Reference figures at sea level, 15 °C: 179 kW (240 hp) at 6,000 rpm, 395 N·m at 3,500 rpm and over 375 from 2,500 to 4,000, 1.2 bar of boost, a 760 rpm warm idle; in ROAD mode, 0 to 100 km/h in about 6.4 s.
+
+Known simplifications: the four cylinders share one intake manifold state; the gearbox is its ratios alone, with no shift time or driveline wind-up.
+
 ### Locomotive diesel
 
 - **Cylinders**: all twelve integrated by crank angle, with compression ignition: the fuel is injected by a cam-driven pump, waits out an ignition delay that depends on the pressure and temperature it meets, then burns partly at once and partly as it mixes. Too little air for the fuel and the rest leaves as smoke.
@@ -258,8 +285,8 @@ src/
     index.ts       the list of engines
     shared/        what engines have in common: rig building, thermal colours,
                    the stroboscope, the cylinder-gas shaders, the sound worklet's plumbing,
-                   for the two diesels diesel.ts (a compression-ignition cylinder)
-                   and turbo.ts (a turbocharger), and for the three gas turbines
+                   for the two diesels diesel.ts (a compression-ignition cylinder),
+                   turbo.ts (a turbocharger, also the inline four's), for the three gas turbines
                    gasTurbine.ts (the thermodynamics), blading.ts and gasColor.ts
     flat-four/     the first engine
       sim.ts         the simulation
@@ -272,6 +299,8 @@ src/
     radial/        the same layout; params.ts works out the articulated rods, and model/
                    adds the supercharger section and a test stand with tank, firewall and battery
     v8/            the same layout; its view adds the firing-order and exhaust-pulse overlay
+    inline-four/   the same layout, with ecu.ts (the control unit's maps); its overlay adds
+                   the compressor map, and its test bed a clutch and a car in six gears
     turbojet/      the same layout, with cycle.ts (the gas-turbine cycle and compressor map)
                    and a gas-path overlay in place of the stroke display
     turbofan/      the same layout as the turbojet; its cycle carries two shafts and two streams,
@@ -297,9 +326,9 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-The engines marked "Planned" in the Engine tab (inline four, rocket) are placeholders for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship.
+The engine marked "Planned" in the Engine tab (a rocket) is a placeholder for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder` and `Turbocharger`, on which both diesels are built, and the thermodynamics, blade rows and gas colours the three gas turbines share.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, and the thermodynamics, blade rows and gas colours the three gas turbines share.
 
 Things worth copying from the existing engines:
 

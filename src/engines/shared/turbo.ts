@@ -34,6 +34,20 @@ export interface TurboSpec {
   loss: number;
   /** flaps behind the compressor that stop air running back through it */
   nonReturn: boolean;
+  /**
+   * Flow at the surge line as a share of the flow at the same speed's design point: 0.6
+   * when left out. A compressor for a car engine, which must work over a much wider range
+   * of flows, has its surge line further to the left (with a flatter curve to match).
+   */
+  surgeFlow?: number;
+  /**
+   * How far (as a share of the peak head) the pressure may rise past the top of a speed line
+   * before the air runs back: across that band the wheel still passes its peak flow, so that
+   * the pulses of a few cylinders do not tip it into surge. If the engine takes less than that
+   * flow, the pressure goes on rising out of the band and the compressor surges all the same.
+   * 0 when left out: the air runs back as soon as the peak is passed.
+   */
+  stallBand?: number;
 }
 
 const K_AIR = 0.2857;
@@ -68,14 +82,33 @@ export class Turbocharger {
 
   private headDesign: number;
   private c0Design: number;
+  private phiSurge: number;
+  private headA: number;
 
   constructor(readonly spec: TurboSpec) {
     this.headDesign = Math.pow(spec.prDesign, K_AIR) - 1;
+    this.phiSurge = spec.surgeFlow ?? PHI_SURGE;
+    // the curve still passes through the design point
+    this.headA = spec.surgeFlow === undefined ? HEAD_A : (HEAD_MAX - 1) / ((1 - this.phiSurge) * (1 - this.phiSurge));
     this.c0Design = Math.sqrt(2 * CP_GAS * spec.turbineT * (1 - Math.pow(1 / spec.turbinePr, K_GAS)));
   }
 
   get rpm(): number {
     return this.omega * 9.549297;
+  }
+
+  /** For drawing the compressor map: the pressure ratio at a speed (share of design speed) and a flow (kg/s of sea-level air), or NaN left of the surge line. */
+  ratioAt(U: number, flow: number): number {
+    const x = flow / this.spec.flowDesign - this.phiSurge * U;
+    if (x < 0) return NaN;
+    const head = HEAD_MAX * U * U - this.headA * x * x;
+    return head > 0 ? Math.pow(1 + head * this.headDesign, 1 / K_AIR) : NaN;
+  }
+
+  /** The pressure ratio on the surge line at a flow (kg/s of sea-level air). */
+  surgeRatio(flow: number): number {
+    const U = flow / this.spec.flowDesign / this.phiSurge;
+    return Math.pow(1 + HEAD_MAX * U * U * this.headDesign, 1 / K_AIR);
   }
 
   reset(T: number): void {
@@ -109,9 +142,14 @@ export class Turbocharger {
     const have = HEAD_MAX * u2;
     let flow: number;
     if (need <= have) {
-      flow = (PHI_SURGE * U + Math.sqrt((have - need) / HEAD_A)) * s.flowDesign * dens;
+      flow = (this.phiSurge * U + Math.sqrt((have - need) / this.headA)) * s.flowDesign * dens;
       this.surging = false;
       this.margin = u2 > 1e-4 ? Math.min(1, (have - need) / have) : 1;
+    } else if (need < have * (1 + (s.stallBand ?? 0))) {
+      // a pulse just past the peak: the air still goes forward
+      flow = this.phiSurge * U * s.flowDesign * dens;
+      this.surging = false;
+      this.margin = 0;
     } else {
       // more than the wheel can hold: the air runs back through it
       flow = s.nonReturn ? 0 : -0.3 * s.flowDesign * dens * Math.sqrt(Math.min(1, need - have));

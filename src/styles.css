@@ -1227,6 +1227,66 @@ p {
   min-width: 54px;
 }
 
+/* ── inline four: firing order, compressor map, control unit maps and exhaust pulses (built by its view) ── */
+.i4-hud {
+  position: relative;
+  /* series colours of the charts: categorical slots 1 and 2 for a dark surface, as on the other displays */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --grid: #303030;
+  --axis: #474747;
+}
+/* the rows as wide as the charts, so the display keeps its width when a chart unfolds */
+.i4-hud .cycle-row {
+  grid-template-columns: 26px 112px 82px 54px;
+}
+.i4-hud .gas-map .cycle-legend {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.i4-hud .gas-map .i4-legend-2 {
+  margin-top: 3px;
+  padding-top: 0;
+  border-top: 0;
+}
+.i4-readout {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* what is asked for, not a series: a ring and a dashed line in the secondary text colour */
+.i4-asked {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+}
+.i4-intake {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.map-key.i4-ring::before {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--text-2);
+  border-radius: 50%;
+}
+.map-key.i4-exhaust::before {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--series-2);
+}
+.i4-hud .map-tip-row i.speed {
+  border-top: 1px solid #5d6168;
+}
+.i4-tip .map-tip-row b {
+  min-width: 52px;
+}
+/* ── end inline four ── */
+
 /* cylinders, governor and the last forty seconds (built by the locomotive's view) */
 .loco-hud {
   position: relative;
