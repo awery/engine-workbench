@@ -6,7 +6,7 @@ import type { Quantity, UnitSystem } from './types';
  *   force: N · power: W · torque: N m · speed, velocity: m/s (shown as km/h or knots, and as m/s or ft/s)
  *   fuelFlow: kg/s of aviation gasoline
  *   volumeFlow: litres/s · massFlow, gramFlow, fuelMassFlow: kg/s (shown as kg/s, g/s and kg/h)
- *   volume: litres · voltage: V · current: A · percent: 0..1
+ *   volume, smallVolume: litres (smallVolume shown as mL or fl oz) · voltage: V · current: A · percent: 0..1
  *   angle: degrees · ratio: plain number · altitude: m
  */
 
@@ -84,6 +84,10 @@ const TABLE: Record<Quantity, Record<UnitSystem, UnitDef>> = {
   volume: {
     metric: { unit: 'L', to: (v) => v, decimals: 1 },
     imperial: { unit: 'US gal', to: (v) => v / 3.78541, decimals: 1 },
+  },
+  smallVolume: {
+    metric: { unit: 'mL', to: (v) => v * 1000, decimals: 0 },
+    imperial: { unit: 'fl oz', to: (v) => (v * 1000) / 29.5735, decimals: 1 },
   },
   voltage: {
     metric: { unit: 'V', to: (v) => v, decimals: 1 },

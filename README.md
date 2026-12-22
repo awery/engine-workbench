@@ -2,15 +2,16 @@
 
 A workbench for understanding engines, in the browser. An engine stands on a test bench in 3D; you cut it open, watch the air, fuel, oil and exhaust move through it, read its gauges, and operate it yourself, including starting it, stalling it and breaking it.
 
-Five engines can be put on the bench:
+Six engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
+- a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
 - a **cross-plane V8** car engine with fuel injection, a control unit and liquid cooling, on a test bed with a dynamometer;
 - a **locomotive diesel**: a turbocharged four-stroke V12 driving a traction alternator, worked by notches from idle to full power;
 - a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
 - a **low-speed marine diesel**: a six-cylinder two-stroke crosshead engine as tall as a house, started on compressed air, reversible, and turning a ship's propeller directly.
 
-The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (radial, inline four, turbofan, turboprop, rocket) can follow.
+The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (inline four, turbofan, turboprop, rocket) can follow.
 
 ## Running it
 
@@ -32,7 +33,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=v8-crossplane`, `?engine=locomotive-diesel`, `?engine=turbojet` or `?engine=marine-two-stroke`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=locomotive-diesel`, `?engine=turbojet` or `?engine=marine-two-stroke`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -55,6 +56,18 @@ What follows applies to every engine; the examples are from the flat-four. Each 
 **Temperatures.** "Temperature colours" repaints every part by its temperature (dark is cold, bright is hot).
 
 Sound starts with your first click on the page. The speaker button mutes it.
+
+### The nine-cylinder radial
+
+Nine cylinders in a star work on one crank throw: cylinder 1's master rod carries the other eight link rods on its flange. Because the number is odd, the firing can skip every other cylinder round the star, 1-3-5-7-9-2-4-6-8, and still come out even: a pulse every 80 degrees. The exhaust stacks feed a collector ring with its outlet at the bottom, so the pulses of the top cylinders arrive late and unevenly spaced: that is the radial's lope, and it is what you hear.
+
+- **Start** it as the ground crew of a bush plane would: magnetos off, pull the propeller through, fuel selector on, wobble pump to 4 or 5 psi, prime (the primer sprays into the blower case and the impeller spreads it to all nine cylinders), mixture AUTO RICH, magnetos BOTH, then hold the starter on **START + BOOST**. At cranking speed the magnetos give too feeble a spark; the booster coil sends a shower of sparks to the rear plugs until the engine catches.
+- **Hydraulic lock.** While the engine stands, oil seeps past the rings into the cylinders that hang below the crankcase ("Stood for" under **Conditions**). After two days cylinder 5 holds so much that its piston cannot come up. Pulled through by hand, the propeller stops dead; cranked on the starter, the engine stops, and driven hard enough a rod bends. Drain the lower cylinders to clear it.
+- **The overlay** lists the nine cylinders in firing order with their pressures.
+- **Propeller.** The lever sets the speed the governor holds: engine oil pushes the blades to fine pitch, counterweights on their roots swing them to coarse. "Propeller pitch" under **Conditions** sets the blade angle by hand instead. At 2,300 rpm the blade tips are close to the speed of sound.
+- **Procedures** include the start, a warm-up with the magneto and propeller checks and a dead-cut check, the shutdown, clearing a hydraulic lock, and an over-primed engine.
+- **Cutaways**: a section through the plane of the cylinders, a quarter cut, a long section along the crankshaft, the supercharger section seen from behind, and the cam ring.
+- **Faults**: oil in cylinder 5, either magneto dead, a live magneto whose earth lead has broken, a fouled plug, a bent push rod, carburettor icing, low-octane fuel, an oil leak, a flat battery.
 
 ### The cross-plane V8
 
@@ -115,6 +128,20 @@ Each engine is a physical model, not an animation with numbers attached.
 Reference figures from the model at sea level, 15 °C: 176 hp at 2,700 rpm and full throttle, about 3.8 kN of static thrust, a 700 rpm idle, a 50 rpm drop on one magneto at 1,800 rpm.
 
 Known simplifications: the manifold pressure at idle reads a little low (about 9.5 inHg where a real engine shows 10 to 12); the four cylinders share one manifold state; fuel is drawn green rather than its real blue so that it can be told from the air; the thermal model can be sped up ("Thermal speed") so that warming up does not take ten minutes.
+
+### Nine-cylinder radial
+
+- **Cylinders**: all nine integrated by crank angle as in the flat-four. The link rods hinge on the master rod's flange, off the crank pin's centre, so no two cylinders move quite alike: top dead centre falls up to four degrees from where the star would put it, and the compression ratio runs from 5.8 to 6.2 : 1.
+- **Supercharger**: an impeller geared at ten times crank speed raises the manifold pressure above the outside air, 36.5 inHg at take-off, heats the charge and takes power from the crankshaft.
+- **Induction**: an updraught carburettor with automatic mixture control and an enrichment valve that adds fuel in AUTO RICH above 30 inHg, a primer, a wobble pump and an engine-driven fuel pump, carburettor icing, and carb heat from a muff on the exhaust.
+- **Ignition**: two magnetos, one for the front plugs and one for the rear, and a booster coil for starting.
+- **Oil**: a dry sump with its own tank, a pump, and oil that drains into the lower cylinders while the engine stands, which is where hydraulic locks and bent rods come from.
+- **Heat**: head, exhaust and oil temperatures. The heads are cooled by the air the propeller drives between the fins, as much as the cowl flaps let through.
+- **Propeller**: the blade-element model of the flat-four, with counterweight constant-speed pitch change.
+
+Reference figures at sea level, 15 °C: 459 hp at 2,300 rpm and 36.5 inHg, 395 hp at 2,200 rpm and 33.5 inHg, about 9.9 kN of static thrust, a 620 rpm idle with the throttle closed, a drop of 65 rpm on either magneto at 1,750 rpm.
+
+Known simplifications: one manifold state serves all nine cylinders; the simulated blades are a quarter wider than those drawn, which is what it takes to match the published thrust.
 
 ### Cross-plane V8
 
@@ -190,6 +217,8 @@ src/
       spec.ts        controls, gauges, warning lights and faults, as data
       checklists.ts  procedures, each step able to check and to perform itself
       partsInfo.ts   what each part is and does
+    radial/        the same layout; params.ts works out the articulated rods, and model/
+                   adds the supercharger section and a test stand with tank, firewall and battery
     v8/            the same layout; its view adds the firing-order and exhaust-pulse overlay
     turbojet/      the same layout, with cycle.ts (the gas-turbine cycle and compressor map)
                    and a gas-path overlay in place of the stroke display
@@ -212,9 +241,9 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-The engines marked "Planned" in the Engine tab (radial, inline four, turbofan, turboprop, rocket) are placeholders for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship.
+The engines marked "Planned" in the Engine tab (inline four, turbofan, turboprop, rocket) are placeholders for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, and `DieselCylinder` and `Turbocharger`, on which both diesels are built.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which both aircraft engines turn, and `DieselCylinder` and `Turbocharger`, on which both diesels are built.
 
 Things worth copying from the existing engines:
 

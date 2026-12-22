@@ -35,8 +35,10 @@ function lever(spec: ControlSpec, bench: Workbench): Widget {
     value,
   );
   let current = spec.default;
+  const step = spec.step ?? 0.01;
+  // a lever with a few detents moves one detent at a time
+  const nudge = Math.max(step, (max - min) / 50);
   const set = (v: number) => {
-    const step = spec.step ?? 0.01;
     v = Math.min(max, Math.max(min, Math.round(v / step) * step));
     current = v;
     bench.setInput(spec.id, v);
@@ -57,10 +59,9 @@ function lever(spec: ControlSpec, bench: Workbench): Widget {
     if (track.hasPointerCapture(e.pointerId)) fromPointer(e);
   });
   track.addEventListener('keydown', (e) => {
-    const big = (max - min) / 10;
-    const small = (max - min) / 50;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') set(current + small);
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(current - small);
+    const big = Math.max(step, (max - min) / 10);
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') set(current + nudge);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(current - nudge);
     else if (e.key === 'PageUp') set(current + big);
     else if (e.key === 'PageDown') set(current - big);
     else if (e.key === 'Home') set(min);
@@ -71,7 +72,7 @@ function lever(spec: ControlSpec, bench: Workbench): Widget {
   track.addEventListener(
     'wheel',
     (e) => {
-      set(current - Math.sign(e.deltaY) * ((max - min) / 50));
+      set(current - Math.sign(e.deltaY) * nudge);
       e.preventDefault();
     },
     { passive: false },

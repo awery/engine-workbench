@@ -2,6 +2,7 @@ import type { EngineDefinition } from '../core/types';
 import { flatFour } from './flat-four';
 import { locomotive } from './locomotive';
 import { marine } from './marine';
+import { radial } from './radial';
 import { turbojet } from './turbojet';
 import { v8 } from './v8';
 
@@ -27,10 +28,7 @@ const planned = (id: string, name: string, category: EngineDefinition['category'
 
 export const ENGINES: EngineDefinition[] = [
   flatFour,
-  planned('radial-nine', 'Nine-cylinder radial', 'aircraft-piston', 'Cylinders in a star round a single crank throw, with a master rod and a supercharger. The classic big aircraft engine.', [
-    ['Layout', '9 cylinders, single row, air-cooled'],
-    ['To explore', 'Master and link rods, cam ring, supercharger, hydraulic lock'],
-  ]),
+  radial,
   v8,
   planned('inline-four-car', 'Inline-four car engine', 'automotive', 'Water-cooled, fuel-injected, twin overhead camshafts, with a clutch and a dynamometer brake as the load.', [
     ['Layout', '4 cylinders in line, 16 valves, liquid-cooled'],

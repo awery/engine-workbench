@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { runChecklistHeadless } from '../src/core/script';
 import type { Checklist } from '../src/core/types';
 import { checklists } from '../src/engines/turbojet/checklists';
@@ -10,6 +10,9 @@ import { EGT_LIMIT, EGT_START_LIMIT } from '../src/engines/turbojet/spec';
  * mistakes have their consequences, and every fault shows its symptoms.
  * Set SIM_VERBOSE=1 to print the figures behind each check.
  */
+
+// with the whole suite running in parallel, the longest of these can take more than the default 5 s
+vi.setConfig({ testTimeout: 60_000 });
 
 const verbose = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM_VERBOSE;
 const note = (...a: unknown[]) => {

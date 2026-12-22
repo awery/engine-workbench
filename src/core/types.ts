@@ -40,6 +40,7 @@ export type Quantity =
   | 'gramFlow'
   | 'fuelMassFlow'
   | 'volume'
+  | 'smallVolume'
   | 'voltage'
   | 'current'
   | 'percent'

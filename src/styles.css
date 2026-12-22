@@ -640,6 +640,13 @@ p {
 .environment-controls .group-title {
   display: none;
 }
+/* the section is headed "Conditions"; a second group there, such as the radial's propeller pitch, keeps its own title */
+.environment-controls .control-group + .control-group {
+  margin-top: 18px;
+}
+.environment-controls .control-group + .control-group .group-title {
+  display: block;
+}
 .environment-controls .control-stack {
   display: grid;
   gap: 12px;
@@ -1166,6 +1173,18 @@ p {
 }
 .loco-hud .cycle-bar {
   height: 7px;
+}
+/* the radial's nine rows close up where the view is short */
+@media (max-height: 820px) {
+  .radial-hud .cycle-row {
+    height: 15px;
+  }
+  .radial-hud .cycle-bar {
+    height: 7px;
+  }
+  .radial-hud .cycle-title {
+    margin-bottom: 4px;
+  }
 }
 .loco-hud .cycle-cursor {
   top: -2px;
