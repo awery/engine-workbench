@@ -162,6 +162,53 @@ describe('procedures', () => {
     expect(sim.inputs.master).toBe(0);
     expect(sim.outputs.pitch).toBeGreaterThan(20);
   });
+
+  test('a second cold start goes by the book too: the primer counts afresh', async () => {
+    const sim = await running();
+    expect(sim.outputs.primerCount).toBe(0);
+    expect(await runChecklistHeadless(sim, list('shutdown'))).toBe(-1);
+    // let the heads cool to where the engine needs priming again
+    for (let k = 0; k < 120 && sim.outputs.chtMax > 60; k++) run(sim, 2);
+    expect(sim.outputs.chtMax).toBeLessThan(70);
+    expect(await runChecklistHeadless(sim, list('start'))).toBe(-1);
+    expect(sim.outputs.running).toBe(1);
+  });
+
+  test('a primer stroke that draws no fuel does not count', () => {
+    const sim = fresh();
+    // fuel valve shut: every stroke is dry
+    for (let k = 0; k < 4; k++) {
+      sim.trigger('prime');
+      run(sim, 0.5);
+    }
+    expect(sim.outputs.primerCount).toBe(0);
+    expect(sim.outputs.film).toBe(0);
+    const prime = list('start').steps.find((s) => s.controls?.includes('prime'))!;
+    expect(prime.done(sim)).toBe(false);
+  });
+});
+
+describe('ignition', () => {
+  test('the booster coil sparks every cylinder while cranking', () => {
+    const sim = fresh((s) => s.setInput('standHours', 0));
+    const proto = RadialSim.prototype as unknown as { spark: (...a: unknown[]) => void };
+    const spy = vi.spyOn(proto, 'spark');
+    try {
+      // no fuel, so it cannot start: only the sparks are counted
+      sim.setInput('master', 1);
+      sim.setInput('ignition', 3);
+      sim.setInput('starter', 2);
+      run(sim, 6);
+      sim.setInput('starter', 0);
+      const sparks = new Array<number>(9).fill(0);
+      // the booster's sparks are the left magneto's at full energy; the magnetos' own are feeble at cranking speed
+      for (const [, i, mag, , energy] of spy.mock.calls) if (mag === 'L' && energy === 1) sparks[i as number]++;
+      note('booster sparks per cylinder', sparks.join(' '));
+      for (const n of sparks) expect(n).toBeGreaterThanOrEqual(2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe('oil in the lower cylinders', () => {
@@ -208,6 +255,57 @@ describe('oil in the lower cylinders', () => {
     expect(await runChecklistHeadless(sim, list('lock'))).toBe(-1);
     expect(sim.outputs.handRevs).toBeGreaterThan(1.9);
     expect(sim.faults.hydraulicLock).toBe(false);
+  });
+
+  test('clearing the oil fault frees the propeller that was stopped by it', () => {
+    const sim = fresh((s) => s.setFault('hydraulicLock', true));
+    for (let k = 0; k < 6 && sim.outputs.handBlocked < 0.5; k++) {
+      sim.trigger('pullThrough');
+      run(sim, 3.5);
+    }
+    expect(sim.outputs.handBlocked).toBe(1);
+    const before = sim.outputs.handRevs;
+    sim.setFault('hydraulicLock', false);
+    sim.trigger('pullThrough');
+    run(sim, 3.5);
+    expect(sim.outputs.handRevs).toBeGreaterThan(before + 0.4);
+  });
+
+  test('a standing time set while the propeller turns applies once it stops', () => {
+    const sim = fresh((s) => s.setInput('standHours', 0));
+    run(sim, 0.1);
+    sim.trigger('pullThrough');
+    run(sim, 0.3);
+    expect(sim.outputs.turning).toBe(1);
+    sim.setInput('standHours', 72);
+    run(sim, 4);
+    expect(sim.outputs.turning).toBe(0);
+    expect(sim.outputs.oil5).toBeGreaterThan(0);
+  });
+
+  test('turns by hand count afresh once the oil is drained or the starter has turned the engine', () => {
+    const sim = fresh((s) => s.setInput('standHours', 0));
+    run(sim, 0.1);
+    for (let k = 0; k < 4; k++) {
+      sim.trigger('pullThrough');
+      run(sim, 3.5);
+    }
+    expect(sim.outputs.handRevs).toBeGreaterThan(1.9);
+    sim.trigger('drainOil');
+    run(sim, 0.1);
+    expect(sim.outputs.handRevs).toBe(0);
+    for (let k = 0; k < 2; k++) {
+      sim.trigger('pullThrough');
+      run(sim, 3.5);
+    }
+    expect(sim.outputs.handRevs).toBeGreaterThan(0.9);
+    // cranked on the starter, magnetos off: the engine has been turned, though not by hand
+    sim.setInput('master', 1);
+    sim.setInput('starter', 1);
+    run(sim, 2);
+    sim.setInput('starter', 0);
+    run(sim, 2);
+    expect(sim.outputs.handRevs).toBe(0);
   });
 
   test('the propeller is not pulled through with the magnetos on', () => {

@@ -123,6 +123,16 @@ const MAX_DTHETA = 1.2 * DEG;
 const STATION_TWIST = bladeTwist(1.0668 / PROP_RADIUS);
 const SLOW_DT = 0.002;
 
+/**
+ * True if a cylinder's cycle angle went past `at` in a step from `from` to `to`,
+ * degrees. `from` lies in [0, 720) and `to` may run past 720; `at` may lie a
+ * little outside the cycle (a timing set from a cylinder's own top centre).
+ */
+function passed(from: number, to: number, at: number): boolean {
+  const a = wrap(at, 720);
+  return (from < a && to >= a) || to >= a + 720;
+}
+
 /** Dynamic viscosity of grade 100 (SAE 50) aviation oil, Pa s. */
 function oilViscosity(Tc: number): number {
   return Math.min(2.0, 0.018 * Math.exp((100 - Tc) / 26));
@@ -294,7 +304,12 @@ export class RadialSim implements EngineSim {
   fuelPressure = 0;
   /** pressure the hand-operated wobble pump has put in the line, Pa */
   wobblePressure = 0;
+  /** primer strokes that sprayed fuel since the engine last ran */
   primerCount = 0;
+  /** every push of the primer knob, wet or dry, for the view */
+  primerPushes = 0;
+  /** the last push of the primer sprayed fuel */
+  primerSprayed = false;
   wobbleCount = 0;
 
   // ── exhaust ──
@@ -317,7 +332,7 @@ export class RadialSim implements EngineSim {
   // ── hand turning ──
   /** angle still to be turned by hand, rad */
   handTurn = 0;
-  /** revolutions turned by hand since the engine last ran */
+  /** revolutions turned by hand since the engine last turned any other way, or its oil was drained */
   handRevs = 0;
   /** the propeller has stopped against something the hand cannot push */
   handBlocked = false;
@@ -403,7 +418,12 @@ export class RadialSim implements EngineSim {
     if (id === 'hydraulicLock') {
       const c = this.cyl[4];
       if (active) c.oil = Math.max(c.oil, 1.45 * V_CLEAR);
-      else c.oil = Math.min(c.oil, this.drainProfile(this.inputs.standHours) * DRAIN_SHARE[4]);
+      else {
+        c.oil = Math.min(c.oil, this.drainProfile(this.inputs.standHours) * DRAIN_SHARE[4]);
+        // what stopped the propeller has gone; any oil left that still stops it is found again on the next turn
+        for (const k of this.cyl) k.locked = false;
+        this.handBlocked = false;
+      }
       this.updateGasVolume(c, 4);
     }
   }
@@ -483,6 +503,8 @@ export class RadialSim implements EngineSim {
     this.fuelPressure = 0;
     this.wobblePressure = 0;
     this.primerCount = 0;
+    this.primerPushes = 0;
+    this.primerSprayed = false;
     this.wobbleCount = 0;
     this.smoke = this.smokeAcc = 0;
     this.oilQty = OIL_CAPACITY;
@@ -585,8 +607,9 @@ export class RadialSim implements EngineSim {
   private applyStanding(): void {
     const h = this.inputs.standHours;
     if (h === this.standApplied) return;
-    this.standApplied = h;
+    // oil only settles in an engine that stands still: a time set while it turns applies once it stops
     if (this.running || Math.abs(this.omega) > 0.5) return;
+    this.standApplied = h;
     const full = this.drainProfile(h);
     for (const i of LOWER_CYLINDERS.concat([2, 7])) {
       const c = this.cyl[i];
@@ -611,11 +634,14 @@ export class RadialSim implements EngineSim {
   }
 
   private primeStroke(): void {
-    this.primerCount++;
+    this.primerPushes++;
+    this.primerSprayed = false;
     if (this.tank <= 0 || !this.inputs.fuelValve || this.fuelPressure < 7e3) {
       this.msg('warn', 'The primer draws no fuel: open the fuel valve and raise the fuel pressure with the wobble pump first.', 'primer-dry');
       return;
     }
+    this.primerCount++;
+    this.primerSprayed = true;
     // the primer sprays into the blower case through fine jets: some flashes to vapour, the rest wets the walls
     const flash = clamp(0.03 + 0.002 * (this.Tman - 273.15), 0.01, 0.2);
     this.manFuel += PRIMER_STROKE * flash;
@@ -676,6 +702,8 @@ export class RadialSim implements EngineSim {
       c.mFuel = c.mBurned = 0;
       c.p = this.amb.p;
     }
+    // the turns before were turns of a wet engine: the check starts again
+    this.handRevs = 0;
     this.handBlocked = false;
     if (this.faults.hydraulicLock) this.faults.hydraulicLock = false;
     const ml = total * 1e6;
@@ -909,15 +937,14 @@ export class RadialSim implements EngineSim {
         const lLive = (sw === 2 || sw === 3) && !this.faults.magLeft;
         // both magnetos fire 20 deg before this cylinder's own top centre; they give a usable spark only once they turn briskly
         const energy = smoothstep(90, 330, rpm);
-        const a = 720 - SPARK_ADVANCE + TDC_OFFSET[i];
-        if (caOldDeg < a && caNewDeg >= a) {
+        if (passed(caOldDeg, caNewDeg, 720 - SPARK_ADVANCE + TDC_OFFSET[i])) {
           if (lLive) this.spark(c, i, 'L', rpm, energy);
           if (rLive) this.spark(c, i, 'R', rpm, energy);
         }
-        // the booster coil sends a shower of sparks through the left magneto's trailing electrode, late, while starting
-        if (this.boosterOn && lLive) {
-          const b = 720 - BOOSTER_ADVANCE + TDC_OFFSET[i];
-          if (caOldDeg < b && caNewDeg >= b) this.spark(c, i, 'L', rpm, 1);
+        // the booster coil sends a shower of sparks through the left magneto's trailing electrode, late, while starting;
+        // in a cylinder whose top centre the link rods put late, that is just after the cycle's nominal end
+        if (this.boosterOn && lLive && passed(caOldDeg, caNewDeg, 720 - BOOSTER_ADVANCE + TDC_OFFSET[i])) {
+          this.spark(c, i, 'L', rpm, 1);
         }
       }
 
@@ -1596,10 +1623,12 @@ export class RadialSim implements EngineSim {
 
     // ── running state and diagnosis ──
     this.running = this.rpm > 250 && fr > 0.3 && !this.starterOn;
-    if (this.running) {
+    // turns by hand count from the last time the engine turned any other way, and so do primer strokes from its last run
+    if (this.running || (this.starterOn && Math.abs(this.omega) > 0.5)) {
       this.handRevs = 0;
       this.handBlocked = false;
     }
+    if (this.running) this.primerCount = 0;
     if (dt > 0) this.diagnose(dt, fr);
     this.publish(fr);
   }

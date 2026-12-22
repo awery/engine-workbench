@@ -127,8 +127,8 @@ const start: Checklist = {
       controls: ['prime', 'wobble'],
       done: (s) => o(s).primerCount >= primerStrokes(s) || o(s).running > 0.5,
       auto: async (api) => {
-        const n = primerStrokes(api.sim) - o(api.sim).primerCount;
-        for (let k = 0; k < n; k++) {
+        // a stroke made without fuel pressure sprays nothing and does not count: wobble and go again
+        for (let k = 0; k < 16 && o(api.sim).primerCount < primerStrokes(api.sim); k++) {
           if (o(api.sim).fuelPressure < 2.5 * PSI) {
             api.trigger('wobble');
             await api.wait(0.45);

@@ -210,7 +210,7 @@ export class RadialView implements EngineView {
       },
     ];
     this.strobe.angle = sim.theta;
-    this.primerSeen = sim.primerCount;
+    this.primerSeen = sim.primerPushes;
     this.wobbleSeen = sim.wobbleCount;
     this.lastTime = sim.time;
     this.update({ dtReal: 0, timeScale: 1, paused: true, units: 'metric' });
@@ -389,9 +389,9 @@ export class RadialView implements EngineView {
     rig.tankFuel.visible = fuelH > 1e-3;
     this.handlePos = approach(this.handlePos, sim.inputs.fuelValve > 0.5 ? 0 : 1, dt, 0.08);
     rig.valveHandle.rotation.z = (this.handlePos * Math.PI) / 2;
-    if (sim.primerCount !== this.primerSeen) {
-      if (sim.primerCount > this.primerSeen) this.primerT = 0;
-      this.primerSeen = sim.primerCount;
+    if (sim.primerPushes !== this.primerSeen) {
+      if (sim.primerPushes > this.primerSeen) this.primerT = 0;
+      this.primerSeen = sim.primerPushes;
     }
     if (this.primerT < 1) this.primerT = Math.min(1, this.primerT + (dt * live) / 1.1);
     rig.primerKnob.position.z = stand.PRIMER.z - 0.02 - 0.035 * Math.sin(Math.PI * Math.min(1, this.primerT * 1.6));
@@ -417,7 +417,7 @@ export class RadialView implements EngineView {
 
     // ── flows ──
     const ts = frame.timeScale;
-    this.flows.update({ bins: this.bins, pace: ts >= 1 ? 1 : Math.max(0.05, Math.pow(ts, 0.55)), primer: this.primerT, live: this.live, magnetos: [magL, magR] });
+    this.flows.update({ bins: this.bins, pace: ts >= 1 ? 1 : Math.max(0.05, Math.pow(ts, 0.55)), primer: sim.primerSprayed ? this.primerT : 1, live: this.live, magnetos: [magL, magR] });
 
     this.hudTimer -= dt;
     if (this.showCycle && (this.hudTimer <= 0 || frame.paused)) {
