@@ -1121,6 +1121,74 @@ p {
   color: var(--text-2);
 }
 
+/* the turbofan's additions to the gas path display: the thrust split and the spool chart (built by its view) */
+.cycle-hud.hud-tight > .gas-table {
+  display: none;
+}
+.fan-split {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+.fan-split-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--grid);
+}
+.fan-split-fan,
+.fan-split-core {
+  flex: 0 0 0;
+  flex-grow: 0;
+  min-width: 0;
+  transition: flex-grow 0.25s ease-out;
+}
+.fan-split-fan {
+  background: var(--series-1);
+}
+/* the fan air turned forward by the reverser: amber, as the reverse-thrust arrow */
+.fan-split-fan.reversed {
+  background: #fbb315;
+}
+.fan-split-core {
+  background: var(--series-2);
+}
+.fan-split-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fan-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fan-key::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.fan-key.fan::before {
+  background: var(--series-1);
+}
+.fan-key.core::before {
+  background: var(--series-2);
+}
+.map-mark {
+  fill: var(--text-2);
+}
+.map-key.asked::before {
+  width: 14px;
+  height: 0;
+  border-top: 1.5px dashed var(--text-2);
+}
+
 /* firing order and exhaust pulses (built by the V8's view) */
 .v8-hud {
   position: relative;
@@ -2197,3 +2265,125 @@ p {
 .marine-hud .map-tip {
   top: 46px;
 }
+
+/* ── turboprop ── */
+/* limits, gas path table and propeller panel (built by the turboprop's view) */
+.tp-hud > .tp-limits {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.tp-hud > .gas-table {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+/* no room for everything: the limits and the propeller panel stay, the table makes way */
+.tp-hud.hud-tight > .gas-table {
+  display: none;
+}
+/* the limit the fuel control is working against */
+.tp-hud .loco-meter-row.binding .loco-meter-name {
+  color: var(--text);
+  font-weight: 600;
+}
+.tp-hud .loco-meter-row.binding .loco-meter-fill {
+  background: var(--warning);
+}
+.tp-hud .loco-meter-row.over .loco-meter-fill {
+  background: var(--critical);
+}
+.tp-hud .loco-meter-row.over .loco-meter-value {
+  color: var(--critical);
+  font-weight: 600;
+}
+.tp-binding {
+  margin-top: 3px;
+  color: var(--text-2);
+  font-size: 10.5px;
+}
+.tp-scale,
+.tp-blade {
+  display: block;
+  overflow: visible;
+}
+.tp-band {
+  opacity: 0.85;
+}
+.tp-band.reverse {
+  fill: #c0563a;
+}
+.tp-band.beta {
+  fill: #b58a2a;
+}
+.tp-band.flight {
+  fill: #2f6fb5;
+}
+.tp-band.feather {
+  fill: #6b7079;
+}
+.tp-pointer path {
+  fill: var(--text);
+}
+.tp-pointer line {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.tp-blade-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.tp-chord path {
+  fill: #c9ced6;
+  stroke: rgba(15, 16, 18, 0.9);
+  stroke-width: 0.6;
+}
+.tp-wind {
+  stroke: var(--series-1);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.tp-wind-head {
+  fill: var(--series-1);
+}
+.tp-axis-head {
+  fill: var(--axis);
+}
+.tp-blade-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.tp-blade-line {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.tp-blade-key {
+  color: var(--text-2);
+  font-size: 10.5px;
+}
+.tp-blade-line.alpha .tp-blade-key::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 0;
+  margin: 0 5px 3px 0;
+  border-top: 1.5px dashed var(--series-1);
+}
+.tp-blade-value {
+  font-variant-numeric: tabular-nums;
+}
+.tp-np {
+  margin-top: 6px;
+}
+.tp-mode {
+  min-height: 15px;
+  margin-top: 3px;
+  color: var(--text-2);
+  font-size: 10.5px;
+}
+/* ── end turboprop ── */

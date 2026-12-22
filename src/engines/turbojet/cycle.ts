@@ -1,4 +1,5 @@
 import { clamp, clamp01, smoothstep } from '../../core/mathx';
+import { CP_AIR, CP_GAS, FAR_STOICH, G_AIR, G_GAS, LHV, P_REF, R_GAS, T_REF, nozzleFlow, turbineFlow as stodolaFlow } from '../shared/gasTurbine';
 
 /**
  * The gas turbine cycle of the single-spool turbojet: what each component
@@ -11,17 +12,7 @@ import { clamp, clamp01, smoothstep } from '../../core/mathx';
  * about 24 kg/s of air, a pressure ratio of 5.5 and 15 kN of thrust.
  */
 
-export const R_GAS = 287.05;
-export const CP_AIR = 1005;
-export const CP_GAS = 1148;
-const G_AIR = 1.4;
-const G_GAS = 1.333;
-/** lower heating value of kerosene, J/kg */
-export const LHV = 43.1e6;
-/** stoichiometric fuel/air ratio of kerosene */
-export const FAR_STOICH = 0.068;
-const T_REF = 288.15;
-const P_REF = 101325;
+export { CP_AIR, CP_GAS, FAR_STOICH, LHV, R_GAS } from '../shared/gasTurbine';
 
 export const DESIGN = {
   /** shaft speed at 100 %, rev/min */
@@ -114,14 +105,6 @@ function compressorEfficiency(n: number, u: number, c: MapCondition): number {
 
 // ───────────────────────────── turbine and nozzle ─────────────────────────────
 
-/** Flow through a convergent nozzle of effective area `area`, kg/s. */
-function nozzleFlow(pt: number, Tt: number, pBack: number, area: number, g: number): number {
-  if (pt <= pBack) return 0;
-  const crit = Math.pow(2 / (g + 1), g / (g - 1));
-  const pr = Math.max(pBack / pt, crit);
-  return ((area * pt) / Math.sqrt(R_GAS * Tt)) * Math.sqrt(((2 * g) / (g - 1)) * (Math.pow(pr, 2 / g) - Math.pow(pr, (g + 1) / g)));
-}
-
 interface Sizing {
   /** turbine flow capacity: W sqrt(T) / P at the design expansion ratio */
   k4: number;
@@ -169,13 +152,8 @@ export const SIZING = size();
 /** exit radius of the propelling nozzle, m (the model is drawn to it) */
 export const NOZZLE_RADIUS = Math.sqrt(SIZING.a8 / (0.97 * Math.PI));
 
-function turbineFlow(p4: number, T4: number, p5: number): number {
-  if (p5 >= p4) return 0;
-  const x = p5 / p4;
-  const xd = 1 / SIZING.prT;
-  // Stodola's ellipse: nearly constant once the expansion ratio is high
-  return ((SIZING.k4 * p4) / Math.sqrt(T4)) * Math.sqrt((1 - x * x) / (1 - xd * xd));
-}
+// Stodola's ellipse: nearly constant once the expansion ratio is high
+const turbineFlow = (p4: number, T4: number, p5: number): number => stodolaFlow(SIZING.k4, SIZING.prT, p4, T4, p5);
 
 // ───────────────────────────── the matched cycle ─────────────────────────────
 

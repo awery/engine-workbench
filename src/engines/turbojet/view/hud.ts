@@ -4,7 +4,7 @@ import type { UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { BLEED_CLOSES, type MapCondition, chokeFlow, speedLinePR, staticInlet, steadyFuel, surgeFlow, surgePR } from '../cycle';
 import type { TurbojetSim } from '../sim';
-import { gasColor } from './gasPath';
+import { cssColor, gasColor } from '../../shared/gasColor';
 
 /**
  * The turbojet's overlay: what the gas is doing at each station along the
@@ -69,7 +69,6 @@ interface StationRow {
 }
 
 const tmp = new THREE.Color();
-const cssOf = (c: THREE.Color) => `rgb(${Math.round(255 * Math.min(1, c.r))}, ${Math.round(255 * Math.min(1, c.g))}, ${Math.round(255 * Math.min(1, c.b))})`;
 
 export class TurbojetHud {
   readonly element: HTMLElement;
@@ -277,7 +276,7 @@ export class TurbojetHud {
       const r = this.rows[i];
       set(r.a, first);
       set(r.b, formatValue(T - K, 'temperature', units));
-      r.swatch.style.background = cssOf(gasColor(T, tmp));
+      r.swatch.style.background = cssColor(gasColor(T, tmp));
     };
     station(0, s.T2, formatValue(s.P2, 'pressure', units));
     station(1, c.T3, formatValue(c.P3, 'pressure', units));

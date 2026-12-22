@@ -3,6 +3,7 @@ import type { Cutaway } from '../../../core/Cutaway';
 import { clamp01 } from '../../../core/mathx';
 import { NOZZLE_RADIUS } from '../cycle';
 import * as m from '../model';
+import { HEAT_GLSL, NOISE_GLSL } from '../../shared/gasColor';
 
 /**
  * The air and gas inside the engine, coloured by temperature.
@@ -19,44 +20,9 @@ import * as m from '../model';
  * nozzle shows the jet.
  */
 
-/** Colour of air and gas by temperature in kelvin: [T, r, g, b]. */
-const STOPS: [number, number, number, number][] = [
-  [250, 0.16, 0.42, 0.86],
-  [300, 0.23, 0.56, 0.91],
-  [520, 0.58, 0.46, 0.88],
-  [680, 0.85, 0.32, 0.4],
-  [820, 0.95, 0.36, 0.14],
-  [1150, 1.0, 0.56, 0.12],
-  [1700, 1.1, 0.84, 0.34],
-  [2300, 1.28, 1.14, 0.8],
-];
-
-/** Colour of gas at a temperature in kelvin. */
-export function gasColor(T: number, out: THREE.Color): THREE.Color {
-  const first = STOPS[0];
-  if (!(T > first[0])) return out.setRGB(first[1], first[2], first[3]);
-  for (let i = 1; i < STOPS.length; i++) {
-    const b = STOPS[i];
-    if (T <= b[0]) {
-      const a = STOPS[i - 1];
-      const k = (T - a[0]) / (b[0] - a[0]);
-      return out.setRGB(a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k);
-    }
-  }
-  const l = STOPS[STOPS.length - 1];
-  return out.setRGB(l[1], l[2], l[3]);
-}
+export { gasColor } from '../../shared/gasColor';
 
 const f = (x: number) => x.toFixed(4);
-const HEAT_GLSL = `
-vec3 gasHeat(float T) {
-  vec3 c = vec3(${f(STOPS[0][1])}, ${f(STOPS[0][2])}, ${f(STOPS[0][3])});
-${STOPS.slice(1)
-  .map((s, i) => `  c = mix(c, vec3(${f(s[1])}, ${f(s[2])}, ${f(s[3])}), clamp((T - ${f(STOPS[i][0])}) / ${f(s[0] - STOPS[i][0])}, 0.0, 1.0));`)
-  .join('\n')}
-  return c;
-}
-`;
 
 /** Radius of a wall at z, from its profile running front to back. */
 function radiusAt(profile: [number, number][], z: number): number {
@@ -135,15 +101,7 @@ uniform float uFlow;
 uniform sampler2D uProfile;
 ${HEAT_GLSL}
 
-float hash2(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float noise2(vec2 p) {
-  vec2 i = floor(p);
-  vec2 u = fract(p);
-  u = u * u * (3.0 - 2.0 * u);
-  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+${NOISE_GLSL}
 
 /** Temperature of the main stream at a station along the axis, and its pressure (x: K, y: fraction of 6 bar). */
 vec2 stream(float z) {
@@ -331,15 +289,7 @@ uniform float uChoked;
 uniform float uCell;
 ${HEAT_GLSL}
 
-float hash2(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float noise2(vec2 p) {
-  vec2 i = floor(p);
-  vec2 u = fract(p);
-  u = u * u * (3.0 - 2.0 * u);
-  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+${NOISE_GLSL}
 
 void main() {
   float x = clamp((Z_BACK - vWorld.z) / PLUME_LENGTH, 0.0, 1.0);

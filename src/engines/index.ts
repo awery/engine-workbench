@@ -3,7 +3,9 @@ import { flatFour } from './flat-four';
 import { locomotive } from './locomotive';
 import { marine } from './marine';
 import { radial } from './radial';
+import { turbofan } from './turbofan';
 import { turbojet } from './turbojet';
+import { turboprop } from './turboprop';
 import { v8 } from './v8';
 
 /**
@@ -36,14 +38,8 @@ export const ENGINES: EngineDefinition[] = [
   ]),
   locomotive,
   turbojet,
-  planned('turbofan', 'Two-spool turbofan', 'gas-turbine', 'A core engine driving a large fan through a second shaft: most of the thrust comes from air that never burns.', [
-    ['Layout', 'Fan, low and high pressure spools, bypass duct'],
-    ['To explore', 'Bypass ratio, spool matching, bleed air, reverse thrust'],
-  ]),
-  planned('turboprop', 'Free-turbine turboprop', 'gas-turbine', 'A gas generator whose exhaust drives a separate power turbine, a reduction gearbox and a propeller.', [
-    ['Layout', 'Reverse-flow core, free power turbine, planetary gearbox'],
-    ['To explore', 'Torque and temperature limits, beta range, feathering'],
-  ]),
+  turbofan,
+  turboprop,
   marine,
   planned('liquid-rocket', 'Liquid-propellant rocket engine', 'rocket', 'Turbopumps force fuel and oxidiser into a chamber at hundreds of bar; the nozzle turns heat into exhaust velocity.', [
     ['Layout', 'Gas-generator cycle, regeneratively cooled chamber and nozzle'],

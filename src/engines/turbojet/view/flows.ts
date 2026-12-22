@@ -5,20 +5,7 @@ import { clamp01 } from '../../../core/mathx';
 import { FLOW } from '../../shared/rigkit';
 import * as m from '../model';
 import type { TurbojetSim } from '../sim';
-import { gasColor as gasHue } from './gasPath';
-
-/**
- * Colour of gas at a temperature, for particles. They are drawn without the film
- * tone curve that the gas display goes through, which would leave them pastel
- * beside it: deepen them to match.
- */
-function gasColor(T: number, out: THREE.Color): THREE.Color {
-  gasHue(T, out);
-  out.r = Math.pow(out.r, 1.5);
-  out.g = Math.pow(out.g, 1.5);
-  out.b = Math.pow(out.b, 1.5);
-  return out;
-}
+import { particleGasColor as gasColor } from '../../shared/gasColor';
 
 /** What the flows need to know about the current frame. */
 export interface FlowFrame {

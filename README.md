@@ -4,16 +4,18 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Six engines can be put on the bench:
+Eight engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
 - a **cross-plane V8** car engine with fuel injection, a control unit and liquid cooling, on a test bed with a dynamometer;
 - a **locomotive diesel**: a turbocharged four-stroke V12 driving a traction alternator, worked by notches from idle to full power;
 - a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
+- a **two-spool turbofan** of the kind airliners fly on: a big fan on one shaft, the core on another, most of the thrust from air that never burns, and a thrust reverser;
+- a **free-turbine turboprop**: a small reverse-flow gas generator whose exhaust drives a separate power turbine, a two-stage planetary gearbox and a four-bladed propeller that governs, reverses and feathers;
 - a **low-speed marine diesel**: a six-cylinder two-stroke crosshead engine as tall as a house, started on compressed air, reversible, and turning a ship's propeller directly.
 
-The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (inline four, turbofan, turboprop, rocket) can follow.
+The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (an inline four, a rocket) can follow.
 
 ## Running it
 
@@ -35,7 +37,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=locomotive-diesel`, `?engine=turbojet` or `?engine=marine-two-stroke`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=locomotive-diesel`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop` or `?engine=marine-two-stroke`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -100,6 +102,29 @@ There are no strokes to follow here: the overlay shows pressure and temperature 
 - **Procedures** include a full power run, a failed start and the blow-out that clears the fuel, a relight in flight, and provoking a surge on purpose.
 - **Cutaways**: a quarter of the casings removed, a long section coloured by gas temperature, and sections through a compressor stage, the combustion chamber and the turbine.
 - **Faults**: dead igniters, a worn-out battery, a bleed valve stuck open or shut, compressor damage, intake icing, a failed tank pump, an oil leak.
+
+### The turbofan
+
+Two shafts turn here: the fan and the booster behind it on the low-pressure shaft (N1), the core compressor on the high-pressure shaft (N2). The overlay shows pressure and temperature at each station of both streams, how the thrust divides between fan air and core gas, and the **spool-matching** chart: fan speed against core speed, with the steady running line and the working point leaving it in an acceleration.
+
+- **Start** it on APU air: the air turbine starter turns the core, fuel goes in at 22 % N2, and the starter cuts out at 56 %. The fan hardly stirs until hot gas reaches its turbine.
+- **Thrust lever.** The engine control holds the fan speed the lever asks for and meters the fuel so that neither compressor stalls. On a warm day it runs the fan faster to keep the rated thrust, up to 30 °C.
+- **Reverse thrust**: lift the reverse lever at idle. The sleeve slides aft, blocker doors close the bypass duct and the fan air leaves forward through the cascades, while the core jet still pushes the other way.
+- **Procedures** include a take-off power run, reverse thrust, a failed start and the dry motoring that clears it, and an experiment on what the aircraft's bleed air costs.
+- **Cutaways**: a quarter cut, a long section, sections through the fan, the core compressor and the combustor, and one through the reverser.
+- **Faults**: fan blade damage, a worn turbine, bleed valves stuck shut, misrigged stator vanes, a start valve stuck open, dead igniters, an oil leak, a jammed reverser.
+
+### The turboprop
+
+Air comes in at the back, runs forward through the compressor into the combustion chamber, and turns back twice before it leaves through two stacks just behind the gearbox. The gas generator and the propeller are joined only by the gas: they turn at their own speeds, and the two stroboscopes show it. The overlay shows the three limits the operator works against, **torque, ITT and gas generator speed**, with the nearest one marked, the gas at each station, and a fold-away **propeller panel**: the blade angle from reverse to feather, a section of the blade with the air meeting it, and the propeller speed against the governor's setting.
+
+- **Three levers.** The condition lever admits the fuel at the start, selects low or high idle and cuts the fuel off; the power lever asks the fuel control for a gas generator speed; the propeller lever sets the speed the governor holds, from 1,600 to 2,000 rpm, or feathers the blades.
+- **Limits.** Advance the power lever and see which limit comes first: torque on a cold day, ITT on a hot one, gas generator speed high and fast. Nothing stops you passing torque or ITT; the power run procedure finds which one binds.
+- **Beta and reverse.** On the ground, behind idle, the power lever takes the blades from the governor: through the beta range down to zero thrust, then into reverse, where the fuel control raises the gas generator speed as well.
+- **Feathering.** After an engine failure in flight the propeller windmills and drags; turn its blades edge-on and the drag falls by more than half.
+- **Procedures** include a start, the power run, beta and reverse on the ground, an engine failure in flight with feathering, a dry motoring run, and a hot start provoked on purpose with a weak battery.
+- **Cutaways**: a quarter cut, a long section, sections through the exhaust stacks, the combustion section, the impeller and the reduction gearbox, and the propeller hub with its pitch-change piston.
+- **Faults**: dead igniters, a weak battery, an air leak at the fuel control, a propeller governor failed fine, metal in the gearbox, a worn hot section, icing, an oil leak.
 
 ### The marine diesel
 
@@ -190,6 +215,30 @@ Known simplifications: one turbocharger serves all six cylinders through receive
 
 Reference figures at sea level, static: 15.3 kN of thrust at 13,800 rpm, 24 kg/s of air at a pressure ratio of 5.5, 880 °C at the turbine, idle at 40 %.
 
+### Turbofan
+
+- **Two spools**: the fan and three booster stages driven by a four-stage low-pressure turbine, a nine-stage compressor driven by a single-stage high-pressure turbine, each shaft with its own inertia. The light core accelerates first and the heavy fan follows.
+- **Two streams**: the fan air divides between the bypass duct and the core, each with its own nozzle, which can choke. Between the components the ducts are small volumes whose pressures are part of the state, so the gas path behaves through cranking, windmilling, surge, and air dumped from one stream into the other.
+- **Compressor stability**: surge margins for the booster and the core compressor, both of which can stall and recover. Variable bleed valves let booster air into the bypass duct at low core speed, and variable stator vanes in the core compressor close down at low speed.
+- **Engine control**: the fan speed governed from the lever, with acceleration and deceleration limits in fuel per unit of delivery pressure that are worked out from the model itself when it loads; flat rating to 30 °C, an idle floor on N2.
+- **Reverser**: a translating sleeve, blocker doors and cascades; reverse thrust from the fan air, a hold at reverse idle until the sleeve is fully out, a fan-speed limit in reverse, and a lock in the air.
+- **Starting, air, oil, electrics, heat**: the bleed duct with APU and engine bleed and the aircraft's air users, the air turbine starter and its clutch, igniters, unburned fuel that pools and torches, the oil system, generator and battery, metal temperatures and turbine wear.
+
+Reference figures at sea level, static: 107.7 kN of thrust at 5,200 rpm on the fan, 336 kg/s of air at a bypass ratio of 5.3 and an overall pressure ratio of 27, 860 °C exhaust gas temperature, 4,080 kg/h of fuel; ground idle at 60 % N2 and 27 % N1.
+
+### Turboprop
+
+- **Gas generator**: the three axial stages and the centrifugal stage on one compressor map, with a bleed valve open at low speed; a combustion chamber with light-up, flame-out and pooled fuel that burns off in the stacks; the compressor turbine balancing the compressor on their shaft.
+- **Power turbine** on its own shaft, the expansion shared between the two turbines by their flow capacities; its torque is greatest at standstill and falls as it speeds up. The stacks add a little jet thrust.
+- **Fuel control**: the power lever sets a gas generator speed, with an acceleration schedule in proportion to compressor delivery pressure, a minimum flow, and a topping governor that takes fuel away if the propeller overspeeds. Torque and ITT are left to the operator, as on the real thing.
+- **Propeller**: four blades as a blade-element model, with stall and slipstream; a governor that meters oil into and out of the hub to hold the speed; the beta valve below the flight idle stop; an overspeed governor at 106 %; feathering by springs and counterweights when the oil goes; windmilling in flight.
+- **Gearbox**: two planetary stages, 4 : 1 and 3.75 : 1, the torque read from the reaction on the first stage's ring gear, and a chip detector for gear wear, which grows quickly with torque.
+- **Starting, oil, electrics, heat**: a 24 V starter-generator and battery, igniters, oil pressure and temperature with a cooler, metal temperatures and over-temperature damage to the compressor turbine, the lag of the ITT probe, and ice on the inlet screen unless the inertial separator is in bypass.
+
+Reference figures at sea level, static: 750 kW and 3,580 N·m at 2,000 propeller rpm and 99 % gas generator speed, 3.5 kg/s of air at a pressure ratio of 7.7, 775 °C ITT, 270 kg/h of fuel and 17.8 kN of thrust; low idle at 52 %, with about 2.6 kN from the propeller on its flight idle stop. Full reverse gives about −5.6 kN.
+
+Known simplifications: the compressor is one map rather than an axial and a centrifugal stage matched to each other, and each turbine a flow capacity and an efficiency rather than a map; the blade-element propeller is generous with static thrust, and stalls abruptly when driven far past the torque limit standing still; there is no propeller brake or autofeather.
+
 ## How it is put together
 
 ```
@@ -209,8 +258,9 @@ src/
     index.ts       the list of engines
     shared/        what engines have in common: rig building, thermal colours,
                    the stroboscope, the cylinder-gas shaders, the sound worklet's plumbing,
-                   and for the two diesels diesel.ts (a compression-ignition cylinder)
-                   and turbo.ts (a turbocharger)
+                   for the two diesels diesel.ts (a compression-ignition cylinder)
+                   and turbo.ts (a turbocharger), and for the three gas turbines
+                   gasTurbine.ts (the thermodynamics), blading.ts and gasColor.ts
     flat-four/     the first engine
       sim.ts         the simulation
       model/         geometry of every part, built in code
@@ -224,6 +274,10 @@ src/
     v8/            the same layout; its view adds the firing-order and exhaust-pulse overlay
     turbojet/      the same layout, with cycle.ts (the gas-turbine cycle and compressor map)
                    and a gas-path overlay in place of the stroke display
+    turbofan/      the same layout as the turbojet; its cycle carries two shafts and two streams,
+                   and its overlay the spool-matching chart
+    turboprop/     the same layout, with a gas generator and a free power turbine on two shafts;
+                   its overlay shows the binding limit and a fold-away propeller panel
     locomotive/    the same layout; its overlay adds the governor's meters and a record
                    of the last 40 seconds
     marine/        the same layout; its overlay adds the manoeuvring meters and the indicator card
@@ -243,9 +297,9 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-The engines marked "Planned" in the Engine tab (inline four, turbofan, turboprop, rocket) are placeholders for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship.
+The engines marked "Planned" in the Engine tab (inline four, rocket) are placeholders for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which both aircraft engines turn, and `DieselCylinder` and `Turbocharger`, on which both diesels are built.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder` and `Turbocharger`, on which both diesels are built, and the thermodynamics, blade rows and gas colours the three gas turbines share.
 
 Things worth copying from the existing engines:
 
