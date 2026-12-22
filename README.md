@@ -2,6 +2,8 @@
 
 A workbench for understanding engines, in the browser. An engine stands on a test bench in 3D; you cut it open, watch the air, fuel, oil and exhaust move through it, read its gauges, and operate it yourself, including starting it, stalling it and breaking it.
 
+**Try it: <https://awery.github.io/engine-workbench/>**
+
 Six engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
