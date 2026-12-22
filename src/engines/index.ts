@@ -4,6 +4,7 @@ import { inlineFour } from './inline-four';
 import { locomotive } from './locomotive';
 import { marine } from './marine';
 import { radial } from './radial';
+import { rocket } from './rocket';
 import { turbofan } from './turbofan';
 import { turbojet } from './turbojet';
 import { turboprop } from './turboprop';
@@ -15,8 +16,8 @@ import { v8 } from './v8';
  * To add one, write a folder like `flat-four/`, `v8/`, `locomotive/` or `turbojet/` that
  * exports an `EngineDefinition` (see `core/types.ts` and the README) and list
  * it here; `shared/` has the helpers the existing engines build on.
- * Entries marked `planned` show what the bench is designed to take next; they
- * appear in the engine picker but cannot be loaded yet. The picker groups the
+ * An entry made with `planned(...)` shows what the bench is designed to take
+ * next: it appears in the engine picker but cannot be loaded yet. The picker groups the
  * engines by category, in the order the categories first appear here, and
  * shows the available ones first within each.
  */
@@ -39,10 +40,7 @@ export const ENGINES: EngineDefinition[] = [
   turbofan,
   turboprop,
   marine,
-  planned('liquid-rocket', 'Liquid-propellant rocket engine', 'rocket', 'Turbopumps force fuel and oxidiser into a chamber at hundreds of bar; the nozzle turns heat into exhaust velocity.', [
-    ['Layout', 'Gas-generator cycle, regeneratively cooled chamber and nozzle'],
-    ['To explore', 'Start and shutdown sequence, mixture ratio, throttling, nozzle expansion at altitude'],
-  ]),
+  rocket,
 ];
 
 export function findEngine(id: string): EngineDefinition | undefined {

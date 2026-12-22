@@ -4,7 +4,7 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Nine engines can be put on the bench:
+Ten engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
@@ -14,9 +14,10 @@ Nine engines can be put on the bench:
 - a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
 - a **two-spool turbofan** of the kind airliners fly on: a big fan on one shaft, the core on another, most of the thrust from air that never burns, and a thrust reverser;
 - a **free-turbine turboprop**: a small reverse-flow gas generator whose exhaust drives a separate power turbine, a two-stage planetary gearbox and a four-bladed propeller that governs, reverses and feathers;
-- a **low-speed marine diesel**: a six-cylinder two-stroke crosshead engine as tall as a house, started on compressed air, reversible, and turning a ship's propeller directly.
+- a **low-speed marine diesel**: a six-cylinder two-stroke crosshead engine as tall as a house, started on compressed air, reversible, and turning a ship's propeller directly;
+- a **liquid-propellant rocket engine**: kerosene and liquid oxygen fed by a turbopump that a small gas generator drives, fired downwards on a vertical test stand, with a sea-level bell and a vacuum extension.
 
-The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others (a rocket) can follow.
+The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others can follow.
 
 ## Running it
 
@@ -38,7 +39,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop` or `?engine=marine-two-stroke`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=marine-two-stroke` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -151,6 +152,19 @@ Everything about this engine is slow and large: half a metre of bore, two metres
 - **Procedures** include working up to sea speed, stopping and going astern, a crash stop with the starting air used as a brake, running without the auxiliary blowers, a dock trial with the ship moored, moving the injection timing, and finding a leaking exhaust valve from the pressures and exhaust temperatures of the six units.
 - **Cutaways**: a quarter cut, a cross section from bedplate to exhaust valve, the cover and exhaust valve, the scavenge ports, a long section, the running gear (crank, connecting rod, crosshead, piston rod), the turbocharger and air cooler, and the chain drive of the camshaft.
 - **Faults**: a leaking exhaust valve, a fuel pump cut out, a scavenge fire, a starting air leak, failed blowers, a failed jacket water pump, a fouled turbocharger. **Conditions** add the sea: its temperature, the load of the hull, a seaway that lifts the propeller out of the water.
+
+### The rocket engine
+
+The engine hangs nozzle down in a vertical test stand, under its run tanks of liquid oxygen and kerosene, with a bank of helium bottles beside it and a flame deflector below that turns the exhaust away; two figures stand by for scale. One turbopump, turning thirty thousand times a minute, feeds both propellants into the chamber at a hundred bar. A small gas generator drives its turbine, burning a little of the same propellants very rich, and throws its dark gas away through a duct beside the bell. The overlay lists pressure and temperature from the tanks to the nozzle exit, and folds open a **nozzle wall pressure** chart: the pressure along the wall from the injector to the exit, against the pressure of the air outside and the level at which the flow lets go of the wall.
+
+- **Start** it the way a test crew does: service the stand, press the tanks with helium, purge the manifolds with nitrogen, and chill the oxygen pump with a bleed of liquid oxygen until it is colder than −161 °C. The start sequence itself takes about two seconds: arm the igniters, spin the turbopump with helium, open the main oxygen valve for the oxygen lead, then the main fuel valve. The kerosene pushes a slug of igniter fluid ahead of it, which lights on meeting the oxygen with a green flash. Light the gas generator the same way, oxygen first, and its turbine takes over from the helium.
+- **The order matters.** Fuel before oxygen, an oxygen lead held too long, igniters armed late, no chill-down, no tank pressure, the main fuel shut before the oxygen: each has its consequence, from a wasted cartridge to a hard start that damages the injector face or bursts the chamber. Each cartridge lights once, so after any start, good or bad, the stand has to be serviced.
+- **Redline cutoffs** watch turbopump speed, gas generator temperature, throat wall temperature, vibration, pump suction and chamber pressure, and shut the engine down in order: gas generator first, oxygen before fuel, then the purge. The **Cutoff** button does the same. Safe the redlines and nothing stops the engine but you.
+- **Throttle** from 100 % down to 40 % chamber pressure, and set the **mixture ratio** between 2.0 and 2.5. Throttled deep at sea level the flow separates inside the bell and the engine chugs.
+- **Altitude.** Under **Conditions**, take the outside pressure away up to 100 km: the exit pressure passes the outside pressure at about 4 km, the thrust and specific impulse climb, and the plume opens out. The **vacuum extension** bolts a radiation-cooled skirt to the bell that is worth some 5 % more thrust in space, and tears the flow off its wall at sea level.
+- **Procedures** include the start, throttle and mixture, a climb to vacuum, and the shutdown.
+- **Cutaways**: a long section through the chamber and the turbopump, a quarter cut, the injector face from below, and the turbopump.
+- **Faults**: missing igniter fluid, a failed oxygen tank pressurisation, clogged cooling channels, a failing turbopump bearing, a stuck gas generator throttle valve, blocked injector elements, and combustion instability.
 
 ## What is simulated
 
@@ -266,6 +280,19 @@ Reference figures at sea level, static: 750 kW and 3,580 N·m at 2,000 propeller
 
 Known simplifications: the compressor is one map rather than an axial and a centrifugal stage matched to each other, and each turbine a flow capacity and an efficiency rather than a map; the blade-element propeller is generous with static thrust, and stalls abruptly when driven far past the torque limit standing still; there is no propeller brake or autofeather.
 
+### Rocket engine
+
+- **Chamber and nozzle**: the flame temperature and characteristic velocity of kerosene and oxygen from tables against the mixture ratio, at 97.5 % of the theoretical figures; the chamber pressure that passes the propellant flow through the throat; isentropic flow through the bell with one ratio of specific heats, the thrust from momentum and exit pressure, and flow separation when the wall pressure falls below 40 % of the outside pressure, with the side loads that come of it.
+- **Turbopump**: one shaft carrying the oxygen pump, the fuel pump and the turbine, each pump with a head and a torque that follow its speed and flow, and an oxygen inducer that cavitates when the pressure at its inlet comes too close to the boiling pressure of the oxygen. The turbine is driven by the gas generator, whose gas temperature follows its own mixture ratio.
+- **Feed system**: run tanks with ullage pressure held by helium regulators, the helium bank, chill-down of the oxygen pump metal, manifolds and cooling channels that fill before propellant reaches the injector, and valves that move at the speed of their actuators. The four flows, the main oxygen and fuel and the gas generator's two, are found at every step by balancing the pump pressures against the valves, the lines and the injectors.
+- **Starting**: igniter fluid that lights on contact with oxygen, the oxygen lead, propellant that pools in a chamber that has not lit and goes off when it does, and the helium spin start.
+- **Control**: the chamber pressure held by the gas generator control valve and the mixture ratio by a trim valve in the oxygen line, with the controller taking over at mainstage, and the redline cutoffs.
+- **Heat**: the throat wall cooled by the kerosene running through channels in its copper liner on its way to the injector, the radiation-cooled vacuum extension, the turbine blades, and damage to the injector face and the wall.
+
+Reference figures at sea level and full throttle: 97 bar in the chamber, 850 kN of thrust at a specific impulse of 281 s, 309 kg/s of propellant at a mixture ratio of 2.4, the turbopump at 30,000 rpm taking 5.6 MW from a gas generator burning 8.5 kg/s at 715 °C, pump discharge pressures of 127 bar for the oxygen and 139 bar for the kerosene. In a vacuum, 941 kN and 311 s; with the extension, 991 kN and 327 s. At 40 % the engine gives 302 kN at sea level, with the flow separated at an area ratio of 11.
+
+Known simplifications: the combustion figures are tables at one chamber pressure, and the gas does not change its make-up as it expands; the pumps follow one simple characteristic each and the turbine an efficiency, rather than maps; separation is a single pressure criterion rather than a model of the boundary layer; the plume is drawn from the exit conditions rather than computed; there is no pogo and no gimbal.
+
 ## How it is put together
 
 ```
@@ -310,6 +337,8 @@ src/
     locomotive/    the same layout; its overlay adds the governor's meters and a record
                    of the last 40 seconds
     marine/        the same layout; its overlay adds the manoeuvring meters and the indicator card
+    rocket/        the same layout, with cycle.ts (combustion, nozzle flow and the sizing of the engine);
+                   its overlay shows the propellants and gas and a fold-away nozzle wall pressure chart
 test/              geometry and behaviour tests, one pair of files per engine
 scripts/           the calibration reports
 ```
@@ -326,7 +355,7 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-The engine marked "Planned" in the Engine tab (a rocket) is a placeholder for this. Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship.
+Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship; the rocket has no load at all, only its thrust on the stand.
 
 `engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, and the thermodynamics, blade rows and gas colours the three gas turbines share.
 

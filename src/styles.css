@@ -2447,3 +2447,38 @@ p {
   font-size: 10.5px;
 }
 /* ── end turboprop ── */
+
+/* ── rocket ── */
+/* the propellant table and the nozzle wall-pressure chart (built by the rocket's view) */
+/* the pressure below which the flow lets go of the wall: a limit, dotted in the warning colour */
+.rocket-hud .map-sep {
+  fill: none;
+  stroke: var(--warning);
+  stroke-width: 1.5;
+  stroke-dasharray: 1.5 3;
+  stroke-linecap: round;
+}
+/* the bell beyond the separation: the wall only feels the outside air */
+.rocket-hud .map-dead {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  stroke-linejoin: round;
+  opacity: 0.6;
+}
+.map-key.sep::before {
+  width: 14px;
+  height: 0;
+  border-top: 1.5px dotted var(--warning);
+}
+.rocket-hud .map-tip-row i.none {
+  border-top: 0;
+}
+.rocket-nozzle-status {
+  min-height: 15px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 10.5px;
+}
+/* ── end rocket ── */
