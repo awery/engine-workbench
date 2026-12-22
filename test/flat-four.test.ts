@@ -107,6 +107,30 @@ describe('procedures', () => {
     expect(sim.inputs.ignition).toBe(0);
     expect(sim.inputs.master).toBe(0);
   });
+
+  test('a second cold start goes by the book too: the primer counts afresh', async () => {
+    // cold enough that it will not start unprimed
+    const sim = await running((s) => s.setInput('oat', -5));
+    expect(sim.outputs.primerCount).toBe(0);
+    expect(await runChecklistHeadless(sim, list('shutdown'))).toBe(-1);
+    for (let k = 0; k < 120 && sim.outputs.chtMax > 60; k++) run(sim, 2);
+    expect(sim.outputs.chtMax).toBeLessThan(70);
+    expect(await runChecklistHeadless(sim, list('start'))).toBe(-1);
+    expect(sim.outputs.running).toBe(1);
+  });
+
+  test('a primer stroke that draws no fuel does not count', () => {
+    const sim = fresh();
+    // fuel valve shut: every stroke is dry
+    for (let k = 0; k < 4; k++) {
+      sim.trigger('prime');
+      run(sim, 0.5);
+    }
+    expect(sim.outputs.primerCount).toBe(0);
+    expect(sim.outputs.film).toBe(0);
+    const prime = list('start').steps.find((s) => s.controls?.includes('prime'))!;
+    expect(prime.done(sim)).toBe(false);
+  });
 });
 
 describe('mistakes', () => {

@@ -816,6 +816,26 @@ describe('procedures', () => {
   });
 });
 
+describe('turning gear', () => {
+  test('it will not mesh with a turning shaft, and meshes once the shaft stands', () => {
+    const sim = running();
+    const w = watch();
+    const before = sim.outputs.rpmAbs;
+    expect(before).toBeGreaterThan(10);
+    sim.setInput('turningGear', 1);
+    run(sim, 3, w);
+    note(`gear asked for at ${before.toFixed(1)} rpm: ${sim.outputs.rpmAbs.toFixed(1)} rpm after 3 s, gear ${sim.outputs.turningGear}`);
+    expect(sim.outputs.turningGear).toBe(0);
+    expect(sim.outputs.rpmAbs).toBeGreaterThan(0.8 * before);
+    expect(w.messages.some((m) => /turning gear/i.test(m))).toBe(true);
+    // stop the engine with the switch left at ENGAGED: the gear goes in when the shaft stands
+    sim.setInput('lever', 0);
+    for (let k = 0; k < 120 && sim.outputs.turningGear < 0.5; k++) run(sim, 1);
+    expect(sim.outputs.turningGear).toBe(1);
+    expect(sim.outputs.rpmAbs).toBeLessThan(1);
+  });
+});
+
 describe('housekeeping', () => {
   test('reset brings back a cold engine in port', () => {
     const sim = atSea();

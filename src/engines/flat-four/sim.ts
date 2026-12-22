@@ -231,7 +231,12 @@ export class FlatFourSim implements EngineSim {
   bowl = 0.4;
   tank = TANK_CAPACITY;
   fuelPressure = 0;
+  /** primer strokes that sprayed fuel since the engine last ran */
   primerCount = 0;
+  /** every push of the primer knob, wet or dry, for the view */
+  primerPushes = 0;
+  /** the last push of the primer sprayed fuel */
+  primerSprayed = false;
 
   // ── exhaust ──
   pExh = 101325;
@@ -375,6 +380,8 @@ export class FlatFourSim implements EngineSim {
     this.tank = TANK_CAPACITY;
     this.fuelPressure = 0;
     this.primerCount = 0;
+    this.primerPushes = 0;
+    this.primerSprayed = false;
     this.oilQty = OIL_CAPACITY;
     this.Toil = T;
     this.oilPressure = 0;
@@ -455,11 +462,14 @@ export class FlatFourSim implements EngineSim {
   }
 
   private primeStroke(): void {
-    this.primerCount++;
+    this.primerPushes++;
+    this.primerSprayed = false;
     if (this.tank <= 0 || !this.inputs.fuelValve || this.faults.fuelLine) {
       this.msg('warn', 'Primer draws no fuel: check the fuel valve and supply.', 'primer-dry');
       return;
     }
+    this.primerCount++;
+    this.primerSprayed = true;
     // a little flashes to vapour straight away, the rest wets the intake ports
     const flash = clamp(0.012 + 0.0015 * (this.Tman - 273.15), 0.005, 0.15);
     this.manFuel += PRIMER_STROKE * flash;
@@ -1173,6 +1183,8 @@ export class FlatFourSim implements EngineSim {
 
     // ── running state and diagnosis ──
     this.running = this.rpm > 320 && fr > 0.3 && !this.starterOn;
+    // primer strokes count toward the next start
+    if (this.running) this.primerCount = 0;
     if (dt > 0) this.diagnose(dt, fr);
     this.publish(fr);
   }

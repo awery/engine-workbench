@@ -813,8 +813,12 @@ export class MarineSim implements EngineSim {
     const waterFlow = clamp01(this.waterPressure / (0.8 * WATER_PRESSURE));
     this.fuelPressure = approach(this.fuelPressure, inp.fuelPump >= 0.5 ? FUEL_PRESSURE : 0, dt, inp.fuelPump >= 0.5 ? 1.0 : 3);
 
-    // ── turning gear ──
-    this.locked = inp.turningGear >= 0.5;
+    // ── turning gear: its pinion can only mesh with a flywheel that stands still ──
+    if (inp.turningGear < 0.5) this.locked = false;
+    else if (!this.locked) {
+      if (rpmAbs < 1) this.locked = true;
+      else this.msg('warn', 'The turning gear cannot mesh with a turning flywheel: stop the engine and wait for the shaft to stand.', 'gear-turning', 10);
+    }
 
     // ── reversing gear ──
     const orderDir = inp.direction >= 0.5 ? -1 : 1;

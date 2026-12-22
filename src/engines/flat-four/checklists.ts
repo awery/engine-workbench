@@ -98,8 +98,8 @@ const start: Checklist = {
       controls: ['prime'],
       done: (s) => o(s).primerCount >= primerStrokes(s) || o(s).running > 0.5,
       auto: async (api) => {
-        const n = primerStrokes(api.sim) - o(api.sim).primerCount;
-        for (let k = 0; k < n; k++) {
+        // a stroke that draws no fuel does not count; a few more tries, then the step reports it undone
+        for (let k = 0; k < 10 && o(api.sim).primerCount < primerStrokes(api.sim); k++) {
           api.trigger('prime');
           await api.wait(1.0);
         }

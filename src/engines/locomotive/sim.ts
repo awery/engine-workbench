@@ -204,6 +204,8 @@ export class LocomotiveSim implements EngineSim {
   smoke = 0;
   white = 0;
   surgeLevel = 0;
+  /** seconds before the compressor can cough again */
+  private surgeHold = 0;
 
   // governor
   notch = 0;
@@ -373,6 +375,7 @@ export class LocomotiveSim implements EngineSim {
     this.airFlow = 0;
     this.smoke = this.white = 0;
     this.surgeLevel = 0;
+    this.surgeHold = 0;
     this.notch = 0;
     this.speedRef = 0;
     this.rack = this.rackCmd = 0;
@@ -860,9 +863,14 @@ export class LocomotiveSim implements EngineSim {
       this.smoke = approach(this.smoke, 0, dt, 1.5);
       this.white = approach(this.white, 0, dt, 1.5);
     }
+    this.surgeHold = Math.max(0, this.surgeHold - dt);
     if (this.turbo.surging) {
       this.surgeLevel = Math.min(1, this.surgeLevel + dt / 0.15);
-      this.signal('surge', {});
+      // the air runs back through the wheel in coughs, a few a second, not on every step of the model
+      if (this.surgeHold <= 0) {
+        this.signal('surge', {});
+        this.surgeHold = 0.3;
+      }
     } else {
       this.surgeLevel = Math.max(0, this.surgeLevel - dt / 0.6);
     }

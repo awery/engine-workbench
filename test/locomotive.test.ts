@@ -240,6 +240,25 @@ describe('governor, turbocharger and load', () => {
     expect(sim.outputs.smoke).toBeLessThan(0.1);
   });
 
+  test('stopped from full load, the turbocharger surges in separate coughs', () => {
+    const sim = warmEngine();
+    sim.setInput('throttle', 8);
+    run(sim, 45);
+    sim.trigger('stop');
+    let surges = 0;
+    let surging = 0;
+    for (let k = 0; k < 1500; k++) {
+      sim.step(0.01);
+      for (const e of sim.drainEvents()) if (e.kind === 'surge') surges++;
+      if (sim.turbo.surging) surging += 0.01;
+    }
+    note(`stopped from notch 8: surging for ${surging.toFixed(1)} s, ${surges} coughs`);
+    expect(surging).toBeGreaterThan(1);
+    expect(surges).toBeGreaterThan(0);
+    // a few a second, however finely the model steps
+    expect(surges).toBeLessThan(5 * surging + 2);
+  });
+
   test('no field, no load: the engine follows the notches unloaded', () => {
     const sim = warmEngine();
     sim.setInput('genField', 0);
