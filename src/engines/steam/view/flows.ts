@@ -9,7 +9,7 @@ import { feedPath, injectorSteamPath, suctionPath, TANK } from '../model/frame';
 import * as l from '../model/layout';
 import { sandEnd } from '../model/running';
 import type { SteamSim } from '../sim';
-import { satT } from '../steamTable';
+import { satT } from '../../shared/steamTable';
 
 /** What the flows need to know about the current frame. */
 export interface FlowFrame {

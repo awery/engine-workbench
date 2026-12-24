@@ -6,7 +6,7 @@ import { checklists } from '../src/engines/steam/checklists';
 import { BOILER_P, PHASE, RATED_EFFORT, SWEPT } from '../src/engines/steam/params';
 import { BINS, FAULT_IDS, SteamSim } from '../src/engines/steam/sim';
 import { annunciators, controls, faults, gauges } from '../src/engines/steam/spec';
-import { dryV, pressureOf, satP, satT, steamH, steamT, steamV } from '../src/engines/steam/steamTable';
+import { dryV, pressureOf, satP, satT, steamH, steamT, steamV } from '../src/engines/shared/steamTable';
 import { FULL_GEAR, LAP, STROKE, cutoffAt, cutoffs, dieFor, newPose, solveGear, travelAt, valveAt } from '../src/engines/steam/valvegear';
 
 /**

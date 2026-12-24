@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { DEG } from '../src/core/mathx';
-import * as S from '../src/engines/steam/steamTable';
+import * as S from '../src/engines/shared/steamTable';
 import { SteamSim } from '../src/engines/steam/sim';
 import * as G from '../src/engines/steam/valvegear';
 

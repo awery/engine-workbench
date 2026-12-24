@@ -13,7 +13,7 @@ import * as r from '../model/running';
 import { CYL_NAMES } from '../params';
 import { PART_TEXT } from '../partsInfo';
 import type { SteamSim } from '../sim';
-import { satT } from '../steamTable';
+import { satT } from '../../shared/steamTable';
 import { AXLE_Y, GEAR, cutoffAt } from '../valvegear';
 import { mass, pressure, vacuum } from './format';
 

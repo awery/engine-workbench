@@ -2,6 +2,7 @@ import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
 import { DEG, approach, clamp, clamp01, slew, smoothstep, wrap } from '../../core/mathx';
 import { R_AIR } from '../../core/atmosphere';
 import { AF_ST, CylinderStep, DieselCylinder, type DieselTune, LHV_DIESEL } from '../shared/diesel';
+import { Screw, type ScrewLoad } from '../shared/screw';
 import { Turbocharger } from '../shared/turbo';
 import { INPUT_DEFAULTS } from './inputs';
 import {
@@ -104,66 +105,18 @@ const TUNE: DieselTune = {
 const J_SHAFT = 55e3; // crankshaft, turning wheel, shafting, propeller and the water it drags round, kg m2
 const FMEP_STATIC = 0.5e5;
 const FMEP_SPEED = 0.75e5; // more at rated speed with warm oil
-const RHO_SEA = 1025;
 export const SHAFT_EFF = 0.985;
 
-const propK = (() => {
-  // the propeller is designed to absorb the engine's rated power at rated speed with the loaded ship at its service speed
-  const n = RATED_RPM / 60;
-  const u = 0.7 * Math.PI * n * PROP_D;
-  const va = SERVICE_SPEED * (1 - WAKE);
-  const v2 = u * u + va * va;
-  const v = Math.sqrt(v2);
-  const sinA = Math.sin(PROP_PITCH - Math.atan2(va, u));
-  const q = (RATED_POWER * SHAFT_EFF) / (TWO_PI * n);
-  const thrust = (0.56 * TWO_PI * n * q) / va;
-  return {
-    drag: (0.1 * q) / (RHO_SEA * PROP_D ** 3 * v2 * (u / v)),
-    torque: (0.9 * q) / (RHO_SEA * PROP_D ** 3 * v2 * sinA),
-    thrust: thrust / (RHO_SEA * PROP_D ** 2 * v2 * sinA),
-    designThrust: thrust,
-  };
-})();
-const SIN_PITCH = Math.sin(PROP_PITCH);
-const COS_PITCH = Math.cos(PROP_PITCH);
-
-export interface PropellerLoad {
-  /** N, positive pushing the ship ahead */
-  thrust: number;
-  /** N m, positive resisting ahead rotation */
-  torque: number;
-}
-
-/**
- * A fixed-pitch propeller in all four combinations of turning ahead or astern
- * in water that meets it from ahead or from astern. Its blades are treated as
- * one inclined plate at 0.7 of the radius: what matters is the angle at which
- * the water meets that plate.
- *
- * @param n revolutions per second, positive ahead
- * @param va speed of the water through the propeller disc, m/s, positive when the ship moves ahead
- */
-export function propeller(n: number, va: number, out: PropellerLoad): void {
-  const u = 0.7 * Math.PI * n * PROP_D;
-  const v2 = u * u + va * va;
-  if (v2 < 1e-8) {
-    out.thrust = out.torque = 0;
-    return;
-  }
-  const v = Math.sqrt(v2);
-  const cosB = u / v;
-  const sinB = va / v;
-  const sinA = SIN_PITCH * cosB - COS_PITCH * sinB;
-  // the backs of the blades make a poorer propeller than the faces
-  out.thrust = RHO_SEA * PROP_D * PROP_D * v2 * propK.thrust * (sinA < 0 ? 0.8 * sinA : sinA);
-  out.torque = RHO_SEA * PROP_D ** 3 * v2 * (propK.torque * sinA + propK.drag * cosB);
-}
+const screw = new Screw({ diameter: PROP_D, pitch: PROP_PITCH, rpm: RATED_RPM, power: RATED_POWER * SHAFT_EFF, advance: SERVICE_SPEED * (1 - WAKE), efficiency: 0.56 });
+export type PropellerLoad = ScrewLoad;
+/** The propeller of this ship: see Screw. */
+export const propeller = (n: number, va: number, out: PropellerLoad): void => screw.load(n, va, out);
 
 // ── the ship ──
 /** displacement and the water that moves with the hull, kg */
 const SHIP_MASS = 4.9e7;
 /** hull resistance of the loaded, clean ship in calm water, N per (m/s)2 */
-const HULL_K = (propK.designThrust * (1 - THRUST_DEDUCTION)) / (SERVICE_SPEED * SERVICE_SPEED);
+const HULL_K = (screw.designThrust * (1 - THRUST_DEDUCTION)) / (SERVICE_SPEED * SERVICE_SPEED);
 const WAVE_PERIOD = 7.5;
 
 // ── governor ──

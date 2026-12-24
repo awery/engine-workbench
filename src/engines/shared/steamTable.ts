@@ -1,7 +1,7 @@
 import { clamp } from '../../core/mathx';
 
 /**
- * Properties of water and steam between a tenth of a bar and 25 bar.
+ * Properties of water and steam between a twenty-fifth of a bar and 25 bar.
  *
  * Saturated steam comes from a table; superheated steam from Callendar's old
  * equation, which says that pressure times volume grows in step with the heat
@@ -11,6 +11,8 @@ import { clamp } from '../../core/mathx';
 
 /** [pressure, bar; boiling point, °C; volume of dry steam, m3/kg; heat in boiling water; heat in dry steam, kJ/kg] */
 const TABLE: [number, number, number, number, number][] = [
+  [0.04, 28.96, 34.8, 121.4, 2553.7],
+  [0.06, 36.16, 23.74, 151.5, 2566.6],
   [0.1, 45.81, 14.67, 191.8, 2584.2],
   [0.2, 60.06, 7.649, 251.4, 2609.7],
   [0.5, 81.33, 3.24, 340.5, 2645.9],
@@ -31,7 +33,7 @@ const TABLE: [number, number, number, number, number][] = [
   [25.0, 223.99, 0.08, 962.1, 2803.1],
 ];
 
-export const P_MIN = 0.1e5;
+export const P_MIN = 0.04e5;
 export const P_MAX = 25e5;
 /** Callendar: of every joule added to dry steam at constant pressure, this share appears as pressure times volume */
 const CAL = 0.3 / 1.3;

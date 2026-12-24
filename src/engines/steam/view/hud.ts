@@ -6,7 +6,7 @@ import { cssColor, gasColor } from '../../shared/gasColor';
 import { HudFit } from '../../shared/hudFit';
 import { CYL_NAMES, PHASE, SWEPT } from '../params';
 import { ATM, BINS, type SteamSim } from '../sim';
-import { satT } from '../steamTable';
+import { satT } from '../../shared/steamTable';
 import { ROD, ROD_INSIDE, travelAt } from '../valvegear';
 import { vacuumShort } from './format';
 

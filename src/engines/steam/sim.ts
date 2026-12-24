@@ -1,4 +1,3 @@
-import { P0 } from '../../core/atmosphere';
 import { DEG, TAU, approach, clamp, clamp01, makeRng, slew, smoothstep } from '../../core/mathx';
 import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
 import { INPUT_DEFAULTS } from './inputs';
@@ -31,7 +30,8 @@ import {
   volBack,
   volFront,
 } from './params';
-import { dryH, dryV, pressureOf, satP, satT, steamFlow, steamH, steamT, steamV, waterH } from './steamTable';
+import { ATM, type SteamSpace, fillSpace, passSteam } from '../shared/steamSpace';
+import { dryH, dryV, pressureOf, satP, satT, steamFlow, steamH, steamT, waterH } from '../shared/steamTable';
 import { CRANK, EXHAUST_LAP, LAP, PORT_WIDTH, ROD, ROD_INSIDE, STROKE, crossheadAt, cutoffAt, dieFor, travelAt, valveAt } from './valvegear';
 
 /**
@@ -53,8 +53,7 @@ import { CRANK, EXHAUST_LAP, LAP, PORT_WIDTH, ROD, ROD_INSIDE, STROKE, crosshead
 export const FAULT_IDS = ['conjugated', 'bigEnd', 'valveRings', 'airLeak', 'tubes', 'clinker', 'injector', 'safetyValve', 'cocksStuck', 'foaming'] as const;
 
 export const BINS = 120;
-/** pressure of the outside air, Pa: every gauge on the footplate reads from here */
-export const ATM = P0;
+export { ATM };
 const K = 273.15;
 const SIGMA = 5.67e-8;
 
@@ -93,12 +92,7 @@ const FEED_HEAT_EXHAUST = 390e3;
 const LOCK = 0.72 * CLEARANCE * STROKE * AREA_FRONT * 1000;
 
 /** One end of one cylinder. */
-export interface CylEnd {
-  /** steam in it, kg, and its internal energy, J */
-  m: number;
-  U: number;
-  /** pressure, absolute, Pa */
-  p: number;
+export interface CylEnd extends SteamSpace {
   /** water lying in it, kg */
   water: number;
 }
@@ -282,16 +276,16 @@ export class SteamSim implements EngineSim {
     for (const [i, c] of this.cyl.entries()) {
       // every piston stands somewhere else: each end is filled as far as its piston leaves it open
       const t = travelAt(this.theta + PHASE[i], i === 1 ? ROD_INSIDE : ROD);
-      this.fill(c.front, volFront(t), ATM, 2.6e6);
-      this.fill(c.back, volBack(t), ATM, 2.6e6);
+      fillSpace(c.front, volFront(t), ATM, 2.6e6);
+      fillSpace(c.back, volBack(t), ATM, 2.6e6);
       c.front.water = c.back.water = 0;
       c.wall = 55;
       c.valve = c.work = c.power = 0;
       c.trFront.fill(ATM);
       c.trBack.fill(ATM);
     }
-    this.fill(this.chest, V_CHEST, ATM, 2.7e6);
-    this.fill(this.exhaust, V_EXHAUST, ATM, 2.7e6);
+    fillSpace(this.chest, V_CHEST, ATM, 2.7e6);
+    fillSpace(this.exhaust, V_EXHAUST, ATM, 2.7e6);
     this.steamFlow = this.blastFlow = this.jet = 0;
     this.steamTemp = 178;
     this.boilerP = 8.5e5 + ATM;
@@ -608,33 +602,6 @@ export class SteamSim implements EngineSim {
 
   // ───────────────────────────── steam in the engine ─────────────────────────────
 
-  private fill(e: CylEnd, V: number, p: number, h: number): void {
-    const v = steamV(p, h);
-    e.p = p;
-    e.m = V / v;
-    e.U = e.m * (h - p * v);
-  }
-
-  /** Let steam from `a` (volume Va) through an opening into `b`, or into the open air when `b` is null; kg/s. */
-  private pass(a: CylEnd, Va: number, b: CylEnd | null, area: number, h: number, back = ATM): number {
-    const pb = b ? b.p : back;
-    if (area <= 0 || a.p <= pb || a.m < 1e-6) return 0;
-    const v = Va / a.m;
-    let dm = steamFlow(area, a.p, v, pb) * h;
-    // in one small step no more than brings the two level
-    const ca = a.m / a.p / 1.3;
-    const cb = b ? b.m / b.p / 1.3 : 1e9;
-    dm = Math.min(dm, (0.7 * (a.p - pb)) / (1 / ca + 1 / cb), 0.5 * a.m);
-    const enthalpy = a.U / a.m + a.p * v;
-    a.m -= dm;
-    a.U -= dm * enthalpy;
-    if (b) {
-      b.m += dm;
-      b.U += dm * enthalpy;
-    }
-    return dm / h;
-  }
-
   /** One small step of the steam's way from the regulator to the blast pipe. Returns the steam taken from the boiler, kg/s. */
   private steamStep(h: number): number {
     const inp = this.inputs;
@@ -699,13 +666,13 @@ export class SteamSim implements EngineSim {
       const bin = Math.floor(((((a / TAU) % 1) + 1) % 1) * BINS) % BINS;
       c.trFront[bin] = c.front.p;
       c.trBack[bin] = c.back.p;
-      if (this.faults.valveRings && i === 0) this.pass(chest, V_CHEST, ex, 5.5e-4, h);
+      if (this.faults.valveRings && i === 0) passSteam(chest, V_CHEST, ex, 5.5e-4, h);
     }
     ex.p = pressureOf(V_EXHAUST / ex.m, ex.U / ex.m, ex.p);
 
     // ── blast pipe ──
     const before = V_EXHAUST / ex.m;
-    const flow = this.pass(ex, V_EXHAUST, null, BLAST_AREA, h);
+    const flow = passSteam(ex, V_EXHAUST, null, BLAST_AREA, h);
     if (ex.p < ATM) {
       const dm = ((ATM - ex.p) * V_EXHAUST) / (ATM * dryV(ATM)) * 0.5;
       ex.m += dm;
@@ -734,8 +701,8 @@ export class SteamSim implements EngineSim {
     const live = clamp(x - LAP, 0, PORT_WIDTH) * PORT_LENGTH;
     const out = clamp(-x - EXHAUST_LAP, 0, PORT_WIDTH) * PORT_LENGTH;
     if (live > 0) {
-      this.pass(chest, V_CHEST, e, live, h);
-      this.pass(e, V, chest, live, h);
+      passSteam(chest, V_CHEST, e, live, h);
+      passSteam(e, V, chest, live, h);
     }
     if (out > 0) {
       if (!this.exhaustOpen[id]) {
@@ -743,13 +710,13 @@ export class SteamSim implements EngineSim {
         const over = e.p - ex.p;
         if (over > 0.12e5) this.events.push({ kind: 'beat', t: this.time, cyl, p: over / 1e5 });
       }
-      this.pass(e, V, ex, out, h);
-      this.pass(ex, V_EXHAUST, e, out, h);
+      passSteam(e, V, ex, out, h);
+      passSteam(ex, V_EXHAUST, e, out, h);
       // the rush of the exhaust takes some of the water with it, and the faster it runs the more of it goes as mist
       e.water = Math.max(0, e.water - e.water * h * (0.25 * clamp01((e.p - ATM) / 1e5) + 1.4 * clamp01((Math.abs(this.wheelV) - 7) / 7)));
     } else this.exhaustOpen[id] = false;
     if (cocks > 0) {
-      this.pass(e, V, null, cocks * (e.water > 0.05 ? 0.35 : 1), h);
+      passSteam(e, V, null, cocks * (e.water > 0.05 ? 0.35 : 1), h);
       if (e.p < ATM) {
         const dm = Math.min(cocks * 90 * h, (0.6 * (ATM - e.p) * V) / (ATM * dryV(ATM)));
         e.m += dm;

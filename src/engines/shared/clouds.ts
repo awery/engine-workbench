@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp01 } from '../../../core/mathx';
+import { clamp01 } from '../../core/mathx';
 
 /**
  * Clouds of steam and smoke in the open air: from the chimney, the safety

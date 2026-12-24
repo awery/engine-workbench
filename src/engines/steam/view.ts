@@ -13,7 +13,7 @@ import * as l from './model/layout';
 import { GRATE, PHASE, WHEEL_R } from './params';
 import { ATM, BINS, type SteamSim } from './sim';
 import { cutoffAt } from './valvegear';
-import { Clouds } from './view/clouds';
+import { Clouds } from '../shared/clouds';
 import { SteamFlows, USED } from './view/flows';
 import { SteamHud } from './view/hud';
 import { Interior } from './view/interior';
