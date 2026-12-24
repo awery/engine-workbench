@@ -61,6 +61,8 @@ What follows applies to every engine; the examples are from the flat-four. Each 
 
 **Temperatures.** "Temperature colours" repaints every part by its temperature (dark is cold, bright is hot).
 
+**Panels, and phones.** The three buttons with a panel on them in the top bar show and put away the settings, the controls and the instruments. On a phone the view has the screen to itself and the panels open one at a time: held upright, as a sheet under the view; on its side, as a column beside it. The engine's own display waits folded under **Engine display** in the corner of the view. Drag with one finger to turn, pinch to zoom, move with two, and tap a part, a gauge or a warning light to read what it is about. If the graphics cannot keep up, the picture is drawn coarser while it moves and sharpens when it rests.
+
 Sound starts with your first click on the page. The speaker button mutes it.
 
 ### The nine-cylinder radial

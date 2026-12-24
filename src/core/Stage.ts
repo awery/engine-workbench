@@ -9,6 +9,9 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
  */
 /** width over height of the window the engines' viewpoints are composed for */
 const DESIGN_ASPECT = 1.6;
+/** The camera's field of view from top to bottom, degrees, in a view at least as wide as it is tall; and the most it opens to in a taller one. */
+const FOV = 36;
+const FOV_TALL = 72;
 
 /** The backdrop the bench starts with: a dark studio. */
 export const DEFAULT_BACKDROP = '#12161b';
@@ -28,6 +31,52 @@ function css(c: Rgb): string {
   return `rgb(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])})`;
 }
 
+/** The coarsest the scene is ever drawn: below this the picture is not worth having. */
+const MIN_RESOLUTION = 0.5;
+/** Seconds the camera must have stood still before the picture counts as at rest. */
+const REST_AFTER = 0.3;
+
+/**
+ * What the resolution is steered by, while the camera moves and while it rests (see `pace`).
+ * Times are of a frame, in milliseconds: over `slow` the picture is drawn coarser, by what
+ * should bring the frames to `aim`. A step finer that has to be taken back within `regret`
+ * seconds is not tried again for `hold` seconds, and at rest for twice as long each time it
+ * fails again.
+ */
+interface Pace {
+  slow: number;
+  aim: number;
+  regret: number;
+  hold: number;
+}
+// A picture that moves has to come at the screen's own pace, or all but: it is tried a step
+// finer when its frames come faster than QUICK, WAIT seconds after the last change.
+const MOVING: Pace = { slow: 30, aim: 23, regret: 4, hold: 20 };
+const QUICK = 19.5;
+const WAIT = 2;
+// One that stands still may come at half that pace, and be the finer for it. (On a screen
+// that shows 60 frames a second a frame takes 17, 33 or 50 ms and nothing between: the figures
+// stand clear of those.) Its frames have to be slow for SLOW_FOR seconds on end before it gives way.
+const RESTING: Pace = { slow: 40, aim: 26, regret: 8, hold: 300 };
+const SLOW_FOR = 2;
+
+/** The resolution found for one of the two states, and what is known about going higher. */
+interface Level {
+  value: number;
+  /** not to be passed for now: it was too slow up there */
+  ceiling: number;
+  ceilingAge: number;
+  ceilingFor: number;
+  /** how long the next ceiling will stand */
+  hold: number;
+  /** where the last step up started from, while it is still on trial */
+  raisedFrom: number;
+}
+
+function level(pace: Pace): Level {
+  return { value: 1, ceiling: 1, ceilingAge: 0, ceilingFor: pace.hold, hold: pace.hold, raisedFrom: 0 };
+}
+
 export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
@@ -44,6 +93,30 @@ export class Stage {
   /** a colour that stands out against the backdrop, for arrows and other marks drawn in the scene */
   readonly ink = new THREE.Color(0xefefef);
 
+  /**
+   * The share of the screen's own resolution the scene is drawn at. An engine in section
+   * costs a modest graphics card, or a phone's, about as much as it has pixels to fill, so when the
+   * frames come too slowly the picture is drawn coarser, and finer again once there is time to spare.
+   */
+  resolution = 1;
+  /** Set to false to draw at full resolution whatever it costs. */
+  adaptive = true;
+  /** Told of every change of `resolution`: what is drawn to a size in pixels has to follow. */
+  onResolution: (share: number) => void = () => {};
+  private readonly fullRatio: number;
+  private frameMs = MOVING.aim;
+  private sinceChange = 0;
+  private readonly inMotion = level(MOVING);
+  private readonly atRest = level(RESTING);
+  private resting = false;
+  /** seconds since the picture last moved as a whole */
+  private still = 0;
+  /** seconds the frames of a picture at rest have been slow without a break */
+  private slowFor = 0;
+  /** seconds still to pass before frame times count again (see `settle`) */
+  private grace = 0;
+  private readonly seenAt = new THREE.Vector3(NaN, NaN, NaN);
+  private readonly seenTurn = new THREE.Quaternion();
   private key: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private floor: THREE.Group;
@@ -56,7 +129,8 @@ export class Stage {
 
   constructor(readonly container: HTMLElement) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.fullRatio = Math.min(window.devicePixelRatio, 2);
+    renderer.setPixelRatio(this.fullRatio);
     renderer.localClippingEnabled = true;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -71,7 +145,7 @@ export class Stage {
     this.labels.domElement.classList.add('stage-labels');
     container.appendChild(this.labels.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(36, 1, 0.02, 80);
+    this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.02, 80);
     this.camera.position.set(1.7, 0.75, 2.1);
 
     this.controls = new OrbitControls(this.camera, renderer.domElement);
@@ -134,8 +208,9 @@ export class Stage {
    */
   private fitted(position: [number, number, number], target: [number, number, number]): THREE.Vector3 {
     const t = new THREE.Vector3(...target);
-    // only part of the way: a little cropping at the sides beats a small engine
-    const back = Math.min(1.6, Math.max(1, Math.pow(DESIGN_ASPECT / this.camera.aspect, 0.55)));
+    // only part of the way: a little cropping at the sides beats a small engine.
+    // (A view taller than wide takes in what a square one does: see resize.)
+    const back = Math.min(1.6, Math.max(1, Math.pow(DESIGN_ASPECT / Math.max(1, this.camera.aspect), 0.55)));
     return new THREE.Vector3(...position).sub(t).multiplyScalar(back).add(t);
   }
 
@@ -168,8 +243,121 @@ export class Stage {
       if (f.t >= 1) this.fly = null;
     }
     this.controls.update();
+    this.pace(dt);
     this.renderer.render(this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
+  }
+
+  /**
+   * Keeps the frames coming, and the picture still. Every change of resolution redraws the whole
+   * scene on another grid of pixels, which shows as a small jump of everything at once: nothing
+   * to notice while the camera moves, but a fault in a picture that stands still, and one that
+   * came back every few seconds when a single resolution was steered by the frame times alone,
+   * since those waver about any limit they are held to. So there are two resolutions. While the
+   * camera moves, the one that keeps the frames near the screen's own pace, followed freely.
+   * Once it rests, the finest that still gives some 30 frames a second, taken in one step as the
+   * camera stops. A picture at rest is only ever made coarser, and only when its frames have
+   * been really slow for a while; a step finer is tried as the camera comes to rest, and what
+   * did not hold is left alone for minutes.
+   */
+  private pace(dt: number): void {
+    if (dt <= 0) return;
+    if (!this.adaptive) {
+      if (this.resolution !== 1) this.setResolution(1);
+      return;
+    }
+    const cam = this.camera;
+    const moved = this.fly !== null || !cam.position.equals(this.seenAt) || !cam.quaternion.equals(this.seenTurn);
+    this.seenAt.copy(cam.position);
+    this.seenTurn.copy(cam.quaternion);
+    this.still = moved ? 0 : this.still + dt;
+    const resting = this.still >= REST_AFTER;
+    if (this.grace > 0) {
+      this.grace -= dt;
+      this.resting = resting;
+      return;
+    }
+    const rest = this.atRest;
+    const motion = this.inMotion;
+    for (const l of [motion, rest]) {
+      l.ceilingAge += dt;
+      if (l.ceilingAge > l.ceilingFor) l.ceiling = 1;
+    }
+    if (resting !== this.resting) {
+      this.resting = resting;
+      // each state is judged on its own frames
+      this.frameMs = (resting ? RESTING : MOVING).aim;
+      this.slowFor = 0;
+      if (resting && rest.raisedFrom === 0 && rest.value < rest.ceiling - 0.01) {
+        rest.raisedFrom = rest.value;
+        rest.value = Math.min(rest.ceiling, rest.value * 1.15);
+      }
+      // in motion the picture is never finer than at rest
+      this.setResolution(resting ? rest.value : Math.min(motion.value, rest.value));
+      return;
+    }
+    this.frameMs += (dt * 1000 - this.frameMs) * 0.08;
+    this.sinceChange += dt;
+    if (this.sinceChange < 1) return;
+    const pace = resting ? RESTING : MOVING;
+    const found = resting ? rest : motion;
+    if (found.raisedFrom > 0 && this.sinceChange >= pace.regret) {
+      // the step up has stood
+      found.raisedFrom = 0;
+      found.hold = pace.hold;
+    }
+    const slow = this.frameMs > pace.slow && this.resolution > MIN_RESOLUTION;
+    this.slowFor = slow && resting ? this.slowFor + dt : 0;
+    if (slow && (!resting || this.slowFor >= SLOW_FOR)) {
+      found.value = Math.max(MIN_RESOLUTION, this.resolution * Math.max(0.6, Math.sqrt(pace.aim / this.frameMs)));
+      if (resting) {
+        // what was too slow is not gone back to for a while, whether it was a step up or where the picture stood
+        found.ceiling = found.raisedFrom > 0 ? found.raisedFrom : found.value;
+        found.ceilingAge = 0;
+        found.ceilingFor = found.hold;
+        if (found.raisedFrom > 0) {
+          found.value = found.raisedFrom;
+          found.hold = Math.min(3600, found.hold * 2);
+        }
+        motion.value = Math.min(motion.value, found.value);
+      } else if (found.raisedFrom > 0) {
+        found.ceiling = found.raisedFrom;
+        found.ceilingAge = 0;
+      }
+      found.raisedFrom = 0;
+      this.frameMs = pace.aim;
+      this.slowFor = 0;
+      this.setResolution(found.value);
+    } else if (!resting && this.frameMs < QUICK && this.sinceChange > WAIT && this.resolution < Math.min(motion.ceiling, rest.value) - 0.01) {
+      motion.raisedFrom = this.resolution;
+      motion.value = Math.min(motion.ceiling, rest.value, this.resolution * 1.15);
+      this.frameMs = pace.aim;
+      this.setResolution(motion.value);
+    }
+  }
+
+  /**
+   * A new scene has just been put up. Its first seconds say nothing of what it costs to draw
+   * (shaders are being built): the resolution starts again from
+   * the finest and takes no notice of frame times for a moment.
+   */
+  settle(seconds = 5): void {
+    this.grace = seconds;
+    for (const [l, pace] of [
+      [this.inMotion, MOVING],
+      [this.atRest, RESTING],
+    ] as [Level, Pace][]) Object.assign(l, level(pace));
+    this.frameMs = MOVING.aim;
+    this.slowFor = 0;
+    if (this.adaptive) this.setResolution(1);
+  }
+
+  private setResolution(share: number): void {
+    this.sinceChange = 0;
+    if (share === this.resolution) return;
+    this.resolution = share;
+    this.renderer.setPixelRatio(this.fullRatio * share);
+    this.onResolution(share);
   }
 
   private resize(): void {
@@ -180,6 +368,10 @@ export class Stage {
     this.renderer.domElement.style.height = `${h}px`;
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
+    // A view taller than it is wide (a phone held upright) keeps the width of its field: the camera
+    // opens up and down instead of closing in at the sides, which would leave a strip of the engine.
+    const half = Math.tan((FOV * Math.PI) / 360);
+    this.camera.fov = w >= h ? FOV : Math.min(FOV_TALL, (Math.atan((half * h) / w) * 360) / Math.PI);
     this.camera.updateProjectionMatrix();
   }
 

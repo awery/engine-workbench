@@ -31,11 +31,36 @@ interface Entry {
 
 const FAR = 1e5;
 
+/**
+ * Width of one light and one dark stripe of the hatching on a cut face, in pixels of the
+ * screen; and the least it may be in the pixels the scene is drawn in, under which the stripes
+ * run into one another.
+ */
+const HATCH_PERIOD = 7;
+const HATCH_LEAST = 5.5;
+/**
+ * The hatching, for a fragment shader: drawing-office stripes at 45 degrees, in screen space.
+ * `cutHatch()` is 0 in a dark stripe and 1 in a light one. The stripes are counted in the
+ * pixels the scene is drawn in, which are not always those of the screen (see Stage.pace), so
+ * their width comes as a uniform, `uCutHatch` (this object's `hatch`), and they keep their
+ * width on the screen when the resolution changes, as far as HATCH_LEAST lets them. Their
+ * edges are a pixel soft, which a coarse picture needs.
+ */
+export const HATCH_GLSL = /* glsl */ `
+uniform float uCutHatch;
+float cutHatch() {
+  float across = abs(fract((gl_FragCoord.x + gl_FragCoord.y) / uCutHatch) - 0.5);
+  return clamp((across - 0.25) * uCutHatch * 0.7071 + 0.5, 0.0, 1.0);
+}
+`;
+
 export class Cutaway {
   /** three.js keeps the positive side of each plane */
   readonly planes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), FAR), new THREE.Plane(new THREE.Vector3(0, -1, 0), FAR)];
   /** shared uniform: 1 while a cut is active, so back faces are filled */
   readonly fill = { value: 0 };
+  /** shared uniform: the width of the hatching in the pixels the scene is drawn in (see HATCH_GLSL) */
+  readonly hatch = { value: HATCH_PERIOD };
   wedge = false;
   active = false;
   cutInternals = false;
@@ -60,6 +85,11 @@ export class Cutaway {
 
   unregisterAll(): void {
     this.entries = [];
+  }
+
+  /** The scene is now drawn at this share of the screen's resolution: the hatching keeps its width on the screen. */
+  setResolution(share: number): void {
+    this.hatch.value = Math.max(HATCH_LEAST, HATCH_PERIOD * share);
   }
 
   /** Select a preset (or none) and optionally move its first plane. */

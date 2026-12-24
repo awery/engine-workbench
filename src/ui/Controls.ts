@@ -263,8 +263,14 @@ export class ControlsPanel {
     for (const w of this.widgets) w.sync(sim, units);
   }
 
-  /** Mark the controls a checklist step is about. */
-  highlight(ids: string[]): void {
-    for (const w of this.widgets) toggleClass(w.el, 'hinted', ids.includes(w.spec.id));
+  /** Mark the controls a checklist step is about. True if any of them is here. */
+  highlight(ids: string[]): boolean {
+    let any = false;
+    for (const w of this.widgets) {
+      const on = ids.includes(w.spec.id);
+      toggleClass(w.el, 'hinted', on);
+      any ||= on;
+    }
+    return any;
   }
 }

@@ -24,6 +24,7 @@
   --radius: 6px;
   --side-width: 300px;
   --inst-width: 350px;
+  --top-height: 48px;
   color-scheme: dark;
 }
 
@@ -36,16 +37,32 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
+  /* nothing here scrolls as a page: a drag that runs off the end of a panel must not pull the page about */
+  overscroll-behavior: none;
   background: var(--bg);
   color: var(--text);
   font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* a phone turned on its side must not enlarge the text by itself */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 button,
 input {
   font: inherit;
   color: inherit;
+}
+/* a second tap on a button is a second press, not a request to zoom in */
+button,
+label,
+input {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* a finger moved along a slider moves the slider; moved across it, it scrolls the panel the slider is in */
+input[type='range'] {
+  touch-action: pan-y;
 }
 
 h2,
@@ -84,27 +101,31 @@ p {
 /* ───────────────────────────── layout ───────────────────────────── */
 
 .app {
+  /* the columns either side of the view: a panel that is put away gives its own up */
+  --left: var(--side-width);
+  --right: var(--inst-width);
   display: grid;
   height: 100vh;
   height: 100dvh;
-  grid-template-columns: var(--side-width) minmax(0, 1fr) var(--inst-width);
-  grid-template-rows: 48px minmax(0, 1fr) auto;
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+  grid-template-rows: var(--top-height) minmax(0, 1fr) auto;
   grid-template-areas:
     'top top top'
     'side view inst'
     'side dock dock';
 }
 .app.side-hidden {
-  grid-template-columns: 0 minmax(0, 1fr) var(--inst-width);
+  --left: 0px;
 }
 .app.inst-hidden {
-  grid-template-columns: var(--side-width) minmax(0, 1fr) 0;
+  --right: 0px;
 }
-.app.side-hidden.inst-hidden {
-  grid-template-columns: 0 minmax(0, 1fr) 0;
+.app.dock-hidden {
+  grid-template-rows: var(--top-height) minmax(0, 1fr) 0;
 }
 .app.side-hidden .side,
-.app.inst-hidden .instruments {
+.app.inst-hidden .instruments,
+.app.dock-hidden .dock {
   display: none;
 }
 
@@ -758,6 +779,8 @@ p {
 
 .viewport {
   position: relative;
+  /* lets what lies over the view size itself by the view (cqw, cqh) */
+  container-type: size;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -819,6 +842,10 @@ p {
 /* stroke display (built by the engine's view) */
 .hud-slot {
   justify-self: start;
+}
+/* the button that folds it away stands over it on a small screen only (see below) */
+.hud-fold {
+  display: none;
 }
 .cycle-hud {
   padding: 9px 11px 8px;
@@ -2057,7 +2084,6 @@ p {
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.03em;
-  touch-action: none;
 }
 .selector-option:first-child {
   border-left: 0;
@@ -2072,6 +2098,8 @@ p {
 }
 .selector-option.momentary {
   border-left-style: dashed;
+  /* a button that acts for as long as it is held must not lose the finger to a scroll */
+  touch-action: none;
 }
 
 /* action */
@@ -2215,10 +2243,6 @@ p {
   }
 }
 @media (max-width: 900px) {
-  .brand-name,
-  .sim-clock {
-    display: none;
-  }
   .app {
     grid-template-areas:
       'top top top'
@@ -2482,3 +2506,354 @@ p {
   font-size: 10.5px;
 }
 /* ── end rocket ── */
+
+/* ───────────────────────────── the panels round the view ───────────────────────────── */
+
+/* the three buttons of the top bar that show them and put them away */
+.panel-toggle[aria-pressed='true'] {
+  color: var(--text);
+}
+/* the controls are away, and the step in hand is about one of them */
+.app.dock-hidden.controls-wanted .toggle-dock {
+  border-color: var(--accent);
+  color: var(--text);
+  animation: hint-pulse-border 1.2s ease-in-out infinite;
+}
+@keyframes hint-pulse-border {
+  50% {
+    border-color: rgba(51, 140, 237, 0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app.dock-hidden.controls-wanted .toggle-dock {
+    animation: none;
+  }
+}
+/* what the top bar gives up when it is too narrow, and the settings panel takes over (see below) */
+@media (min-width: 900.01px) and (min-height: 540.01px) {
+  .narrow-only {
+    display: none;
+  }
+}
+
+/* ───────────────────────────── fingers ───────────────────────────── */
+
+@media (pointer: coarse), (max-width: 760px), (max-height: 540px) {
+  .icon-button {
+    width: 36px;
+    height: 36px;
+  }
+  .topbar .button,
+  .engine-button {
+    height: 36px;
+  }
+  .segment {
+    height: 34px;
+  }
+  .tab {
+    height: 42px;
+  }
+  .option,
+  .chip,
+  .action-button {
+    min-height: 36px;
+  }
+  .gas-toggle {
+    padding-bottom: 5px;
+  }
+  .unit-btn {
+    width: 32px;
+    height: 30px;
+  }
+  /* the switch keeps its size and takes a tap all round it */
+  .switch {
+    min-height: 30px;
+  }
+}
+
+/* ───────────────────────────── a top bar short of room ───────────────────────────── */
+
+@media (max-width: 900px), (max-height: 540px) {
+  .brand,
+  .units-button {
+    display: none;
+  }
+  /* buttons keep their signs and drop their words */
+  .topbar .button .label {
+    display: none;
+  }
+  .topbar .button {
+    aspect-ratio: 1;
+    padding: 0;
+  }
+  .topbar-group.time {
+    margin-left: 2px;
+    padding-left: 8px;
+  }
+  .sim-clock {
+    margin-left: 2px;
+    font-size: 12px;
+  }
+}
+
+/* ───────────────────────────── small screens: a phone ─────────────────────────────
+   Too narrow (held upright) or too low (on its side) for the view with panels all
+   round it. The panels open one at a time (App.setPanel) and start put away, and
+   the engine's own display starts folded: the view has the screen until something
+   is asked for. The same limits are in ui/dom.ts (SMALL_SCREEN). */
+
+@media (max-width: 760px), (max-height: 540px) {
+  /* the open panel's button is lit: it is what closes it again */
+  .panel-toggle[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: rgba(51, 140, 237, 0.18);
+  }
+
+  /* the controls as a sheet or a column: their groups one under another */
+  .dock {
+    overflow: hidden auto;
+  }
+  .dock-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: auto;
+    min-width: 0;
+  }
+  .dock .control-group,
+  .dock .control-group:first-child {
+    flex: 1 1 auto;
+    padding: 9px 12px 12px;
+    border-left: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .dock .control-group-body {
+    min-height: 0;
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  /* small controls side by side while there is room, not in a pile the height of a lever */
+  .dock .control-stack {
+    flex: 1 1 auto;
+    flex-flow: row wrap;
+    gap: 12px 14px;
+  }
+
+  /* over the view: the engine's display, and under it the warning lights */
+  .top-strip {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  .annunciators {
+    justify-content: flex-start;
+  }
+  .hud-slot {
+    max-width: 100%;
+  }
+  .hud-fold {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: rgba(25, 25, 25, 0.88);
+    color: var(--text-2);
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .hud-fold .icon {
+    transform: rotate(-90deg);
+  }
+  .hud-fold[aria-expanded='true'] {
+    color: var(--text);
+  }
+  .hud-fold[aria-expanded='true'] .icon {
+    transform: none;
+  }
+  /* no display to fold: the engine has none, or it was switched off in the settings */
+  .hud-slot:not(:has(> .hud-body > *)) .hud-fold,
+  .hud-slot:has(> .hud-body > [hidden]) .hud-fold {
+    display: none;
+  }
+  .hud-body {
+    max-width: 100%;
+    max-height: calc(100cqh - 100px);
+    margin-top: 6px;
+    overflow: auto;
+    border-radius: 8px;
+  }
+  .app.hud-folded .hud-body {
+    display: none;
+  }
+  .hud-body > .cycle-hud {
+    background: rgba(25, 25, 25, 0.95);
+  }
+
+  .bottom-left {
+    left: 8px;
+    bottom: 8px;
+    right: 8px;
+  }
+  /* messages stand above the status line, and only the two newest */
+  .toasts {
+    bottom: 42px;
+    width: calc(100% - 16px);
+  }
+  .toast:nth-last-child(n + 3) {
+    display: none;
+  }
+}
+
+/* held upright: the open panel is a sheet under the view, and the top bar is in two rows */
+@media (max-width: 760px) and (min-height: 540.01px) {
+  .app,
+  .app.dock-hidden {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'top'
+      'view'
+      'sheet';
+  }
+  .side,
+  .instruments,
+  .dock {
+    grid-area: sheet;
+    border: 0;
+    border-top: 1px solid var(--border-strong);
+  }
+  .side,
+  .instruments {
+    height: 50vh;
+    height: 50dvh;
+  }
+  .dock {
+    max-height: 46vh;
+    max-height: 46dvh;
+  }
+
+  /* first row: the panels, the engine and the sound; second row: time, and what acts on the engine */
+  .topbar {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    padding: 4px 8px;
+  }
+  .topbar-group.time,
+  .topbar-group.actions {
+    display: contents;
+  }
+  .topbar > *,
+  .topbar-group > * {
+    order: 3;
+  }
+  .toggle-side,
+  .engine-button,
+  .sound-toggle,
+  .toggle-dock,
+  .toggle-inst {
+    order: 1;
+  }
+  /* the line break between the two */
+  .topbar-spacer {
+    order: 2;
+    flex: 0 0 100%;
+    height: 0;
+  }
+  /* takes what the row has left, up to its own width, and never pushes a button onto the next row */
+  .engine-button {
+    flex: 1 1 0;
+    max-width: max-content;
+    margin-right: auto;
+  }
+  .topbar .segmented {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  /* as wide as its label and an equal share of what is left: equal buttons would cut 1/100 short */
+  .topbar .segment {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 2px;
+    font-size: 11.5px;
+  }
+
+  /* what a part is: across the bottom of the view, in place of the status line */
+  .part-card {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: min(60%, 280px);
+  }
+  .part-card:not([hidden]) ~ .bottom-left,
+  .part-card:not([hidden]) ~ .hint {
+    visibility: hidden;
+  }
+  .hint {
+    left: 8px;
+    right: 8px;
+    bottom: 42px;
+    max-width: none;
+    text-align: center;
+  }
+}
+
+/* on its side: the open panel is a column beside the view; the controls stand where the instruments do */
+@media (max-height: 540px) {
+  :root {
+    --top-height: 44px;
+    --side-width: min(300px, 76vw);
+    --inst-width: min(320px, 76vw);
+  }
+  .app,
+  .app.dock-hidden {
+    grid-template-rows: var(--top-height) minmax(0, 1fr);
+    grid-template-areas:
+      'top top top'
+      'side view inst';
+  }
+  /* the right-hand column is given up only when instruments and controls are both away */
+  .app.inst-hidden {
+    --right: var(--inst-width);
+  }
+  .app.inst-hidden.dock-hidden {
+    --right: 0px;
+  }
+  .dock {
+    grid-area: inst;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+  .topbar {
+    gap: 6px;
+    padding: 0 8px;
+    /* a screen narrower than any phone on its side: the bar can be pushed along */
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topbar .segment {
+    padding: 0 6px;
+  }
+  /* clear of the engine's folded display */
+  .part-card {
+    top: 50px;
+    right: 8px;
+    width: min(290px, calc(100% - 16px));
+    max-height: calc(100% - 58px);
+  }
+  .hint {
+    right: 8px;
+    bottom: 8px;
+  }
+}
+@media (max-height: 540px) and (max-width: 740px) {
+  .engine-button {
+    display: none;
+  }
+}

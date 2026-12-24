@@ -10,10 +10,12 @@ const SPEEDS: { scale: number; label: string; title: string }[] = [
   { scale: 4, label: '4×', title: 'Four times faster: for warming up and cooling down' },
 ];
 
+/** The panels round the view: settings at the left, instruments at the right, the controls along the bottom. */
+export type PanelId = 'side' | 'inst' | 'dock';
+
 export interface TopBarActions {
   openEngines(): void;
-  toggleSide(): void;
-  toggleInstruments(): void;
+  togglePanel(id: PanelId): void;
   toggleSound(): void;
   toggleUnits(): void;
 }
@@ -34,8 +36,9 @@ export class TopBar {
   private time = h('span', { class: 'sim-clock', title: 'Simulated time since the bench was reset' });
   private quick = h('button', { class: 'button primary quick', attrs: { type: 'button' } });
   private quickLabel = '';
-  private units = h('button', { class: 'button', title: 'Switch between metric and imperial units', attrs: { type: 'button' } });
-  private sound = h('button', { class: 'icon-button', attrs: { type: 'button' } });
+  private panelButtons: Record<PanelId, HTMLButtonElement>;
+  private units = h('button', { class: 'button units-button', title: 'Switch between metric and imperial units', attrs: { type: 'button' } });
+  private sound = h('button', { class: 'icon-button sound-toggle', attrs: { type: 'button' } });
   private soundState = '';
 
   constructor(
@@ -53,18 +56,26 @@ export class TopBar {
     this.quick.addEventListener('click', () => this.runQuick());
     this.units.addEventListener('click', () => actions.toggleUnits());
     this.sound.addEventListener('click', () => actions.toggleSound());
-    const reset = h('button', { class: 'button', title: 'Back to a cold, stopped, healthy engine', attrs: { type: 'button' }, on: { click: () => bench.reset() } }, icon(ICONS.reset, 14), h('span', { text: 'Reset' }));
+    const reset = h('button', { class: 'button', title: 'Back to a cold, stopped, healthy engine', attrs: { type: 'button', 'aria-label': 'Reset' }, on: { click: () => bench.reset() } }, icon(ICONS.reset, 14), h('span', { class: 'label', text: 'Reset' }));
+    const toggle = (id: PanelId, cls: string, path: string, title: string, label: string) =>
+      h('button', { class: `icon-button panel-toggle ${cls}`, title, attrs: { type: 'button', 'aria-label': label, 'aria-pressed': 'true' }, on: { click: () => actions.togglePanel(id) } }, icon(path));
+    this.panelButtons = {
+      side: toggle('side', 'toggle-side', ICONS.panel, 'Show or hide the settings panel', 'Settings panel'),
+      dock: toggle('dock', 'toggle-dock', ICONS.panelBottom, 'Show or hide the controls', 'Engine controls'),
+      inst: toggle('inst', 'toggle-inst flip', ICONS.panel, 'Show or hide the instruments', 'Instrument panel'),
+    };
 
     this.el = h(
       'header',
       { class: 'topbar' },
-      h('button', { class: 'icon-button', title: 'Show or hide the settings panel', attrs: { type: 'button', 'aria-label': 'Settings panel' }, on: { click: () => actions.toggleSide() } }, icon(ICONS.panel)),
+      this.panelButtons.side,
       h('div', { class: 'brand' }, h('span', { class: 'brand-mark', attrs: { 'aria-hidden': 'true' } }), h('span', { class: 'brand-name', text: 'Engine Workbench' })),
       h('button', { class: 'engine-button', title: 'About this engine, and the other engines', attrs: { type: 'button' }, on: { click: () => actions.openEngines() } }, this.engineName, icon(ICONS.chevron, 14)),
       h('div', { class: 'topbar-group time' }, this.pause, this.step, speeds, this.time),
       h('div', { class: 'topbar-spacer' }),
-      h('div', { class: 'topbar-group' }, this.quick, reset, this.units, this.sound),
-      h('button', { class: 'icon-button flip', title: 'Show or hide the instruments', attrs: { type: 'button', 'aria-label': 'Instrument panel' }, on: { click: () => actions.toggleInstruments() } }, icon(ICONS.panel)),
+      h('div', { class: 'topbar-group actions' }, this.quick, reset, this.units, this.sound),
+      this.panelButtons.dock,
+      this.panelButtons.inst,
     );
     this.refresh();
   }
@@ -88,6 +99,11 @@ export class TopBar {
     this.refreshSound();
   }
 
+  /** Which of the panels round the view are showing. */
+  setPanels(open: Record<PanelId, boolean>): void {
+    for (const id of Object.keys(open) as PanelId[]) this.panelButtons[id].setAttribute('aria-pressed', String(open[id]));
+  }
+
   refreshSound(): void {
     const bus = this.bench.audio;
     const state = !bus.wanted ? 'off' : bus.audible ? 'on' : 'waiting';
@@ -107,7 +123,8 @@ export class TopBar {
     const label = this.bench.script.checklist ? 'Stop procedure' : quick.stop && quick.running(sim) ? 'Shut down' : 'Auto-start';
     if (label !== this.quickLabel) {
       this.quickLabel = label;
-      this.quick.replaceChildren(icon(label === 'Auto-start' ? ICONS.play : ICONS.stop, 14), h('span', { text: label }));
+      this.quick.replaceChildren(icon(label === 'Auto-start' ? ICONS.play : ICONS.stop, 14), h('span', { class: 'label', text: label }));
+      this.quick.setAttribute('aria-label', label);
       this.quick.title = label === 'Auto-start' ? 'Run the whole start procedure automatically' : label === 'Shut down' ? 'Run the shutdown procedure automatically' : 'Stop the automatic procedure and take over';
       toggleClass(this.quick, 'primary', label === 'Auto-start');
     }
