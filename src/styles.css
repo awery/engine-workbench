@@ -2809,6 +2809,13 @@ p {
   .hud-body > .cycle-hud {
     background: rgba(25, 25, 25, 0.95);
   }
+  /* what the finger points at in an indicator diagram is written above it: beside it there is no room, and the hand would cover it */
+  .hud-body .loco-tip {
+    top: auto;
+    right: auto !important;
+    bottom: calc(100% + 2px);
+    left: 0 !important;
+  }
 
   .bottom-left {
     left: 8px;

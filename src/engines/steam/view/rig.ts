@@ -140,7 +140,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
   model.position.y = l.RAIL_Y;
   root.add(model);
   const kit = new RigKit<SteamSim>(ctx, materials, sim, model, PART_TEXT, temps.oat);
-  const { M, mesh, part, liveTemp } = kit;
+  const { M, mesh, part, tag, liveTemp } = kit;
   const o = () => sim.outputs;
   const pct = (x: number) => `${Math.round(x * 100)} %`;
   const group = (x = 0, y = 0, z = 0, parent: THREE.Object3D = model): THREE.Group => {
@@ -579,6 +579,44 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
     part(mesh(fig.body, overalls, g), 'figure');
     part(mesh(fig.helmet, cap, g), 'figure');
   }
+
+  // ───────────────────────────── name tags ─────────────────────────────
+  tag(v3(0.9, 3.3, -0.4), 'barrel', 'barrel', 'Boiler');
+  tag(v3(1.16, 2.95, 4.9), 'fireboxShell', 'fireboxShell', 'Firebox');
+  tag(v3(0.6, 1.5, 5.4), 'grate');
+  tag(v3(0.98, 1.0, 5.2), 'ashpan');
+  tag(v3(0, 4.03, l.BOILER.dome.z), 'dome');
+  tag(v3(0, 4.06, 4.6), 'safetyValves');
+  tag(v3(0.24, 4.22, 5.5), 'whistle');
+  tag(v3(0.93, 2.85, -5.3), 'smokebox');
+  tag(v3(0, 3.7, -6.2), 'smokeboxDoor');
+  tag(v3(0, 4.04, -4.74), 'chimney');
+  tag(v3(0, 1.98, -4.95), 'blastPipe');
+  tag(v3(0, 3.68, -3.3), 'header');
+  tag(v3(0.5, 2.62, -0.9), 'tubes', 'tubes', 'Tubes');
+  tag(v3(1.12, 2.5, -4.3), 'steamPipes', 'steamPipes', 'Steam pipe');
+  tag(v3(1.33, 1.0, l.CYL.z), 'cylinder', 'cylinder0', 'Outside cylinder');
+  tag(v3(-1.33, 1.0, l.CYL.z), 'cylinder', 'cylinder2', 'Outside cylinder');
+  tag(v3(0, 1.98, l.INSIDE_Z), 'cylinderInside', 'cylinder1');
+  tag(v3(0, 1.68, l.LEVERS.z), 'conjugated');
+  tag(v3(1.12, 1.2, -2.9), 'slideBars');
+  tag(v3(1.22, 1.98, -2.12), 'link');
+  tag(v3(1.28, 2.16, -1.1), 'weighshaft', 'weighshaft', 'Weighshaft');
+  tag(v3(1.28, 1.98, 2.6), 'reachRod');
+  tag(v3(0.95, 2.14, l.AXLES[1]), 'drivingAxle', 'drivingAxle', 'Driving wheels');
+  tag(v3(0.98, 0.86, 1.1), 'couplingRods', 'couplingRods', 'Coupling rod');
+  tag(v3(0.86, 1.05, (l.BOGIE.z[0] + l.BOGIE.z[1]) / 2), 'bogie');
+  tag(v3(0.86, 1.2, l.CARRYING.z), 'carryingAxle');
+  tag(v3(1.14, 0.62, 6.3), 'injector');
+  tag(v3(1.05, 3.1, -1.62), 'clack');
+  tag(v3(l.CAB.side + 0.01, 3.2, 6.6), 'cab');
+  tag(v3(0, 1.75, -7.3), 'bufferBeam');
+  tag(v3(0, 0.05, l.AXLES[2] + 0.6), 'rollers');
+  tag(v3(-1.85, 0.05, l.AXLES[1]), 'plantBrakes');
+  tag(v3(0, 1.6, 9.2), 'drawbar', 'drawbar', 'Drawbar, weighing cell');
+  tag(v3(1.2, 0.72, 8.8), 'tank');
+  tag(v3(0, 2.9, 9.1), 'coal');
+  tag(v3(0.86, 3.68, 6.95), 'figure', 'figure', '1.75 m');
 
   const pull = makeForceArrow();
   pull.group.position.copy(l.toWorld(0, l.DRAWBAR.y, l.DRAWBAR.z));
