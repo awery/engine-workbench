@@ -4,13 +4,14 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Eleven engines can be put on the bench:
+Twelve engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
 - a **cross-plane V8** car engine with fuel injection, a control unit and liquid cooling, on a test bed with a dynamometer;
 - a **turbocharged inline four** of the kind most cars now carry: two litres, direct injection, a camshaft that shifts its own timing, and a clutch to a dynamometer that can also play the part of the car;
 - a **locomotive diesel**: a turbocharged four-stroke V12 driving a traction alternator, worked by notches from idle to full power;
+- the **Flying Scotsman**: a whole steam locomotive on rollers, coal fire, boiler, superheater, three cylinders and all the rods, worked with regulator and cut-off;
 - a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
 - a **two-spool turbofan** of the kind airliners fly on: a big fan on one shaft, the core on another, most of the thrust from air that never burns, and a thrust reverser;
 - a **free-turbine turboprop**: a small reverse-flow gas generator whose exhaust drives a separate power turbine, a two-stage planetary gearbox and a four-bladed propeller that governs, reverses and feathers;
@@ -40,7 +41,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=steam-locomotive`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -110,6 +111,21 @@ A diesel has no throttle plate and no spark: the governor moves the fuel racks, 
 - **Procedures** include a run through the notches, turbo lag and smoke with and without the fuel limiter, moving the injection timing, tripping the overspeed, and finding a dead cylinder from the exhaust temperatures.
 - **Cutaways**: a quarter cut, a cross section through both banks, the valve gear, a long section, one bank laid bare, the turbocharger, and the timing gears.
 - **Faults**: an injector stuck shut, a fouled turbocharger, a fouled intercooler, dead radiator fans, oil loss, a sticking fuel rack, weak batteries.
+
+### The Flying Scotsman
+
+Gresley's three-cylinder express engine of the London and North Eastern Railway, class A3, with the double chimney it was given in 1958. An engine of this kind is a boiler, a fire and a motor that keep one another going, so the exhibit is the whole locomotive. It stands on a testing plant: rollers under the wheels, brakes on the rollers that play the part of the train, and a drawbar that weighs the pull.
+
+- **Start** it with a fire that has only been kept in: dampers open and blower on to wake it, then, with 13.5 bar on the gauge, cylinder cocks open, full forward gear, brake off and a little regulator. The first steam turns to water on the cold iron, and water cannot be compressed: shut the cocks only after a few turns of the wheels.
+- **Two handles for one job.** The regulator lets steam in; the cut-off decides for how much of the stroke. The procedure "Regulator or cut-off?" does the same work first with a wide regulator and a short cut-off, then the other way round, and compares the coal and water.
+- **Be the fireman**, or leave that to AUTO. The exhaust draws air through the fire, so the harder the engine works the harder its fire burns. Shut the regulator at speed without opening the blower first and the draught is gone: the flames come out of the fire hole.
+- **Mind the water.** Too much is carried over into the cylinders; too little leaves the top of the firebox dry, and its fusible plugs melt.
+- **The overlay** follows the heat from the firebox to the blast pipe, with the pressure and temperature at each place, and shows where the heat of the coal ends up; about a tenth of it reaches the pistons. Fold open **Indicator diagram** for the pressure on both sides of a piston against its position, for any of the three cylinders; point at it to read it off.
+- **Procedures** are raising steam and moving off, working up to express speed, regulator against cut-off, a climb, slipping and sanding, and stopping safely.
+- **Cutaways**: the boiler opened as in a museum, a long section, the firebox with its brick arch, a cross section with the tubes and superheater, the smokebox, the right-hand and the inside cylinder, and the two levers that work the inside valve from the movements of the outer two.
+- **Faults**: worn conjugated gear, an inside big end short of oil, broken valve rings, a leaking smokebox door, dirty tubes, a clinkered fire, a failed injector, a weak safety valve, cocks stuck shut, foaming water.
+
+Raising steam from cold takes most of a day in life. Under **Conditions**, "Boiler clock" and "Train response" set how much faster than life the boiler and the train react.
 
 ### The turbojet
 
@@ -249,6 +265,20 @@ Known simplifications: the four cylinders share one intake manifold state; the g
 
 Reference figures at sea level, 15 °C: 2,400 kW (3,220 hp) at 1,050 rpm in notch 8 with 2.3 bar of boost; idle at 450 rpm.
 
+### Steam locomotive
+
+- **Steam**: pressure, volume, heat and boiling point from the steam tables for wet and dry steam, and Callendar's equation for superheated steam, within one per cent of the tables over the range the engine uses.
+- **Cylinders**: the six ends of three double-acting cylinders followed by crank angle. Steam flows through the ports as the valves uncover them, expands, is caught and compressed again, gives heat to the iron and takes some back; what condenses lies in the cylinder as water until the cocks or the exhaust carry it off.
+- **Valve gear**: the rods of the Walschaerts gear solved as a linkage, from the return crank to the valve, and the inside valve from the sum of the outer two, as Gresley's levers do it. That the inside cylinder does more than its share at speed comes from the overshoot of those levers.
+- **Fire**: coal on the grate that gives off gas and burns down to ash, air through the grate and through the fire hole, radiation to the firebox and the remaining heat through the tubes and the superheater. Too little air over the fire and the gas leaves as smoke.
+- **Draught**: the momentum of the exhaust in the double chimney, plus the blower, against the resistance of the fire bed and the tubes.
+- **Boiler**: heat and water balanced as they change, the level in the glass with its swell when steam is drawn, safety valves, two injectors, priming, and the fusible plugs.
+- **Wheels, rail and train**: 67 tonnes on the coupled wheels and a grip that falls once they slip, sand, the mass and resistance of the train, gradients and the brake.
+
+Reference figures: 146 kN of tractive effort at 85 % of the boiler pressure; at 100 km/h with the regulator wide open and 25 % cut-off, 1,340 kW on the pistons for 2.9 kg/s of steam at 350 °C, close to 8 kg for each kilowatt-hour, and some 25 kg of coal a minute, about three quarters of what one fireman can keep up for long. At 35 % the engine gives 1,700 kW and the boiler no longer holds its pressure.
+
+Known simplifications: the fire is one bed and one volume of gas; coal burns by the air it gets rather than by its chemistry; the draught is a momentum balance and not a calculation of the nozzles; the steam chests share one volume, so the three cylinders do not rob one another of pressure; how far the inside valve overshoots is a formula in the speed, not a calculation of bending levers; the tender counts as weight and resistance, but a firing platform stands in its place.
+
 ### Marine two-stroke
 
 - **Cylinders**: six two-stroke cycles integrated by crank angle. Air comes in through ports the piston uncovers and gas leaves through the exhaust valve; how well the cylinder is swept depends on the pressure difference between scavenge and exhaust receivers, so an engine without enough air chokes on its own exhaust. Compression ignition as in the locomotive, with fuel cams that can be turned for running astern.
@@ -369,6 +399,9 @@ src/
                    divides the thrust between intake, engine and nozzle
     locomotive/    the same layout; its overlay adds the governor's meters and a record
                    of the last 40 seconds
+    steam/         the same layout, with steamTable.ts (water and steam) and valvegear.ts (the rods),
+                   and model/ split by boiler, cylinders, running gear and frame; its overlay shows
+                   the heat on its way and the indicator diagram
     marine/        the same layout; its overlay adds the manoeuvring meters and the indicator card
     rocket/        the same layout, with cycle.ts (combustion, nozzle flow and the sizing of the engine);
                    its overlay shows the propellants and gas and a fold-away nozzle wall pressure chart
@@ -388,7 +421,7 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship; the rocket has no load at all, only its thrust on the stand.
+Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive a train and the marine engine a ship; the rocket has no load at all, only its thrust on the stand.
 
 `engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, and the thermodynamics, blade rows and gas colours the four gas turbines share.
 

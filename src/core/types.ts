@@ -33,6 +33,7 @@ export type Quantity =
   | 'power'
   | 'torque'
   | 'speed'
+  | 'landSpeed'
   | 'velocity'
   | 'fuelFlow'
   | 'volumeFlow'

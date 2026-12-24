@@ -2549,6 +2549,80 @@ p {
 }
 /* ── end Olympus ── */
 
+/* ── steam locomotive: where the heat goes, and the indicator diagram of one cylinder (built by its view) ── */
+.steam-hud .gas-row {
+  grid-template-columns: 10px 1fr 82px 54px;
+}
+.steam-hud .gas-name,
+.steam-hud .gas-num {
+  white-space: nowrap;
+}
+.steam-hud .loco-meter-row {
+  grid-template-columns: 88px 1fr 46px;
+}
+.steam-heat-title {
+  margin-bottom: 2px;
+  color: var(--text-2);
+}
+.steam-hud .unit-btn {
+  flex: 1;
+  width: auto;
+}
+.steam-loop {
+  fill: rgba(51, 140, 237, 0.13);
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.steam-loop.back {
+  fill: rgba(231, 102, 36, 0.13);
+  stroke: var(--series-2);
+}
+.steam-loop.stale {
+  opacity: 0.4;
+}
+.steam-point,
+.steam-mark {
+  fill: var(--series-1);
+  stroke: #191919;
+  stroke-width: 2;
+}
+.steam-point.back,
+.steam-mark.back {
+  fill: var(--series-2);
+}
+/* the driver's setting, not a measurement: dashed, in the secondary text colour */
+.steam-cut {
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.steam-key {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.map-key.front::before,
+.map-key.back::before {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--series-1);
+}
+.map-key.back::before {
+  background: var(--series-2);
+}
+.map-key.cut::before {
+  height: 11px;
+  border-left: 2px dashed var(--text-2);
+}
+.steam-hud .map-tip {
+  top: 58px;
+}
+.steam-hud .map-tip-row i.back {
+  border-color: var(--series-2);
+}
+/* ── end steam locomotive ── */
+
 /* ───────────────────────────── the panels round the view ───────────────────────────── */
 
 /* the three buttons of the top bar that show them and put them away */

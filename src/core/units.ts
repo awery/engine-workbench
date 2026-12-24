@@ -5,6 +5,7 @@ import type { Quantity, UnitSystem } from './types';
  *   rpm: rev/min · temperature: deg C · pressure, manifoldPressure: Pa
  *   force: N · power: W · torque: N m · speed, velocity: m/s (shown as km/h or knots, and as m/s or ft/s)
  *   fuelFlow: kg/s of aviation gasoline
+ *   landSpeed: m/s (shown as km/h or mph)
  *   volumeFlow: litres/s · massFlow, gramFlow, fuelMassFlow: kg/s (shown as kg/s, g/s and kg/h)
  *   volume, smallVolume: litres (smallVolume shown as mL or fl oz) · voltage: V · current: A · percent: 0..1
  *   angle: degrees · ratio: plain number · altitude: m
@@ -56,6 +57,10 @@ const TABLE: Record<Quantity, Record<UnitSystem, UnitDef>> = {
   speed: {
     metric: { unit: 'km/h', to: (v) => v * 3.6, decimals: 0 },
     imperial: { unit: 'kt', to: (v) => v / 0.514444, decimals: 0 },
+  },
+  landSpeed: {
+    metric: { unit: 'km/h', to: (v) => v * 3.6, decimals: 0 },
+    imperial: { unit: 'mph', to: (v) => v / 0.44704, decimals: 0 },
   },
   velocity: {
     metric: { unit: 'm/s', to: (v) => v, decimals: 0 },
