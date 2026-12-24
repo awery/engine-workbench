@@ -2623,6 +2623,80 @@ p {
 }
 /* ── end steam locomotive ── */
 
+/* ── triple-expansion engine: the steam from stage to stage, the shares of the work, and the diagrams of three cylinders (built by its view) ── */
+.liberty-hud {
+  --series-3: #1baf7a;
+}
+/* a cylinder keeps its colour wherever it is shown */
+.liberty-hud .cyl-0 {
+  --own: var(--series-1);
+  --wash: rgba(51, 140, 237, 0.13);
+}
+.liberty-hud .cyl-1 {
+  --own: var(--series-2);
+  --wash: rgba(231, 102, 36, 0.13);
+}
+.liberty-hud .cyl-2 {
+  --own: var(--series-3);
+  --wash: rgba(27, 175, 122, 0.13);
+}
+.liberty-hud .loco-meter-row {
+  grid-template-columns: 24px 1fr 62px 34px;
+}
+.liberty-hud .loco-meter-fill {
+  background: var(--own);
+}
+.liberty-hud .steam-loop {
+  fill: var(--wash);
+  stroke: var(--own);
+}
+.liberty-hud .steam-loop.lower {
+  fill: rgba(158, 164, 172, 0.09);
+  stroke: var(--text-2);
+}
+.liberty-hud .steam-point,
+.liberty-hud .steam-mark {
+  fill: var(--own);
+}
+.liberty-hud .steam-point.lower,
+.liberty-hud .steam-mark.lower {
+  fill: var(--text-2);
+}
+.liberty-hud .steam-air {
+  stroke: var(--border-strong);
+}
+/* what cannot be had: dashed, in the secondary text colour */
+.steam-ideal {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.liberty-hud .map-key.upper::before,
+.liberty-hud .map-key.lower::before,
+.liberty-hud .map-key.cyl-0::before,
+.liberty-hud .map-key.cyl-1::before,
+.liberty-hud .map-key.cyl-2::before {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--own);
+}
+.liberty-hud .map-key.lower::before {
+  background: var(--text-2);
+}
+.map-key.ideal::before {
+  width: 14px;
+  border-top: 2px dashed var(--text-2);
+}
+.liberty-hud .map-tip-row i {
+  border-color: var(--own);
+}
+.liberty-hud .map-tip-row i.lower {
+  border-color: var(--text-2);
+}
+/* ── end triple-expansion engine ── */
+
 /* ───────────────────────────── the panels round the view ───────────────────────────── */
 
 /* the three buttons of the top bar that show them and put them away */

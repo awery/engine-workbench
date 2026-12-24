@@ -4,7 +4,7 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Twelve engines can be put on the bench:
+Thirteen engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
@@ -17,6 +17,7 @@ Twelve engines can be put on the bench:
 - a **free-turbine turboprop**: a small reverse-flow gas generator whose exhaust drives a separate power turbine, a two-stage planetary gearbox and a four-bladed propeller that governs, reverses and feathers;
 - **Concorde's Olympus 593**: a two-spool turbojet with reheat, shown with what made it fly at Mach 2: the intake with its movable ramps and shock waves in front, and the two variable nozzles behind;
 - a **low-speed marine diesel**: a six-cylinder two-stroke crosshead engine as tall as a house, started on compressed air, reversible, and turning a ship's propeller directly;
+- the **triple-expansion steam engine of a Liberty ship**: the same steam at work in three cylinders one after the other, link gear, condenser and air pump, worked by hand to the orders of the bridge;
 - a **liquid-propellant rocket engine**: kerosene and liquid oxygen fed by a turbopump that a small gas generator drives, fired downwards on a vertical test stand, with a sea-level bell and a vacuum extension.
 
 The bench itself knows nothing about pistons or turbines: each engine plugs in through the same interface, and others can follow.
@@ -41,7 +42,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=steam-locomotive`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=steam-locomotive`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -185,6 +186,21 @@ Everything about this engine is slow and large: half a metre of bore, two metres
 - **Cutaways**: a quarter cut, a cross section from bedplate to exhaust valve, the cover and exhaust valve, the scavenge ports, a long section, the running gear (crank, connecting rod, crosshead, piston rod), the turbocharger and air cooler, and the chain drive of the camshaft.
 - **Faults**: a leaking exhaust valve, a fuel pump cut out, a scavenge fire, a starting air leak, failed blowers, a failed jacket water pump, a fouled turbocharger. **Conditions** add the sea: its temperature, the load of the hull, a seaway that lifts the propeller out of the water.
 
+### The Liberty ship's engine
+
+Over 2,700 Liberty ships were built in the Second World War, and each had an engine of this pattern: 2,500 horsepower at 76 turns a minute, a design already old when it was chosen, because works that had never made a turbine could build it and crews knew how to run it. It is the opposite of the marine diesel on the same bench: no governor, no pump that oils it, no control but valves, levers and the people who stand by them.
+
+- **Three times the same steam.** It pushes on the small high pressure piston, then on the medium one, then on the low pressure piston, eight times as large as the first. The overlay follows it from the boilers to the condenser and shows the work each cylinder does: close to a third each. Fold open **Indicator diagrams** for the pressure on both sides of each piston, or for all three drawn to one scale of volume, against the curve one single cylinder without losses would follow.
+- **The vacuum is worth a third of the power.** The condenser turns the steam back into water with sea water, the air pump on the back of the engine clears it out, and the last cylinder works mostly below the pressure of the air. Stop the circulating pump and see what is left.
+- **Start** it as the watch would: sea water through the condenser, drains open, steam on, the turning gear creeping while the iron warms. Then turning gear out, answer the telegraph, links across, and open the throttle. In half the places it can stop in, the high pressure piston cannot start the engine; the **bypass** sends steam to the other two.
+- **Reverse** it by shifting the links. Two eccentrics for each valve, one set for ahead and one for astern, hold the ends of a curved link, and whichever end stands under the valve rod drives the valve. The view **Valve gear** shows it best, slowed down.
+- **Link up** at sea. Pulled toward the middle, the links shut off the steam earlier and let it expand further: nearly the same speed as with a throttled engine, for a tenth less steam. A screw at each arm does it for one cylinder alone, with a surprise: less steam let into the last cylinder makes it do more.
+- **Procedures** are warming through and getting under way, throttling against linking up, sharing the work between the cylinders, going astern, heavy weather with a hand on the throttle, the condenser, and finishing with the engine.
+- **Cutaways**: the cylinders opened, a long section as in the builders' drawing, the valves and ports, the cylinders from above, the valve gear, a section across the low pressure cylinder, and the condenser with its pumps.
+- **Faults**: air leaking in, a broken air pump, weed over the sea inlet, a leaking condenser tube, broken HP rings, a valve off its face, a slipped eccentric, a crank pin short of oil, water in the fuel. **Conditions** add the sea, its temperature and its waves, the fouling of the hull, and a berth to be moored to.
+
+Hours of warming and minutes of coasting are shortened by "Heat clock" and "Ship response" under **Conditions**; the engine itself always turns at its true speed.
+
 ### The rocket engine
 
 The engine hangs nozzle down in a vertical test stand, under its run tanks of liquid oxygen and kerosene, with a bank of helium bottles beside it and a flame deflector below that turns the exhaust away; two figures stand by for scale. One turbopump, turning thirty thousand times a minute, feeds both propellants into the chamber at a hundred bar. A small gas generator drives its turbine, burning a little of the same propellants very rich, and throws its dark gas away through a duct beside the bell. The overlay lists pressure and temperature from the tanks to the nozzle exit, and folds open a **nozzle wall pressure** chart: the pressure along the wall from the injector to the exit, against the pressure of the air outside and the level at which the flow lets go of the wall.
@@ -292,6 +308,20 @@ Reference figures, loaded ship in calm water: 9.5 MW at 127 rpm with 2.5 bar of 
 
 Known simplifications: one turbocharger serves all six cylinders through receivers at constant pressure; the exhaust cams are not shifted for running astern, where their timing comes out five degrees early; the propeller shaft is a few metres long where a ship's runs for tens of metres.
 
+### Triple-expansion engine
+
+- **Steam**: the same steam tables as the locomotive's. Three valve chests, six cylinder ends and the condenser are spaces with their own mass and energy, and the pressures between the cylinders settle where each takes away what the one before it delivers.
+- **Cylinders**: followed degree by degree, with steam throttled through the ports as the valves uncover them, compression of what is caught, and an exchange of heat with the iron. Water that cannot get out lifts the relief valves, and in the end a cover.
+- **Valve gear**: each Stephenson link solved as a linkage, with its two eccentric rods, drag link and curved link, for any position of the reversing gear and of the screw at each arm. The model is moved by the same solution.
+- **Condenser**: heat from the steam through the tubes to the sea, air that leaks in and the air pump that takes it out at a rate that goes with the engine, and sea water in the feed when a tube leaks.
+- **Boilers**: heat and water as a store, eight oil burners and somebody who watches the gauge. They are here to supply steam, not as an exhibit.
+- **Bearings**: heat of friction, oil that runs out between two rounds of the oilers, and cooling water.
+- **Propeller and ship**: the same model as the marine diesel's, with this ship's figures.
+
+Reference figures, loaded ship in calm water at 15 °C: 1,820 kW (2,440 hp) on the pistons at 76 rpm and 11 knots, shared 32, 33 and 35 %, with 4.4 and 0.3 bar in the two receivers and 25.7 inches of vacuum; 6.7 kg of steam for each kilowatt-hour and just under a tonne of oil an hour.
+
+Known simplifications: the weight and inertia of pistons and rods and the friction of the valves are not felt in the turning force; the steam in each space is the same throughout; what the small auxiliary engines use is left out; the shaft is shorter than in the ship, where forty metres more of it run through the tunnel. Clearances, leaks and the pace of warming are not in the sources: they are chosen so that the engine does what is recorded of it.
+
 ### Turbojet
 
 - **Compressor**: a map of pressure ratio and efficiency against flow and speed, with a surge line that moves with the bleed valve, blade damage and intake icing.
@@ -375,7 +405,10 @@ src/
                    for the two diesels diesel.ts (a compression-ignition cylinder),
                    turbo.ts (a turbocharger, also the inline four's), for the four gas turbines
                    gasTurbine.ts (the thermodynamics), blading.ts and gasColor.ts, and components.ts
-                   (compressor maps and turbines, for the two with twin spools)
+                   (compressor maps and turbines, for the two with twin spools), for the two steam
+                   engines steamTable.ts (water and steam), steamSpace.ts (a space that steam passes
+                   through) and clouds.ts, for the two ships screw.ts and screwModel.ts (the
+                   propeller and the hull), and solids.ts (simple bodies)
     flat-four/     the first engine
       sim.ts         the simulation
       model/         geometry of every part, built in code
@@ -399,10 +432,12 @@ src/
                    divides the thrust between intake, engine and nozzle
     locomotive/    the same layout; its overlay adds the governor's meters and a record
                    of the last 40 seconds
-    steam/         the same layout, with steamTable.ts (water and steam) and valvegear.ts (the rods),
-                   and model/ split by boiler, cylinders, running gear and frame; its overlay shows
-                   the heat on its way and the indicator diagram
+    steam/         the same layout, with valvegear.ts (the rods), and model/ split by boiler,
+                   cylinders, running gear and frame; its overlay shows the heat on its way and the
+                   indicator diagram
     marine/        the same layout; its overlay adds the manoeuvring meters and the indicator card
+    liberty/       the same layout, with linkgear.ts (the Stephenson links); its overlay follows the
+                   steam through the three cylinders and draws their indicator diagrams
     rocket/        the same layout, with cycle.ts (combustion, nozzle flow and the sizing of the engine);
                    its overlay shows the propellants and gas and a fold-away nozzle wall pressure chart
 test/              geometry and behaviour tests, one pair of files per engine
@@ -421,9 +456,9 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive a train and the marine engine a ship; the rocket has no load at all, only its thrust on the stand.
+Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, and the thermodynamics, blade rows and gas colours the four gas turbines share.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, the steam table and steam spaces of the two steam engines, the `Screw` that drives both ships, and the thermodynamics, blade rows and gas colours the four gas turbines share.
 
 Things worth copying from the existing engines:
 

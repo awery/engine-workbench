@@ -1,6 +1,7 @@
 import type { EngineDefinition } from '../core/types';
 import { flatFour } from './flat-four';
 import { inlineFour } from './inline-four';
+import { liberty } from './liberty';
 import { locomotive } from './locomotive';
 import { marine } from './marine';
 import { olympus } from './olympus';
@@ -44,6 +45,7 @@ export const ENGINES: EngineDefinition[] = [
   turboprop,
   olympus,
   marine,
+  liberty,
   rocket,
 ];
 
