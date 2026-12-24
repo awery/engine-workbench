@@ -2507,6 +2507,48 @@ p {
 }
 /* ── end rocket ── */
 
+/* ── Olympus: the parts the thrust acts on, and the intake chart (built by its view) ── */
+.oly-thrust {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+.oly-thrust-title {
+  margin-bottom: 2px;
+  color: var(--text-2);
+}
+.oly-row {
+  display: grid;
+  grid-template-columns: 46px 1fr 62px;
+  align-items: center;
+  gap: 8px;
+  height: 18px;
+}
+.oly-row .gas-num {
+  color: var(--text);
+}
+.oly-track {
+  position: relative;
+  height: 8px;
+}
+/* a push forward runs to the right of the zero line, one that holds back to the left */
+.oly-bar {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+  background: var(--series-1);
+}
+.oly-bar.back {
+  border-radius: 3px 0 0 3px;
+  background: var(--series-2);
+}
+/* the plain shock falls away to the right: the read-out stands clear of both lines */
+.oly-tip {
+  top: 62px;
+}
+/* ── end Olympus ── */
+
 /* ───────────────────────────── the panels round the view ───────────────────────────── */
 
 /* the three buttons of the top bar that show them and put them away */

@@ -1,9 +1,12 @@
-/** International Standard Atmosphere (troposphere) with a temperature offset. */
+/** International Standard Atmosphere, up through the troposphere into the lower stratosphere, with a temperature offset. */
 
 export const R_AIR = 287.05; // J/(kg K)
 export const P0 = 101325; // Pa
 export const T0 = 288.15; // K
 export const RHO0 = 1.225; // kg/m3
+
+/** where the air stops getting colder with height, m */
+export const TROPOPAUSE = 11000;
 
 export interface AirState {
   /** static pressure, Pa */
@@ -19,9 +22,11 @@ export interface AirState {
  * @param seaLevelTempC the temperature the air would have at sea level, in deg C (ISA = 15)
  */
 export function atmosphere(altitude: number, seaLevelTempC = 15): AirState {
-  const h = Math.max(-500, Math.min(11000, altitude));
-  const tIsa = T0 - 0.0065 * h;
-  const p = P0 * Math.pow(tIsa / T0, 5.25588);
+  const h = Math.max(-500, Math.min(20000, altitude));
+  const tIsa = T0 - 0.0065 * Math.min(h, TROPOPAUSE);
+  let p = P0 * Math.pow(tIsa / T0, 5.25588);
+  // above the tropopause the temperature stays the same and the pressure falls exponentially
+  if (h > TROPOPAUSE) p *= Math.exp((-9.80665 * (h - TROPOPAUSE)) / (R_AIR * tIsa));
   const T = tIsa + (seaLevelTempC - 15);
   return { p, T, rho: p / (R_AIR * T) };
 }

@@ -3,6 +3,7 @@ import { flatFour } from './flat-four';
 import { inlineFour } from './inline-four';
 import { locomotive } from './locomotive';
 import { marine } from './marine';
+import { olympus } from './olympus';
 import { radial } from './radial';
 import { rocket } from './rocket';
 import { turbofan } from './turbofan';
@@ -39,6 +40,7 @@ export const ENGINES: EngineDefinition[] = [
   turbojet,
   turbofan,
   turboprop,
+  olympus,
   marine,
   rocket,
 ];

@@ -4,7 +4,7 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Ten engines can be put on the bench:
+Eleven engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
@@ -14,6 +14,7 @@ Ten engines can be put on the bench:
 - a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
 - a **two-spool turbofan** of the kind airliners fly on: a big fan on one shaft, the core on another, most of the thrust from air that never burns, and a thrust reverser;
 - a **free-turbine turboprop**: a small reverse-flow gas generator whose exhaust drives a separate power turbine, a two-stage planetary gearbox and a four-bladed propeller that governs, reverses and feathers;
+- **Concorde's Olympus 593**: a two-spool turbojet with reheat, shown with what made it fly at Mach 2: the intake with its movable ramps and shock waves in front, and the two variable nozzles behind;
 - a **low-speed marine diesel**: a six-cylinder two-stroke crosshead engine as tall as a house, started on compressed air, reversible, and turning a ship's propeller directly;
 - a **liquid-propellant rocket engine**: kerosene and liquid oxygen fed by a turbopump that a small gas generator drives, fired downwards on a vertical test stand, with a sea-level bell and a vacuum extension.
 
@@ -39,7 +40,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=marine-two-stroke` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -142,6 +143,19 @@ Air comes in at the back, runs forward through the compressor into the combustio
 - **Procedures** include a start, the power run, beta and reverse on the ground, an engine failure in flight with feathering, a dry motoring run, and a hot start provoked on purpose with a weak battery.
 - **Cutaways**: a quarter cut, a long section, sections through the exhaust stacks, the combustion section, the impeller and the reduction gearbox, and the propeller hub with its pitch-change piston.
 - **Faults**: dead igniters, a weak battery, an air leak at the fuel control, a propeller governor failed fine, metal in the gearbox, a worn hot section, icing, an oil leak.
+
+### Concorde's Olympus 593
+
+A turbojet with two shafts, no bypass, and reheat. Half of the exhibit is not engine: in front stands the intake, a square mouth with a movable roof, and behind it the primary nozzle with its 36 petals and the two buckets of the secondary nozzle. At Mach 2 those two ends produce more of the thrust than the engine between them, and the overlay shows it: below the gas at each station it divides the thrust between **intake, engine and nozzle**. Fold open **What the ramps gain** for the share of the pressure the intake saves at each Mach number, against what one plain shock wave would leave.
+
+- **Start** it from the ground cart. The long shafts of an engine that has stood for a few hours are slightly bent by the heat left in it, so the debow switch holds it at a low speed until they have straightened; run it straight up and it shakes.
+- **Take off with reheat.** Fuel sprayed into the jet pipe behind the turbines adds a sixth to the thrust and half to the fuel flow. Watch the primary nozzle open to make room for the hotter gas while N1 and N2 stay where they were.
+- **Fly it.** Mach number and altitude are under **Conditions**. In the **Intake** view the shocks take shape above Mach 1, and beyond Mach 1.6 the ramps come down to keep them weak. By Mach 2 the intake compresses the air more than sevenfold before the first blade touches it.
+- **Work the intake by hand.** Take the intake control out of AUTO, close the throttle at Mach 2 and leave the spill door shut: the air the engine no longer takes has nowhere to go, the shocks are thrown out of the mouth, and the engine surges.
+- **Reverse**: the buckets of the secondary nozzle close behind the jet and turn it forward, above and below.
+- **Procedures** include the start with debow, a take-off with reheat, the climb through Mach 1 to Mach 2, the descent and reverse, a relight in flight, and the shutdown.
+- **Cutaways**: a quarter cut, a long section, the intake with its shock waves, the compressors, the combustion chamber with its sixteen vaporising burners, and the reheat with the nozzles.
+- **Faults**: compressor damage, a jammed primary nozzle, jammed intake ramps, jammed buckets, a dead reheat igniter, a failed acceleration control, a worn turbine, dead igniters, an oil leak.
 
 ### The marine diesel
 
@@ -282,6 +296,20 @@ Reference figures at sea level, static: 750 kW and 3,580 N·m at 2,000 propeller
 
 Known simplifications: the compressor is one map rather than an axial and a centrifugal stage matched to each other, and each turbine a flow capacity and an efficiency rather than a map; the blade-element propeller is generous with static thrust, and stalls abruptly when driven far past the torque limit standing still; there is no propeller brake or autofeather.
 
+### Olympus 593
+
+- **Intake**: the exact relations for oblique shocks, for the fan of weak waves from the ramp and for the last normal shock, at any Mach number and ramp angle; the match between the air the mouth catches and the air the engine takes, with the spill door, the vane that lets in extra air at low speed, and the buzz that follows when neither suffices.
+- **Two spools** of seven compressor stages and one turbine stage each, every compressor on its own map with a surge line, the spaces between them small volumes whose pressures are part of the state, as in the turbofan.
+- **Primary nozzle** as the control that keeps the spools in step over 180 °C of intake temperature: it holds the pressure behind the turbines in proportion to the compressor delivery pressure, and so opens by itself when the reheat lights.
+- **Reheat**: spray, igniter, flame holding, a fuel flow in proportion to that of the engine, and interlocks on N1.
+- **Secondary nozzle**: the jet widening inside a cushion of cool air between the walls and the buckets, which stand at 21° for take-off, straight at Mach 1.1 and closed for reverse.
+- **Engine control**: N2 governed from the throttle within the limits of four ratings (N1, N2, temperature), with acceleration and deceleration limits.
+- **Starting, bow of the shafts, oil cooled by fuel, electrics, heat**, with the metal temperatures at Mach 2, where the air reaches the engine at 120 °C and leaves the compressor at 580 °C.
+
+Reference figures: 139 kN dry and 162 kN with reheat at sea level, static (170 kN at the contingency rating), 187 kg/s of air at a pressure ratio of 15.5, 710 °C behind the turbines, idle at 61 % N2. At Mach 2.02 and 16,800 m: 41 kN on 5,440 kg/h of fuel, the intake recovering 92 % of the pressure and compressing 7.5 : 1, the engine 11.4 : 1 after it.
+
+Known simplifications: each turbine is a flow capacity and an efficiency; the flow in the duct behind the last shock is a loss figure, not a calculation; how the thrust divides between intake, engine and nozzle depends on where one draws the lines between them, and published shares are drawn differently (they give the intake more).
+
 ### Rocket engine
 
 - **Chamber and nozzle**: the flame temperature and characteristic velocity of kerosene and oxygen from tables against the mixture ratio, at 97.5 % of the theoretical figures; the chamber pressure that passes the propellant flow through the throat; isentropic flow through the bell with one ratio of specific heats, the thrust from momentum and exit pressure, and flow separation when the wall pressure falls below 40 % of the outside pressure, with the side loads that come of it.
@@ -315,8 +343,9 @@ src/
     shared/        what engines have in common: rig building, thermal colours,
                    the stroboscope, the cylinder-gas shaders, the sound worklet's plumbing,
                    for the two diesels diesel.ts (a compression-ignition cylinder),
-                   turbo.ts (a turbocharger, also the inline four's), for the three gas turbines
-                   gasTurbine.ts (the thermodynamics), blading.ts and gasColor.ts
+                   turbo.ts (a turbocharger, also the inline four's), for the four gas turbines
+                   gasTurbine.ts (the thermodynamics), blading.ts and gasColor.ts, and components.ts
+                   (compressor maps and turbines, for the two with twin spools)
     flat-four/     the first engine
       sim.ts         the simulation
       model/         geometry of every part, built in code
@@ -336,6 +365,8 @@ src/
                    and its overlay the spool-matching chart
     turboprop/     the same layout, with a gas generator and a free power turbine on two shafts;
                    its overlay shows the binding limit and a fold-away propeller panel
+    olympus/       the same layout, with intake.ts (the shock waves) beside cycle.ts; its overlay
+                   divides the thrust between intake, engine and nozzle
     locomotive/    the same layout; its overlay adds the governor's meters and a record
                    of the last 40 seconds
     marine/        the same layout; its overlay adds the manoeuvring meters and the indicator card
@@ -359,7 +390,7 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 
 Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the locomotive an alternator and the marine engine a ship; the rocket has no load at all, only its thrust on the stand.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, and the thermodynamics, blade rows and gas colours the three gas turbines share.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, and the thermodynamics, blade rows and gas colours the four gas turbines share.
 
 Things worth copying from the existing engines:
 
