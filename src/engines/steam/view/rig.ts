@@ -86,8 +86,6 @@ export interface Rig {
   model: THREE.Group;
   kit: RigKit<SteamSim>;
   axles: THREE.Group[];
-  bogie: THREE.Group[];
-  carrying: THREE.Group;
   rollers: THREE.Group[];
   sides: SideRig[];
   insideRod: THREE.Group;
@@ -342,13 +340,13 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
     part(mesh(w.steel, k === 1 ? crankMat : tyreMat, g), key, key, wheelLive);
     return g;
   });
+  // the wheels that do not drive have no rollers: they stand still on their rails, however fast the engine runs
   const bogieGeo = r.smallAxleGeometry('bogie');
-  const bogie = l.BOGIE.z.map((z) => {
+  for (const z of l.BOGIE.z) {
     const g = group(0, l.BOGIE.r, z);
     part(mesh(bogieGeo.body, wheelMat, g), 'bogie');
     part(mesh(bogieGeo.steel, tyreMat, g), 'bogie');
-    return g;
-  });
+  }
   part(mesh(r.bogieFrameGeometry(), M('paintBlack', 'casing', T.oat, { roughness: 0.55 })), 'bogie');
   const carryGeo = r.smallAxleGeometry('carrying');
   const carrying = group(0, l.CARRYING.r, l.CARRYING.z);
@@ -591,8 +589,6 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
     model,
     kit,
     axles,
-    bogie,
-    carrying,
     rollers,
     sides,
     insideRod,

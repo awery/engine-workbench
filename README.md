@@ -114,7 +114,7 @@ A diesel has no throttle plate and no spark: the governor moves the fuel racks, 
 
 ### The Flying Scotsman
 
-Gresley's three-cylinder express engine of the London and North Eastern Railway, class A3, with the double chimney it was given in 1958. An engine of this kind is a boiler, a fire and a motor that keep one another going, so the exhibit is the whole locomotive. It stands on a testing plant: rollers under the wheels, brakes on the rollers that play the part of the train, and a drawbar that weighs the pull.
+Gresley's three-cylinder express engine of the London and North Eastern Railway, class A3, with the double chimney it was given in 1958. An engine of this kind is a boiler, a fire and a motor that keep one another going, so the exhibit is the whole locomotive. It stands on a testing plant: rollers under the six driving wheels, brakes on the rollers that play the part of the train, and a drawbar that weighs the pull.
 
 - **Start** it with a fire that has only been kept in: dampers open and blower on to wake it, then, with 13.5 bar on the gauge, cylinder cocks open, full forward gear, brake off and a little regulator. The first steam turns to water on the cold iron, and water cannot be compressed: shut the cocks only after a few turns of the wheels.
 - **Two handles for one job.** The regulator lets steam in; the cut-off decides for how much of the stroke. The procedure "Regulator or cut-off?" does the same work first with a wide regulator and a short cut-off, then the other way round, and compares the coal and water.

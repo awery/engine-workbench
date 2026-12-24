@@ -272,13 +272,11 @@ export class SteamView implements EngineView {
     const theta = this.strobe.advance(((sim.theta % TAU) + TAU) % TAU, omega, frame);
     poseMotion(rig, sim, theta);
     poseControls(rig, sim, Math.max(dt, passed));
-    // rollers and carrying wheels go with the train, also when the driving wheels slip
+    // the rollers go with the train, also when the driving wheels slip
     const run = sim.distance - this.lastDistance;
     this.lastDistance = sim.distance;
     this.rolled += this.strobe.strobing && Math.abs(sim.wheelV) > 0.1 ? this.strobe.shownRevPerSec * TAU * WHEEL_R * dt * (sim.v / sim.wheelV) : run;
     for (const r of rig.rollers) r.rotation.x = (this.rolled / 0.7) % TAU;
-    for (const b of rig.bogie) b.rotation.x = -(this.rolled / l.BOGIE.r) % TAU;
-    rig.carrying.rotation.x = -(this.rolled / l.CARRYING.r) % TAU;
 
     valvesAt(sim, theta, this.valves);
     this.fillCylinders(theta);

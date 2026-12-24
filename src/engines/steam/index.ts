@@ -20,7 +20,7 @@ export const steam: EngineDefinition = {
     { label: 'Exhaust', value: 'Double Kylchap blast pipe and chimney, as fitted in 1958' },
     { label: 'Weight', value: '97.8 t (96¼ long tons) without the tender, 67 t on the coupled wheels' },
     { label: 'Speed', value: '161 km/h (100 mph) on 30 November 1934' },
-    { label: 'Load', value: 'A stationary testing plant: rollers under the wheels, a brake on each, a weighed drawbar' },
+    { label: 'Load', value: 'A stationary testing plant: rollers under the driving wheels, a brake on each, a weighed drawbar' },
   ],
   status: 'available',
   controlGroups,

@@ -79,8 +79,8 @@ export const PART_TEXT: Record<string, PartText> = {
   // ── running gear ──
   drivingAxle: { name: 'Driving wheels and crank axle', system: RUN, description: 'Wheels of 2.03 m (6 ft 8 in): the larger the wheel, the fewer strokes for a mile. The axle is forged with a crank for the inside cylinder. The three cranks stand 120 degrees apart, the inside one moved by seven more for the slope of its cylinder. The crescents in the rims balance the rods.' },
   coupledAxles: { name: 'Coupled wheels', system: RUN, description: 'Joined to the driving wheels by the coupling rods, so that 67 tonnes of weight hold the engine to the rail and not just the 22 on one axle.' },
-  bogie: { name: 'Bogie', system: RUN, description: 'Four small wheels that guide the front into curves and carry the weight of the cylinders. It turns and slides sideways under the frame.' },
-  carryingAxle: { name: 'Carrying wheels', system: RUN, description: 'Behind the coupled wheels there is room for a wide firebox, low down. These wheels carry it: that is what the last figure of 4-6-2 stands for.' },
+  bogie: { name: 'Bogie', system: RUN, description: 'Four small wheels that guide the front into curves and carry the weight of the cylinders. It turns and slides sideways under the frame. Here it stands on rails, so its wheels do not turn.' },
+  carryingAxle: { name: 'Carrying wheels', system: RUN, description: 'Behind the coupled wheels there is room for a wide firebox, low down. These wheels carry it: that is what the last figure of 4-6-2 stands for. They do not drive, so on this plant they stand still.' },
   pistonRod: { name: 'Piston rod', system: RUN, description: 'Joins the piston to the crosshead, through the gland of the rear cover.' },
   crosshead: { name: 'Crosshead', system: RUN, description: 'Turns a straight push into a swinging one. The connecting rod pushes it up or down as it pulls; the slide bars take that force, so that the piston rod stays straight. At a hundred miles an hour it moves at up to fourteen metres a second, and stands still fourteen times in that second.' },
   slideBars: { name: 'Slide bars', system: RUN, description: 'One broad bar above and two narrow ones below the slipper of the crosshead. Running forward, the crosshead always presses upward.' },
@@ -113,7 +113,7 @@ export const PART_TEXT: Record<string, PartText> = {
   // ── plant ──
   rollers: { name: 'Rollers', system: PLANT, description: 'The coupled wheels stand on these and drive them round. Locomotives were tested like this at Swindon, Rugby and Vitry: at full speed, day and night, without leaving the building.' },
   plantBrakes: { name: 'Hydraulic brakes', system: PLANT, description: 'Hold the rollers back with the force that a train would. Water whirled round inside them turns the work into heat.' },
-  girders: { name: 'Rails and girders', system: PLANT, description: 'Carry the wheels that are not driven.' },
+  girders: { name: 'Rails and girders', system: PLANT, description: 'Carry the wheels that are not driven. The locomotive goes nowhere, so these stand still while the coupled wheels turn on their rollers.' },
   drawbar: { name: 'Drawbar and weighing cell', system: PLANT, description: 'The engine pulls at a post that does not give. The oil pressure in this cell is the pull that a train would feel.' },
   platform: { name: 'Firing platform', system: PLANT, description: 'In the place of the tender. The coal is weighed before it goes on the fire.' },
   coal: { name: 'Coal', system: PLANT, description: 'Hard steam coal from South Yorkshire. At express speed a shovelful goes in every ten seconds, aimed by turns at the corners, the sides and the front.' },
