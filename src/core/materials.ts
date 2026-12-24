@@ -58,10 +58,24 @@ export const PRESETS = {
 
 export type PresetName = keyof typeof PRESETS;
 
+/**
+ * The fill of a section (see Cutaway): the back faces of whatever is cut, in
+ * a flat colour. It is done before the lighting is worked out, not after: in
+ * an engine cut open the back faces are half of what is drawn, and their
+ * light would be thrown away.
+ */
 const HATCH_CHUNK = /* glsl */ `
-  #include <opaque_fragment>
+  #include <clipping_planes_fragment>
   if (uCutFill > 0.5 && !gl_FrontFacing) {
-    gl_FragColor = vec4(uCutColor * mix(0.8, 1.0, cutHatch()), gl_FragColor.a);
+    #ifdef OPAQUE
+      gl_FragColor = vec4(uCutColor * mix(0.8, 1.0, cutHatch()), 1.0);
+    #else
+      gl_FragColor = vec4(uCutColor * mix(0.8, 1.0, cutHatch()), opacity);
+    #endif
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+    return;
   }
 `;
 
@@ -117,7 +131,7 @@ export class MaterialKit {
       shader.uniforms.uCutHatch = this.cutaway.hatch;
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nuniform vec3 uCutColor;\nuniform float uCutFill;\n${HATCH_GLSL}`)
-        .replace('#include <opaque_fragment>', HATCH_CHUNK);
+        .replace('#include <clipping_planes_fragment>', HATCH_CHUNK);
     };
     mat.customProgramCacheKey = () => 'cutfill';
   }
