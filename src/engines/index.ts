@@ -8,6 +8,7 @@ import { olympus } from './olympus';
 import { radial } from './radial';
 import { rocket } from './rocket';
 import { steam } from './steam';
+import { tgv } from './tgv';
 import { turbofan } from './turbofan';
 import { turbojet } from './turbojet';
 import { turboprop } from './turboprop';
@@ -40,6 +41,7 @@ export const ENGINES: EngineDefinition[] = [
   inlineFour,
   locomotive,
   steam,
+  tgv,
   turbojet,
   turbofan,
   turboprop,

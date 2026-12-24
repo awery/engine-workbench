@@ -2697,6 +2697,61 @@ p {
 }
 /* ── end triple-expansion engine ── */
 
+/* ── TGV: volts and amperes from the wire to the motors, one wave of the supply, and pull against speed (built by its view) ── */
+.tgv-hud .gas-row {
+  grid-template-columns: 10px 1fr 58px 54px;
+}
+.tgv-hud .gas-name,
+.tgv-hud .gas-num {
+  white-space: nowrap;
+}
+.tgv-hud .loco-meter-row {
+  grid-template-columns: 96px 1fr 58px;
+}
+.tgv-hud .unit-btn {
+  flex: 1;
+  width: auto;
+}
+.tgv-volts {
+  fill: rgba(51, 140, 237, 0.24);
+  stroke: var(--series-1);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.tgv-amps,
+.tgv-need {
+  fill: none;
+  stroke: var(--series-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tgv-now {
+  stroke: var(--text);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.tgv-point {
+  fill: var(--series-1);
+  stroke: #191919;
+  stroke-width: 2;
+}
+.map-key.tgv-current::before,
+.map-key.tgv-need::before {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--series-2);
+}
+.tgv-hud .map-tip-row i.tgv-current,
+.tgv-hud .map-tip-row i.tgv-need {
+  border-color: var(--series-2);
+}
+.tgv-hud .map-tip {
+  top: 58px;
+}
+/* ── end TGV ── */
+
 /* ───────────────────────────── the panels round the view ───────────────────────────── */
 
 /* the three buttons of the top bar that show them and put them away */

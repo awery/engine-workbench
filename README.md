@@ -4,7 +4,7 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Thirteen engines can be put on the bench:
+Fourteen engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
@@ -12,6 +12,7 @@ Thirteen engines can be put on the bench:
 - a **turbocharged inline four** of the kind most cars now carry: two litres, direct injection, a camshaft that shifts its own timing, and a clutch to a dynamometer that can also play the part of the car;
 - a **locomotive diesel**: a turbocharged four-stroke V12 driving a traction alternator, worked by notches from idle to full power;
 - the **Flying Scotsman**: a whole steam locomotive on rollers, coal fire, boiler, superheater, three cylinders and all the rods, worked with regulator and cut-off;
+- the **TGV Sud-Est**, the orange train of 1981: a whole power car on rollers, 25,000 volts from the wire, a transformer, bridges of thyristors and direct-current motors that turn into generators when it brakes;
 - a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
 - a **two-spool turbofan** of the kind airliners fly on: a big fan on one shaft, the core on another, most of the thrust from air that never burns, and a thrust reverser;
 - a **free-turbine turboprop**: a small reverse-flow gas generator whose exhaust drives a separate power turbine, a two-stage planetary gearbox and a four-bladed propeller that governs, reverses and feathers;
@@ -42,7 +43,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=steam-locomotive`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=steam-locomotive`, `?engine=tgv-sud-est`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -127,6 +128,21 @@ Gresley's three-cylinder express engine of the London and North Eastern Railway,
 - **Faults**: worn conjugated gear, an inside big end short of oil, broken valve rings, a leaking smokebox door, dirty tubes, a clinkered fire, a failed injector, a weak safety valve, cocks stuck shut, foaming water.
 
 Raising steam from cold takes most of a day in life. Under **Conditions**, "Boiler clock" and "Train response" set how much faster than life the boiler and the train react.
+
+### The TGV Sud-Est
+
+The first TGV in service, which carried passengers between Paris and Lyon from 1981 on. An electric train has no fire to look into, so what this exhibit shows is the current: follow its light from the wire through the pantograph, the breaker, the transformer and the thyristors into the motors. One power car stands on rollers that brake it as the whole train of 418 tonnes would; the train's other motor bogies are simulated with it.
+
+- **Start** it with the battery: that wakes the relays and a small compressor, and compressed air lifts the pantograph. Close the main breaker, wait for 7 bar of air, reverser forward, brake off, traction up. The procedure does it for you.
+- **How a thyristor doses.** It lets nothing through until it is fired, and goes out by itself when its half wave has passed, a hundredth of a second later at most. Fired late, the motors get the tail of each half wave; fired early, nearly all of it. Set the bench to 1/100 to see the four rows of the rack take turns, with the moving line in the **waveforms** to show where in the wave they are.
+- **Two wires.** Under the old lines' 1500 volts of direct current there is no wave to wait for, and nothing for a transformer to do. The same thyristors then work as choppers, on and off 300 times a second, and the train has less than half its power. "Overhead wire" under **Conditions** changes it; mind which pantograph is up.
+- **Weaken the field.** Above 200 km/h or so the motors make as much voltage of their own as they are given, and no more current will go in. Leading part of it past the field coils brings the pull back. **Pull and speed**, the overlay's second chart, shows what that is worth, and where the pull meets the drag.
+- **Brake with the motors.** Fed with field current from the battery they turn into generators, and resistors in the raised roof give the train's energy to the wind, red hot. None of it needs the wire: try it with the pantograph down.
+- **Procedures** are waking it up, working up to 260 km/h, braking with the motors, changing from 1500 to 25,000 volts at speed, a neutral section, field weakening, a climb of 35 in a thousand, leaves on the rail, and putting it to bed.
+- **Cutaways**: opened behind the cab, a long section, the thyristors, the transformer, a section across a motor, a bogie from above with its sliding shafts, the brake resistors, and the cab.
+- **Faults**: a thyristor that no longer fires, a motor bogie cut out, a dead blower, a stopped oil pump, worn brushes, blocked air in the brake resistors, a bouncing pantograph, a weak wire, a leaking brake pipe, a failing battery, a dragging brake.
+
+At life's own pace the train needs five minutes and fifteen kilometres to reach 260 km/h. Under **Conditions**, "Train clock" sets how much faster than life the train gains speed; it stands at six times.
 
 ### The turbojet
 
@@ -295,6 +311,21 @@ Reference figures: 146 kN of tractive effort at 85 % of the boiler pressure; at 
 
 Known simplifications: the fire is one bed and one volume of gas; coal burns by the air it gets rather than by its chemistry; the draught is a momentum balance and not a calculation of the nozzles; the steam chests share one volume, so the three cylinders do not rob one another of pressure; how far the inside valve overshoots is a formula in the speed, not a calculation of bending levers; the tender counts as weight and resistance, but a firing platform stands in its place.
 
+### TGV Sud-Est
+
+- **Motors**: series-wound direct-current motors, with a field that saturates, copper, iron and brush losses, and an automatic control that holds the current asked for until the voltage or the power runs out, then weakens the field.
+- **Bridges and choppers**: the firing angle follows from the voltage the motors need, and one wave of voltage and current is worked out instant by instant, with the ripple the smoothing coils leave; under direct current the same for the chopper's pulses. The power factor, and the current drawn from the wire, follow from the angle.
+- **Supply**: a wire that sags under load, a transformer with its losses, neutral sections, auxiliaries, and a breaker that opens for each of the reasons a real one has.
+- **Electric brake**: the motors as generators on fixed resistors, fields fed from the battery; what they cannot give the discs and blocks add. It grows weaker as the train slows, because a slow motor makes less voltage.
+- **Wheels, rail and train**: a grip that falls with speed, with rain or leaves and with slip; slip protection that takes the current back; the published resistance of the train; gradients; air for brakes and pantographs.
+- **Heat** in motors, transformer, resistors and discs.
+
+Reference figures: 199 kN at the start and 195 kN up to 110 km/h; from 150 km/h on 6.2 to 6.4 MW at the rims of the wheels; one motor at 246 km/h 537 kW from 1100 V and 528 A; 3.0 to 3.1 MW under 1500 V; 260 km/h after 5 minutes and 15 km; on the level the pull meets the drag at 306 km/h, on 35 in a thousand at 135 km/h; a full stop from 260 km/h takes 3.7 km, with the emergency brake 2.6 km.
+
+What is published and what is not: the rating of the motors, the gears and wheels, the power under both wires, the weight and resistance of the train and the principle of the brake come from published sources. The resistance of the windings, the way the iron saturates, the voltages of the transformer, the limit of 2700 A under 1500 V and how fast things warm up do not; they are chosen so that the published figures come out.
+
+Known simplifications: the two motors of a bogie are taken to be connected side by side; all six motor bogies behave alike except for a fault or a slipping axle; the chopper is an ideal switch, without the circuit that puts its thyristors out; the shapes and places of the apparatus inside the body follow what is written about the train and not its drawings.
+
 ### Marine two-stroke
 
 - **Cylinders**: six two-stroke cycles integrated by crank angle. Air comes in through ports the piston uncovers and gas leaves through the exhaust valve; how well the cylinder is swept depends on the pressure difference between scavenge and exhaust receivers, so an engine without enough air chokes on its own exhaust. Compression ignition as in the locomotive, with fuel cams that can be turned for running astern.
@@ -435,6 +466,9 @@ src/
     steam/         the same layout, with valvegear.ts (the rods), and model/ split by boiler,
                    cylinders, running gear and frame; its overlay shows the heat on its way and the
                    indicator diagram
+    tgv/           the same layout, with circuit.ts (one wave of the supply behind the thyristors);
+                   its overlay follows the current from the wire to the motors and draws the waveforms
+                   and the pull against speed
     marine/        the same layout; its overlay adds the manoeuvring meters and the indicator card
     liberty/       the same layout, with linkgear.ts (the Stephenson links); its overlay follows the
                    steam through the three cylinders and draws their indicator diagrams
@@ -444,7 +478,7 @@ test/              geometry and behaviour tests, one pair of files per engine
 scripts/           the calibration reports
 ```
 
-There are no model files or textures: every part is generated from dimensions in code, which is what lets the section planes cut real solids.
+There are no model or image files: every part is generated from dimensions in code, the paint of the TGV included, which is what lets the section planes cut real solids.
 
 ## Adding an engine
 
@@ -456,7 +490,7 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
+Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive and the TGV a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
 
 `engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, the steam table and steam spaces of the two steam engines, the `Screw` that drives both ships, and the thermodynamics, blade rows and gas colours the four gas turbines share.
 
