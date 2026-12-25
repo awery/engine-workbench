@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { MaterialKit } from '../../core/materials';
 import { TAU, approach, clamp, clamp01 } from '../../core/mathx';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
@@ -119,8 +118,6 @@ export class OlympusView implements EngineView {
   private panel: OlympusHud;
   private hudTimer = 0;
   private scratch = new THREE.Vector3();
-  private thrustLabel: CSS2DObject;
-  private thrustText: HTMLElement;
   private litLevel = 0;
   private surgeLevel = 0;
   private jet = 0;
@@ -147,12 +144,6 @@ export class OlympusView implements EngineView {
     this.gas = new GasPath(ctx.cutaway);
     rig.root.add(this.gas.group);
     this.flows = new OlympusFlows(ctx.flows, sim);
-
-    this.thrustText = document.createElement('div');
-    this.thrustText.className = 'thrust-label';
-    this.thrustLabel = new CSS2DObject(this.thrustText);
-    this.thrustLabel.center.set(0.5, 1);
-    rig.thrust.group.add(this.thrustLabel);
 
     this.panel = new OlympusHud(sim);
     this.hud = this.panel.element;
@@ -354,31 +345,23 @@ export class OlympusView implements EngineView {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });
-    this.thrustText.remove();
+    this.rig.thrust.dispose();
     this.hud.remove();
   }
 
   private updateThrust(units: UnitSystem, thrust: number): void {
-    const t = this.rig.thrust;
+    const length = clamp((Math.abs(thrust) / 170000) * 0.5, 0.03, 0.55);
     const base = (m.ROOF.z0 + 0.1) * m.SCALE;
-    const len = clamp((Math.abs(thrust) / 170000) * 0.5, 0.03, 0.55);
     // a reversed engine pushes aft: the arrow points back at the intake, its tip at the lip
-    t.group.rotation.y = thrust < 0 ? Math.PI : 0;
-    t.group.position.z = thrust < 0 ? base + len : base;
-    // the arrow goes with the front of the stand: a cut that clears it takes the arrow away too
-    const cut = this.ctx.cutaway;
-    const cutAway = cut.cuts('fixture') && cut.isRemoved(t.group.getWorldPosition(this.scratch));
-    const show = this.showThrust && Math.abs(thrust) > 400 && !cutAway;
-    t.group.visible = show;
-    this.thrustText.style.display = show ? '' : 'none';
-    if (!show) return;
-    t.shaft.scale.z = len;
-    t.head.position.z = len;
-    if (thrust < 0) t.material.color.set(this.ctx.stage.lightness > 0.5 ? 0xa86400 : 0xfbb315);
-    else t.material.color.copy(this.ctx.stage.ink);
-    // the figure rides above the middle of the arrow, so that it stays in view when the tip does not
-    this.thrustLabel.position.set(0, 0.05, len / 2);
-    const text = `${thrust < 0 ? 'Backward' : 'Thrust'} ${formatValue(Math.abs(thrust), 'force', units)}`;
-    if (this.thrustText.textContent !== text) this.thrustText.textContent = text;
+    this.rig.thrust.group.rotation.y = thrust < 0 ? Math.PI : 0;
+    this.rig.thrust.group.position.z = thrust < 0 ? base + length : base;
+    this.rig.thrust.update({
+      shown: this.showThrust && Math.abs(thrust) > 400,
+      length,
+      against: thrust < 0,
+      // above the middle of the arrow, so that they stay in view when the tip does not
+      figuresAt: [0, 0.05, length / 2],
+      text: () => `${thrust < 0 ? 'Backward' : 'Thrust'} ${formatValue(Math.abs(thrust), 'force', units)}`,
+    });
   }
 }

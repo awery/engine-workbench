@@ -3,8 +3,9 @@ import { merge, v3 } from '../../../core/geom';
 import type { MaterialKit } from '../../../core/materials';
 import type { BenchContext } from '../../../core/types';
 import { formatValue } from '../../../core/units';
-import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
-import { sparkTexture } from '../../shared/spark';
+import { ForceArrow } from '../../shared/forceArrow';
+import { FLOW, RigKit } from '../../shared/rigkit';
+import { makeSpark } from '../../shared/spark';
 import * as m from '../model';
 import { PART_TEXT } from '../partsInfo';
 import type { TurbojetSim } from '../sim';
@@ -49,7 +50,7 @@ export interface Rig {
   tankFuel: THREE.Mesh;
   /** flashes at the tips of the two igniter plugs */
   sparks: THREE.Sprite[];
-  thrust: ReturnType<typeof makeForceArrow>;
+  thrust: ForceArrow;
 }
 
 /** Build the whole engine. Slow steps report progress so the page can show it. */
@@ -223,19 +224,9 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: T
   part(mesh(m.pipe(m.starterCablePath(), 0.008), M('paintRed', 'fixture', temps.ambient, { color: 0x8f1d18, roughness: 0.6, cut: 0x8f1d18 })), 'starterCable');
 
   // ───────────────────────────── effects ─────────────────────────────
-  const sparkTex = sparkTexture('igniter');
-  const sparks = m.IGNITER.angles.map((a) => {
-    const mat = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
-    const s = new THREE.Sprite(mat);
-    s.position.copy(m.polar(m.IGNITER.rTip - 0.004, a, m.IGNITER.z));
-    s.scale.setScalar(0.06);
-    s.renderOrder = 5;
-    s.visible = false;
-    root.add(s);
-    return s;
-  });
+  const sparks = m.IGNITER.angles.map((a) => makeSpark('igniter', m.polar(m.IGNITER.rTip - 0.004, a, m.IGNITER.z), root, 0.06));
 
-  const thrust = makeForceArrow();
+  const thrust = new ForceArrow(ctx);
   thrust.group.position.set(0, 0, m.INTAKE.noseZ + 0.03);
   root.add(thrust.group);
 

@@ -95,3 +95,16 @@ export function studs(points: THREE.Vector3[], r: number, h: number, axis: 'x' |
     }),
   );
 }
+
+/** A pulley with a plain rim, centred on the origin, turning about Z. */
+export function pulleyZ(radius: number, width: number, bore: number): THREE.BufferGeometry {
+  const h = width / 2;
+  return latheZ([
+    [-h, bore],
+    [-h, radius + 0.002],
+    [-h + 0.002, radius],
+    [h - 0.002, radius],
+    [h, radius + 0.002],
+    [h, bore],
+  ]);
+}

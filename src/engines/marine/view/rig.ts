@@ -7,7 +7,8 @@ import { formatValue } from '../../../core/units';
 import type { GasShared } from '../../shared/cylinderGas';
 import { type DieselGasUniforms, makeDieselGasMaterial } from '../../shared/dieselGas';
 import { figureGeometry } from '../../shared/figure';
-import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
+import { ForceArrow } from '../../shared/forceArrow';
+import { FLOW, RigKit } from '../../shared/rigkit';
 import * as eng from '../model/engine';
 import * as L from '../model/layout';
 import * as mov from '../model/moving';
@@ -93,7 +94,7 @@ export interface Rig {
   turbo: THREE.Group;
   blowers: THREE.Group[];
   pinion: THREE.Group;
-  thrust: ReturnType<typeof makeForceArrow>;
+  thrust: ForceArrow;
 }
 
 /** Build the whole engine and the piece of engine room it stands in. Slow steps report progress so the page can show it. */
@@ -430,7 +431,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: M
   }
 
   // the push of the propeller, drawn at the bench's own scale
-  const thrust = makeForceArrow();
+  const thrust = new ForceArrow(ctx);
   thrust.group.position.set(0, (L.PROP.hubR + 0.3) * L.SCALE, L.Z.prop * L.SCALE);
   root.add(thrust.group);
 

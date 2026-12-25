@@ -5,7 +5,8 @@ import { clamp01 } from '../../../core/mathx';
 import type { BenchContext, UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { figureGeometry } from '../../shared/figure';
-import { RigKit, makeForceArrow } from '../../shared/rigkit';
+import { ForceArrow } from '../../shared/forceArrow';
+import { RigKit } from '../../shared/rigkit';
 import { satT } from '../../shared/steamTable';
 import * as c from '../model/cylinders';
 import * as f from '../model/frame';
@@ -97,7 +98,7 @@ export interface Rig {
   chests: THREE.MeshBasicMaterial[];
   condSteam: THREE.MeshBasicMaterial;
   /** iron of the bearing that can run dry */
-  thrust: ReturnType<typeof makeForceArrow>;
+  thrust: ForceArrow;
 }
 
 /** A tint for steam, that can be seen through and is cut away with the casings. */
@@ -597,7 +598,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: L
   tag(v3(1.3, 2.52, 0.96), 'gauges');
   tag(v3(2.5, 1.55, 0.12), 'figure', 'figure', '1.75 m');
 
-  const thrust = makeForceArrow();
+  const thrust = new ForceArrow(ctx, [0.5, 1], { kind: 'casing', at: l.toWorld(0, 0.5, l.THRUST.z) });
   root.add(thrust.group);
 
   return { root, model, kit, turning, cyl, reverseShaft, reverseWheel, reverseWorm, reachRod, beam, beamLinks, pumpLinks, pumpRods, turningWorm, turningWormScrew, turningFly, circWheel, throttleWheel, stopWheel, reversingLever, pointer, handle, needles, steam, chests, condSteam, thrust };

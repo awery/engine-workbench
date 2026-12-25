@@ -1,7 +1,8 @@
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim, MessageLevel } from '../../core/types';
 import { DEG, approach, clamp, clamp01, slew, smoothstep, wrap } from '../../core/mathx';
 import { R_AIR, atmosphere } from '../../core/atmosphere';
 import { AF_ST, CylinderStep, DieselCylinder, type DieselTune, LHV_DIESEL } from '../shared/diesel';
+import { SimBase } from '../shared/simBase';
 import { Turbocharger } from '../shared/turbo';
 import { INPUT_DEFAULTS } from './inputs';
 import {
@@ -158,11 +159,10 @@ export { INPUT_DEFAULTS };
 export const FAULT_IDS = ['injector', 'turbo', 'intercooler', 'fan', 'oilLoss', 'rack', 'battery'] as const;
 const ENVIRONMENT = ['altitude', 'oat', 'warmup'];
 
-export class LocomotiveSim implements EngineSim {
+export class LocomotiveSim extends SimBase implements EngineSim {
   readonly inputs: Record<string, number> = { ...INPUT_DEFAULTS };
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // crankshaft
   theta = 0;
@@ -282,22 +282,16 @@ export class LocomotiveSim implements EngineSim {
   private hintCooldown = 0;
   private fanStage = 0;
   private slowAcc = 0;
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private io = new CylinderStep();
 
   constructor() {
+    super();
     for (let i = 0; i < N_CYL; i++) this.cyl.push(new LocoCylinder());
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.reset();
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (!(id in this.inputs)) return;
-    this.inputs[id] = value;
-  }
 
   trigger(id: string): void {
     if (id === 'stop') {
@@ -322,12 +316,6 @@ export class LocomotiveSim implements EngineSim {
     if (active === was) return;
     if (id === 'battery') this.soc = active ? 0.12 : 0.92;
     if (id === 'oilLoss' && !active) this.oilQty = Math.max(this.oilQty, OIL_CAPACITY);
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -417,8 +405,7 @@ export class LocomotiveSim implements EngineSim {
     this.sootAcc = this.rawAcc = 0;
     this.smokeN = 0;
     this.hintCooldown = 0;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.slowAcc = 0;
     this.slow(0);
   }
@@ -461,19 +448,6 @@ export class LocomotiveSim implements EngineSim {
     const a = atmosphere(this.inputs.altitude, 15);
     const T = this.inputs.oat + K0;
     return { p: a.p, T, rho: a.p / (R_AIR * T) };
-  }
-
-  private msg(level: MessageLevel, text: string, key?: string, minGap = 10): void {
-    const k = key ?? text;
-    const last = this.msgTimes.get(k);
-    if (last !== undefined && this.time - last < minGap) return;
-    this.msgTimes.set(k, this.time);
-    this.events.push({ kind: 'message', level, text, key: k });
-  }
-
-  private signal(kind: string, extra: Record<string, number>): void {
-    if (this.events.length > 4000) return;
-    this.events.push({ kind, t: this.time, ...extra });
   }
 
   // ─────────────────────────────── fast loop ───────────────────────────────

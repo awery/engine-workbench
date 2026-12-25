@@ -4,7 +4,8 @@ import type { MaterialKit } from '../../../core/materials';
 import type { BenchContext, UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { figureGeometry } from '../../shared/figure';
-import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
+import { ForceArrow } from '../../shared/forceArrow';
+import { FLOW, RigKit } from '../../shared/rigkit';
 import * as ch from '../model/chamber';
 import { CHILL, FIGURES, GG, MFV, MOV, SCALE, STAND, TP, Y, Y_EXIT, chamberContour, radiusAt } from '../model/layout';
 import { CARTRIDGE_GG, CARTRIDGE_MAIN, GG_CONTROL, GG_FUEL_VALVE, GG_LOX_VALVE, PATHS, PIPE_R, SPIN_VALVE, STRUTS, TANK_BOTTOM } from '../model/plumbing';
@@ -57,7 +58,7 @@ export interface Rig {
   actuators: Record<'mov' | 'mfv' | 'gglox' | 'ggfuel' | 'chill' | 'spin', THREE.MeshPhysicalMaterial>;
   /** the igniter cartridges' caps: bright while loaded, dark once fired */
   cartridges: { main: THREE.MeshPhysicalMaterial; gg: THREE.MeshPhysicalMaterial };
-  thrust: ReturnType<typeof makeForceArrow>;
+  thrust: ForceArrow;
   /** the parts liquid oxygen runs through, which frost over when they are cold, with their temperatures */
   frost: { mat: THREE.MeshPhysicalMaterial; temp: TempFn }[];
   /** gas-side radius of the chamber and bell at a height */
@@ -270,7 +271,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: R
   }
 
   // the push of the engine on the stand, drawn upward from the thrust beam
-  const thrust = makeForceArrow();
+  const thrust = new ForceArrow(ctx, [0, 0.5]);
   thrust.group.position.set(0, (Y.adapter + 0.02) * SCALE, 0);
   thrust.group.rotation.x = -Math.PI / 2;
   root.add(thrust.group);

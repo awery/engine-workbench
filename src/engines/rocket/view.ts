@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { v3 } from '../../core/geom';
 import { MaterialKit } from '../../core/materials';
 import { TAU, approach, clamp, clamp01 } from '../../core/mathx';
@@ -101,9 +100,6 @@ export class RocketView implements EngineView {
   private litShown = 0;
   private ggShown = 0;
   private thermalOn = false;
-  private thrustLabel: CSS2DObject;
-  private thrustText: HTMLElement;
-  private scratch = new THREE.Vector3();
   private eye = new THREE.Vector3();
   private lean = new THREE.Vector2();
   private rnd = 1;
@@ -179,12 +175,6 @@ export class RocketView implements EngineView {
       o.life = 0.3 + 0.25 * rand();
     });
     for (const p of this.puffs()) rig.model.add(p.group);
-
-    this.thrustText = document.createElement('div');
-    this.thrustText.className = 'thrust-label';
-    this.thrustLabel = new CSS2DObject(this.thrustText);
-    this.thrustLabel.center.set(0, 0.5);
-    rig.thrust.group.add(this.thrustLabel);
 
     this.panel = new RocketHud(sim);
     this.hud = this.panel.element;
@@ -375,29 +365,20 @@ export class RocketView implements EngineView {
       const m = o as THREE.Mesh;
       if (m.isMesh) m.geometry.dispose();
     });
-    this.thrustText.remove();
+    this.rig.thrust.dispose();
     this.hud.remove();
   }
 
   /** The push of the engine on the stand, drawn where it acts, with the specific impulse it is getting. */
   private updateThrust(units: UnitSystem): void {
-    const sim = this.sim;
-    const t = this.rig.thrust;
-    const thrust = sim.thrust;
-    const cut = this.ctx.cutaway;
-    const cutAway = cut.cuts('fixture') && cut.isRemoved(t.group.getWorldPosition(this.scratch));
-    const show = this.showThrust && thrust > 5e3 && !cutAway;
-    t.group.visible = show;
-    this.thrustText.style.display = show ? '' : 'none';
-    if (!show) return;
-    const len = clamp((thrust / 1e6) * 0.55, 0.04, 0.65);
-    t.shaft.scale.z = len;
-    t.head.position.z = len;
-    t.material.color.copy(this.ctx.stage.ink);
-    this.thrustLabel.position.set(0.03, 0, len * 0.6);
-    const force = units === 'metric' ? `${(thrust / 1e3).toFixed(0)} kN` : formatValue(thrust, 'force', units);
-    const text = `Thrust ${force} · Isp ${sim.isp.toFixed(0)} s`;
-    if (this.thrustText.textContent !== text) this.thrustText.textContent = text;
+    const thrust = this.sim.thrust;
+    const length = clamp((thrust / 1e6) * 0.55, 0.04, 0.65);
+    this.rig.thrust.update({
+      shown: this.showThrust && thrust > 5e3,
+      length,
+      figuresAt: [0.03, 0, length * 0.6],
+      text: () => `Thrust ${units === 'metric' ? `${(thrust / 1e3).toFixed(0)} kN` : formatValue(thrust, 'force', units)} · Isp ${this.sim.isp.toFixed(0)} s`,
+    });
   }
 }
 

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { MaterialKit } from '../../core/materials';
 import { clamp, clamp01 } from '../../core/mathx';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
@@ -120,8 +119,6 @@ export class LibertyView implements EngineView {
   private clouds = new Clouds();
   private flows: LibertyFlows;
   private panel: LibertyHud;
-  private label: CSS2DObject;
-  private labelText: HTMLElement;
   private hudTimer = 0;
   private lastTime = 0;
   private lastTheta = 0;
@@ -150,12 +147,6 @@ export class LibertyView implements EngineView {
     ctx.stage.setFloorHeight(l.FLOOR_Y);
     rig.root.add(this.clouds.object);
     this.flows = new LibertyFlows(ctx.flows, sim);
-
-    this.labelText = document.createElement('div');
-    this.labelText.className = 'thrust-label';
-    this.label = new CSS2DObject(this.labelText);
-    this.label.center.set(0.5, 1);
-    rig.thrust.group.add(this.label);
 
     this.panel = new LibertyHud(sim);
     this.hud = this.panel.element;
@@ -294,23 +285,16 @@ export class LibertyView implements EngineView {
   }
 
   private updateThrust(units: UnitSystem): void {
-    const t = this.rig.thrust;
     const thrust = this.sim.thrust;
-    const len = clamp((Math.abs(thrust) / 330e3) * 0.3, 0.03, 0.36);
-    t.group.position.copy(l.toWorld(0, 0.86, l.THRUST.z));
-    t.group.rotation.y = thrust < 0 ? 0 : Math.PI;
-    const cut = this.ctx.cutaway;
-    const away = cut.cuts('casing') && cut.isRemoved(this.a.copy(l.toWorld(0, 0.5, l.THRUST.z)));
-    const show = this.showThrust && Math.abs(thrust) > 2e3 && !away;
-    t.group.visible = show;
-    this.labelText.style.display = show ? '' : 'none';
-    if (!show) return;
-    t.shaft.scale.z = len;
-    t.head.position.z = len;
-    t.material.color.copy(this.ctx.stage.ink);
-    this.label.position.set(0, 0.035, len / 2);
-    const text = `Thrust ${thrustText(thrust, units)}${thrust < 0 ? ' astern' : ''}`;
-    if (this.labelText.textContent !== text) this.labelText.textContent = text;
+    const length = clamp((Math.abs(thrust) / 330e3) * 0.3, 0.03, 0.36);
+    this.rig.thrust.group.position.copy(l.toWorld(0, 0.86, l.THRUST.z));
+    this.rig.thrust.group.rotation.y = thrust < 0 ? 0 : Math.PI;
+    this.rig.thrust.update({
+      shown: this.showThrust && Math.abs(thrust) > 2e3,
+      length,
+      figuresAt: [0, 0.035, length / 2],
+      text: () => `Thrust ${thrustText(thrust, units)}${thrust < 0 ? ' astern' : ''}`,
+    });
   }
 
   dispose(): void {
@@ -321,7 +305,7 @@ export class LibertyView implements EngineView {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });
-    this.labelText.remove();
+    this.rig.thrust.dispose();
     this.hud.remove();
   }
 }

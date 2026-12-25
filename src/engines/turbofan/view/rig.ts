@@ -4,8 +4,9 @@ import type { MaterialKit } from '../../../core/materials';
 import { smoothstep } from '../../../core/mathx';
 import type { BenchContext, UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
-import { RigKit, makeForceArrow } from '../../shared/rigkit';
-import { sparkTexture } from '../../shared/spark';
+import { ForceArrow } from '../../shared/forceArrow';
+import { RigKit } from '../../shared/rigkit';
+import { makeSpark } from '../../shared/spark';
 import * as m from '../model';
 import { PART_TEXT } from '../partsInfo';
 import type { TurbofanSim } from '../sim';
@@ -61,7 +62,7 @@ export interface Rig {
   vbvDoors: THREE.Group[];
   /** flashes at the tips of the two igniter plugs */
   sparks: THREE.Sprite[];
-  thrust: ReturnType<typeof makeForceArrow>;
+  thrust: ForceArrow;
 }
 
 /** A hinge round the engine axis: the outer group turns to the angle, the inner one swings about its own X axis. */
@@ -323,20 +324,10 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: T
   part(mesh(m.pipe(m.harnessPath(), 0.012), M('paintBlack', 'fixture', temps.ambient, { color: 0x202326, roughness: 0.7, cut: 0x202326 })), 'harness');
 
   // ───────────────────────────── effects ─────────────────────────────
-  const sparkTex = sparkTexture('igniter');
-  const sparks = m.IGNITER.angles.map((a) => {
-    const mat = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
-    const s = new THREE.Sprite(mat);
-    s.position.copy(m.polar(m.IGNITER.rTip - 0.006, a, m.IGNITER.z));
-    s.scale.setScalar(0.1);
-    s.renderOrder = 5;
-    s.visible = false;
-    model.add(s);
-    return s;
-  });
+  const sparks = m.IGNITER.angles.map((a) => makeSpark('igniter', m.polar(m.IGNITER.rTip - 0.006, a, m.IGNITER.z), model, 0.1));
 
   // the thrust arrow is drawn at full size in front of the intake
-  const thrust = makeForceArrow();
+  const thrust = new ForceArrow(ctx);
   thrust.group.position.set(0, 0, (m.FAN.zLip + 0.06) * m.SCALE);
   root.add(thrust.group);
 

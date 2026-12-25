@@ -1,6 +1,7 @@
 import { R_AIR, atmosphere } from '../../core/atmosphere';
 import { approach, clamp, clamp01, lookup, makeRng, smoothstep } from '../../core/mathx';
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim } from '../../core/types';
+import { SimBase } from '../shared/simBase';
 import {
   BLEED_CLOSES,
   type CycleInput,
@@ -108,11 +109,11 @@ export function fuelSchedules(): Schedules {
 
 // ───────────────────────────── the simulation ─────────────────────────────
 
-export class TurbojetSim implements EngineSim {
+export class TurbojetSim extends SimBase implements EngineSim {
+  protected override maxEvents = 2000;
   readonly inputs: Record<string, number> = { ...INPUT_DEFAULTS };
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // ── shaft ──
   /** shaft speed, rad/s */
@@ -194,12 +195,11 @@ export class TurbojetSim implements EngineSim {
   P2 = 101325;
   running = false;
   private wasRunning = false;
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private rng = makeRng(19590214);
   private acc = 0;
 
   constructor() {
+    super();
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.cycleIn = { ...staticInlet(), n: 0, fuel: 0, lit: false };
     this.cycle = solveCycle(this.cycleIn);
@@ -207,11 +207,6 @@ export class TurbojetSim implements EngineSim {
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (!(id in this.inputs)) return;
-    this.inputs[id] = value;
-  }
 
   trigger(_id: string): void {}
 
@@ -222,12 +217,6 @@ export class TurbojetSim implements EngineSim {
     if (active === was) return;
     if (id === 'weakBattery') this.soc = active ? 0.55 : 0.9;
     if (id === 'oilLeak' && !active) this.oilQty = OIL_CAPACITY;
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -266,8 +255,7 @@ export class TurbojetSim implements EngineSim {
     this.soc = 0.9;
     this.busVolts = this.battAmps = 0;
     this.running = this.wasRunning = false;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.acc = 0;
     this.advance(0);
   }
@@ -286,19 +274,6 @@ export class TurbojetSim implements EngineSim {
   private ambient() {
     const a = atmosphere(this.inputs.altitude, this.inputs.oat);
     return { p: a.p, T: a.T, rho: a.p / (R_AIR * a.T) };
-  }
-
-  private msg(level: MessageLevel, text: string, key?: string, minGap = 10): void {
-    const k = key ?? text;
-    const last = this.msgTimes.get(k);
-    if (last !== undefined && this.time - last < minGap) return;
-    this.msgTimes.set(k, this.time);
-    this.events.push({ kind: 'message', level, text, key: k });
-  }
-
-  private signal(kind: string, extra: Record<string, number> = {}): void {
-    if (this.events.length > 2000) return;
-    this.events.push({ kind, t: this.time, ...extra });
   }
 
   get mapCondition(): MapCondition {

@@ -112,18 +112,6 @@ export class RigKit<S> {
   }
 }
 
-/** An arrow with a read-out riding on it, for showing a force at the point where it acts. */
-export function makeForceArrow(): { group: THREE.Group; shaft: THREE.Mesh; head: THREE.Mesh; material: THREE.MeshBasicMaterial } {
-  const material = new THREE.MeshBasicMaterial({ color: 0xefefef, transparent: true, opacity: 0.92, depthTest: false });
-  const group = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 16).rotateX(Math.PI / 2).translate(0, 0, 0.5), material);
-  const head = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.09, 20).rotateX(Math.PI / 2).translate(0, 0, 0.045), material);
-  shaft.renderOrder = head.renderOrder = 6;
-  group.add(shaft, head);
-  group.visible = false;
-  return { group, shaft, head, material };
-}
-
 /** Flow colours common to every engine, so air is always blue and oil always gold. */
 export const FLOW = {
   air: 0x4da3ff,

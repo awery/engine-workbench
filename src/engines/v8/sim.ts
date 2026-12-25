@@ -1,7 +1,8 @@
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim, MessageLevel } from '../../core/types';
 import { DEG, approach, clamp, clamp01, makeRng, smoothstep, wrap } from '../../core/mathx';
 import { R_AIR, atmosphere } from '../../core/atmosphere';
 import { gammaOf, orifice } from '../shared/gasdyn';
+import { SimBase } from '../shared/simBase';
 import { BANK, BORE, EXHAUST, FIRE_ANGLE, IDLE_RPM, INTAKE, N_CYL, PISTON_AREA, REDLINE_RPM, STROKE, V_DISP, V_DISP_TOTAL, cylinderVolume, pistonTravel, valveLift, volumeRate } from './params';
 import { INPUT_DEFAULTS } from './inputs';
 
@@ -203,11 +204,10 @@ export const FAULT_IDS = ['deadCoil', 'cloggedInjector', 'vacuumLeak', 'weakPump
 /** Environment settings, which a reset of the bench leaves alone. */
 const ENVIRONMENT = ['altitude', 'oat', 'warmup'];
 
-export class V8Sim implements EngineSim {
+export class V8Sim extends SimBase implements EngineSim {
   readonly inputs: Record<string, number> = { ...INPUT_DEFAULTS };
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // ── crank ──
   /** crank angle, rad, 0..4pi (two revolutions = one cycle) */
@@ -368,22 +368,16 @@ export class V8Sim implements EngineSim {
   private xFilm = 0.3;
 
   private slowAcc = 0;
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private rng = makeRng(20260817);
 
   constructor() {
+    super();
     for (let i = 0; i < N_CYL; i++) this.cyl.push(new Cylinder());
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.reset();
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (!(id in this.inputs)) return;
-    this.inputs[id] = value;
-  }
 
   trigger(_id: string): void {}
 
@@ -394,12 +388,6 @@ export class V8Sim implements EngineSim {
     if (active === was) return;
     if (id === 'flatBattery') this.soc = active ? 0.03 : 0.9;
     if (id === 'oilLoss' && !active) this.oilQty = Math.max(this.oilQty, OIL_CAPACITY);
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -521,8 +509,7 @@ export class V8Sim implements EngineSim {
     this.crankTime = 0;
     this.knockLevel = 0;
     this.phi = 0;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.slowAcc = 0;
     this.slow(0);
   }
@@ -565,19 +552,6 @@ export class V8Sim implements EngineSim {
     const a = atmosphere(this.inputs.altitude, 15);
     const T = this.inputs.oat + 273.15;
     return { p: a.p, T, rho: a.p / (R_AIR * T) };
-  }
-
-  private msg(level: MessageLevel, text: string, key?: string, minGap = 10): void {
-    const k = key ?? text;
-    const last = this.msgTimes.get(k);
-    if (last !== undefined && this.time - last < minGap) return;
-    this.msgTimes.set(k, this.time);
-    this.events.push({ kind: 'message', level, text, key: k });
-  }
-
-  private signal(kind: string, extra: Record<string, number>): void {
-    if (this.events.length > 4000) return;
-    this.events.push({ kind, t: this.time, ...extra });
   }
 
   // ─────────────────────────────── fast loop ───────────────────────────────

@@ -9,6 +9,8 @@ import * as mov from '../src/engines/inline-four/model/moving';
 import * as std from '../src/engines/inline-four/model/stand';
 import * as tur from '../src/engines/inline-four/model/turbo';
 import { CAM_X, CAM_Y, COMPRESSION_RATIO, DECK, EXHAUST, INTAKE, PHASER_RANGE, V_CLEAR, V_DISP, valveLift } from '../src/engines/inline-four/params';
+import { dynoCradleGeometry, dynoHousingGeometry, loadCellGeometry } from '../src/engines/shared/dynamometer';
+import { pulleyZ } from '../src/engines/shared/solids';
 
 vi.setConfig({ testTimeout: 120_000 });
 const verbose = !!(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.MODEL_VERBOSE;
@@ -174,7 +176,7 @@ describe('inline-four model geometry', () => {
   it('builds the cooling system and the ancillaries', () => {
     check('water pump', () => anc.waterPumpGeometry().body);
     check('pump housing', () => anc.waterPumpGeometry().housing);
-    check('pulley', () => anc.pulleyGeometry(0.034, 0.02, 0.008));
+    check('pulley', () => pulleyZ(0.034, 0.02, 0.008));
     check('radiator', () => anc.radiatorGeometry().core);
     check('radiator tanks', () => anc.radiatorGeometry().tanks);
     check('upper hose', () => anc.hoseGeometry(anc.upperHosePath()));
@@ -200,12 +202,12 @@ describe('inline-four model geometry', () => {
     check('quill', () => std.clutchFrameGeometry().quill);
     check('fork', std.forkGeometry);
     check('clutch cable', std.clutchCableGeometry);
-    check('dyno housing', () => std.dynoHousingGeometry().housing);
-    check('dyno coils', () => std.dynoHousingGeometry().coils);
-    check('torque arm', () => std.dynoHousingGeometry().arm);
-    check('dyno cradle', std.dynoCradleGeometry);
-    check('load link', () => std.loadCellGeometry().link);
-    check('load cell', () => std.loadCellGeometry().cell);
+    check('dyno housing', () => dynoHousingGeometry(std.DYNO).housing);
+    check('dyno coils', () => dynoHousingGeometry(std.DYNO).coils);
+    check('torque arm', () => dynoHousingGeometry(std.DYNO).arm);
+    check('dyno cradle', () => dynoCradleGeometry(std.DYNO, std.BED));
+    check('load link', () => loadCellGeometry(std.DYNO, std.BED).link);
+    check('load cell', () => loadCellGeometry(std.DYNO, std.BED).cell);
     check('dyno rotor', std.dynoRotorGeometry);
     check('drive shaft', () => std.driveShaftGeometry().shaft);
     check('couplings', () => std.driveShaftGeometry().couplings);

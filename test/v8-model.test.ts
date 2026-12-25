@@ -9,6 +9,7 @@ import * as lay from '../src/engines/v8/model/layout';
 import * as mov from '../src/engines/v8/model/moving';
 import * as std from '../src/engines/v8/model/stand';
 import { COMPRESSION_RATIO, DECK, PISTON_AREA, V_CLEAR, V_DISP } from '../src/engines/v8/params';
+import { dynoCradleGeometry, dynoHousingGeometry } from '../src/engines/shared/dynamometer';
 
 vi.setConfig({ testTimeout: 120_000 });
 const verbose = !!(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.MODEL_VERBOSE;
@@ -114,9 +115,9 @@ describe('V8 model geometry', () => {
     check('oil filter', () => anc.oilFilterGeometry().can, true);
     check('bed', std.bedGeometry);
     check('mounts', () => std.mountGeometry().struts);
-    check('dyno housing', () => std.dynoHousingGeometry().housing);
-    check('dyno coils', () => std.dynoHousingGeometry().coils);
-    check('dyno cradle', std.dynoCradleGeometry);
+    check('dyno housing', () => dynoHousingGeometry(std.DYNO).housing);
+    check('dyno coils', () => dynoHousingGeometry(std.DYNO).coils);
+    check('dyno cradle', () => dynoCradleGeometry(std.DYNO, std.BED));
     check('dyno rotor', std.dynoRotorGeometry);
     check('drive shaft', () => std.driveShaftGeometry().shaft);
     check('guard', std.shaftGuardGeometry);

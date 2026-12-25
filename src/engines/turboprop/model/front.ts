@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { box, coilSpring, cylinder, extrude, gear, merge, placed, rodBetween, signedVolume, subtract, v3 } from '../../../core/geom';
+import { box, coilSpring, cylinder, extrude, gear, merge, placed, rodBetween, subtract, v3 } from '../../../core/geom';
 import { latheZ, polar } from '../../shared/blading';
-import { bladeTwist, chordFraction } from '../../shared/propeller';
+import { chordFraction } from '../../shared/propeller';
+import { type BladeShape, propellerBlade } from '../../shared/propellerModel';
 import { PROPELLER } from '../sim';
 import { PITCH } from '../spec';
 import { GEARS, PROP, PT_SHAFT, RGB, TAU, pitchR } from './layout';
@@ -175,96 +176,19 @@ export function betaLinkageGeometry(): THREE.BufferGeometry {
 
 export const BLADES = PROPELLER.blades;
 export const PROP_RADIUS = PROPELLER.radius;
-/** Chord of the drawn blade relative to the standard planform. */
-const CHORD_SCALE = 1.25;
+const BLADE: BladeShape = {
+  radius: PROP_RADIUS,
+  camber: 0.035,
+  // a quarter wider than the standard planform
+  chord: (x) => chordFraction(Math.max(x, 0.26)) * PROP_RADIUS * 1.25,
+  thickness: (x) => 0.16 - 0.1 * x,
+  shank: { width: 0.085, thickness: 0.98, from: 0.13, to: 0.26 },
+  axis: { at: 0.38, shank: 0.12 },
+  twistFrom: 0.18,
+};
 
-/** Aerofoil outline (NACA four-digit, cambered), chord from x = 0 (leading edge) to 1. */
-function aerofoil(thickness: number, n: number): [number, number][] {
-  const m = 0.035;
-  const p = 0.4;
-  const camber = (x: number) => (x < p ? (m / (p * p)) * (2 * p * x - x * x) : (m / ((1 - p) * (1 - p))) * (1 - 2 * p + 2 * p * x - x * x));
-  const thick = (x: number) => 5 * thickness * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
-  const pts: [number, number][] = [];
-  for (let i = 0; i < n; i++) {
-    const x = 0.5 * (1 + Math.cos((Math.PI * i) / n));
-    pts.push([x, camber(x) + thick(x)]);
-  }
-  for (let i = 0; i < n; i++) {
-    const x = 0.5 * (1 - Math.cos((Math.PI * i) / n));
-    pts.push([x, camber(x) - thick(x)]);
-  }
-  return pts;
-}
-
-/**
- * One blade between two radial fractions, along +Y, its leading edge toward
- * -X (the way it moves). Turning it about Y changes the pitch; unturned, the
- * 75 % station lies flat in the plane of rotation.
- */
-export function bladeGeometry(from = 0.1, to = 1, stations = 36): THREE.BufferGeometry {
-  const R = PROP_RADIUS;
-  const half = 14;
-  const ring = half * 2;
-  const pos: number[] = [];
-  const idx: number[] = [];
-  const shank = 0.085;
-  for (let s = 0; s <= stations; s++) {
-    const xi = from + ((to - from) * s) / stations;
-    const round = 1 - THREE.MathUtils.smoothstep(xi, 0.13, 0.26);
-    const aero = chordFraction(Math.max(xi, 0.26)) * R * CHORD_SCALE;
-    const chord = THREE.MathUtils.lerp(aero, shank, round);
-    const thickness = THREE.MathUtils.lerp(0.16 - 0.1 * xi, 0.98, round * round);
-    const beta = bladeTwist(Math.max(xi, 0.18));
-    const cb = Math.cos(beta);
-    const sb = Math.sin(beta);
-    const y = xi * R;
-    for (const [xc, yc] of aerofoil(thickness, half)) {
-      const u = (0.38 - 0.12 * round - xc) * chord;
-      const w = (yc - 0.02 * (1 - round)) * chord;
-      pos.push(-cb * u + sb * w, y, sb * u + cb * w);
-    }
-  }
-  for (let s = 0; s < stations; s++) {
-    for (let j = 0; j < ring; j++) {
-      const a = s * ring + j;
-      const b = s * ring + ((j + 1) % ring);
-      const c = (s + 1) * ring + j;
-      const d = (s + 1) * ring + ((j + 1) % ring);
-      idx.push(a, b, c, b, d, c);
-    }
-  }
-  const cap = (s: number, flip: boolean) => {
-    const base = pos.length / 3;
-    let cx = 0;
-    let cz = 0;
-    for (let j = 0; j < ring; j++) {
-      cx += pos[(s * ring + j) * 3];
-      cz += pos[(s * ring + j) * 3 + 2];
-    }
-    pos.push(cx / ring, pos[s * ring * 3 + 1], cz / ring);
-    for (let j = 0; j < ring; j++) {
-      const a = s * ring + j;
-      const b = s * ring + ((j + 1) % ring);
-      if (flip) idx.push(base, b, a);
-      else idx.push(base, a, b);
-    }
-  };
-  cap(0, false);
-  cap(stations, true);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  if (signedVolume(g) < 0) {
-    for (let i = 0; i < idx.length; i += 3) {
-      const t = idx[i + 1];
-      idx[i + 1] = idx[i + 2];
-      idx[i + 2] = t;
-    }
-    g.setIndex(idx);
-  }
-  g.computeVertexNormals();
-  return g;
-}
+/** One blade between two radial fractions: a round shank in the hub, blending into the twisted aerofoil. */
+export const bladeGeometry = (from = 0.1, to = 1, stations = 36): THREE.BufferGeometry => propellerBlade(BLADE, from, to, stations);
 
 /** The hub: a barrel on the shaft flange with a socket for each blade. */
 export function hubGeometry(): THREE.BufferGeometry {

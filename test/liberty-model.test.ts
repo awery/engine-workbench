@@ -137,7 +137,7 @@ async function assemble() {
     get: (_, k) => (k === 'measureText' ? () => ({ width: 10 }) : String(k).endsWith('Gradient') ? () => ({ addColorStop: nothing }) : nothing),
     set: () => true,
   });
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen, style: {}, width: 1, height: 1 }) });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen, style: {}, setAttribute: nothing, width: 1, height: 1 }) });
   const sim = new LibertySim();
   const names = new Map<THREE.Object3D, string>();
   const cutaway = { register: nothing, planes: [] } as unknown as Cutaway;

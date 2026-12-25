@@ -4,8 +4,10 @@ import type { MaterialKit } from '../../../core/materials';
 import type { BenchContext, UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { polar } from '../../shared/blading';
-import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
-import { sparkTexture } from '../../shared/spark';
+import { ForceArrow } from '../../shared/forceArrow';
+import { PropellerDisc } from '../../shared/propellerModel';
+import { FLOW, RigKit } from '../../shared/rigkit';
+import { makeSpark } from '../../shared/spark';
 import * as core from '../model/core';
 import * as front from '../model/front';
 import * as lay from '../model/layout';
@@ -62,32 +64,14 @@ export interface Rig {
   servoPiston: THREE.Object3D;
   servoSpring: THREE.Object3D;
   betaRing: THREE.Object3D;
-  propDisc: THREE.Mesh;
+  propDisc: PropellerDisc;
   bleedCap: THREE.Object3D;
   fcuArm: THREE.Object3D;
   cutoffArm: THREE.Object3D;
   governorLever: THREE.Object3D;
   tankFuel: THREE.Mesh;
   sparks: THREE.Sprite[];
-  thrust: ReturnType<typeof makeForceArrow>;
-}
-
-/** The blur of the turning blades: faint near the hub, brightest toward the tips. */
-function discTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(128, 128, 10, 128, 128, 128);
-  grad.addColorStop(0, 'rgba(255,255,255,0)');
-  grad.addColorStop(0.16, 'rgba(255,255,255,0.3)');
-  grad.addColorStop(0.75, 'rgba(255,255,255,0.75)');
-  grad.addColorStop(0.93, 'rgba(255,255,255,0.95)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  thrust: ForceArrow;
 }
 
 /** What is holding the fuel flow where it is, in the words of the fuel control unit. */
@@ -282,14 +266,8 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: T
     part(blade, 'blade', 'blade', { live: (u) => `Blade angle ${formatValue(sim.pitch, 'angle', u, 1)}, angle of attack ${formatValue(sim.prop.alpha, 'angle', u, 1)}` });
     blades.push(blade);
   }
-  const propDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(front.PROP_RADIUS, 96),
-    new THREE.MeshBasicMaterial({ map: discTexture(), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xdfe6ee }),
-  );
-  propDisc.position.z = lay.PROP.bladeZ;
-  propDisc.renderOrder = 3;
-  ctx.cutaway.register(propDisc.material, 'fixture');
-  root.add(propDisc);
+  const propDisc = new PropellerDisc(ctx, { radius: front.PROP_RADIUS, z: lay.PROP.bladeZ, segments: 96, hub: 10, stops: [[0.16, 'rgba(255,255,255,0.3)'], [0.75, 'rgba(255,255,255,0.75)'], [0.93, 'rgba(255,255,255,0.95)']] }, { opacity: 0.12, over: 20 });
+  root.add(propDisc.mesh);
 
   // ───────────────────────────── accessories ─────────────────────────────
   await ctx.progress('Hanging the accessories');
@@ -357,19 +335,9 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: T
   part(mesh(rear.pipe(rear.starterCablePath(), 0.008), M('paintRed', 'fixture', temps.ambient, { color: 0x8f1d18, roughness: 0.6, cut: 0x8f1d18 })), 'starterCable');
 
   // ───────────────────────────── effects ─────────────────────────────
-  const sparkTex = sparkTexture('igniter');
-  const sparks = core.IGNITER.angles.map((a) => {
-    const mat = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
-    const s = new THREE.Sprite(mat);
-    s.position.set((core.IGNITER.rTip - 0.004) * Math.cos(a), (core.IGNITER.rTip - 0.004) * Math.sin(a), core.IGNITER.z);
-    s.scale.setScalar(0.05);
-    s.renderOrder = 5;
-    s.visible = false;
-    root.add(s);
-    return s;
-  });
+  const sparks = core.IGNITER.angles.map((a) => makeSpark('igniter', v3((core.IGNITER.rTip - 0.004) * Math.cos(a), (core.IGNITER.rTip - 0.004) * Math.sin(a), core.IGNITER.z), root, 0.05));
 
-  const thrust = makeForceArrow();
+  const thrust = new ForceArrow(ctx);
   thrust.group.position.set(0, 0, lay.PROP.spinnerTip + 0.04);
   root.add(thrust.group);
 

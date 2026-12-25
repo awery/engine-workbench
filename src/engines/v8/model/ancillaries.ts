@@ -41,22 +41,6 @@ export function waterPumpGeometry(): { body: THREE.BufferGeometry; housing: THRE
   return { body: merge(parts), housing };
 }
 
-/** A pulley with a plain rim, centred on the origin, turning about Z. */
-export function pulleyGeometry(radius: number, width: number, bore: number): THREE.BufferGeometry {
-  const h = width / 2;
-  return latheX(
-    [
-      [-h, bore],
-      [-h, radius + 0.002],
-      [-h + 0.002, radius],
-      [h - 0.002, radius],
-      [h, radius + 0.002],
-      [h, bore],
-    ],
-    48,
-  ).rotateY(-Math.PI / 2);
-}
-
 export const RADIATOR = { z: 0.66, t: 0.04, x: 0.31, y0: -0.12, y1: 0.3, tank: 0.035 };
 export const RAD_INLET = v3(RADIATOR.x + 0.018, 0.25, RADIATOR.z - 0.05);
 export const RAD_OUTLET = v3(-RADIATOR.x - 0.018, -0.07, RADIATOR.z - 0.05);

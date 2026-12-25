@@ -1,5 +1,6 @@
 import { TAU, approach, clamp, clamp01, makeRng, slew, smoothstep } from '../../core/mathx';
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim } from '../../core/types';
+import { SimBase } from '../shared/simBase';
 import { AC_HZ, firingAngle, powerFactor, windingAmps } from './circuit';
 import { INPUT_DEFAULTS } from './inputs';
 import {
@@ -110,11 +111,11 @@ export const WEIGHT = [1, 1, BLOCKS - 2];
 
 export type Mode = 'off' | 'drive' | 'brake';
 
-export class TgvSim implements EngineSim {
+export class TgvSim extends SimBase implements EngineSim {
+  protected override messageGap = 8;
   readonly inputs: Record<string, number> = {};
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // ── motion ──
   /** angle of the wheels of each bogie of the car, rad, growing as the train runs forward */
@@ -179,11 +180,10 @@ export class TgvSim implements EngineSim {
   private stopping = false;
   private stopStart = 0;
   private notReady = 0;
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private rng = makeRng(23031);
 
   constructor() {
+    super();
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.reset();
   }
@@ -229,12 +229,6 @@ export class TgvSim implements EngineSim {
     if (id in this.faults) this.faults[id] = active;
   }
 
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
-  }
-
   reset(): void {
     Object.assign(this.inputs, INPUT_DEFAULTS);
     for (const f of FAULT_IDS) this.faults[f] = false;
@@ -263,8 +257,7 @@ export class TgvSim implements EngineSim {
     this.running = this.wasRunning = this.stopping = false;
     this.stopFrom = this.stopDistance = this.stopStart = 0;
     this.horn = this.switchTimer = this.lowTimer = this.gap = this.flash = this.notReady = 0;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.publish();
   }
 
@@ -754,13 +747,6 @@ export class TgvSim implements EngineSim {
   /** rad/s of the wheels of the first bogie */
   get omega(): number {
     return this.blocks[0].wheelV / WHEEL_R;
-  }
-
-  private msg(level: MessageLevel, text: string, key: string, every = 8): void {
-    const last = this.msgTimes.get(key);
-    if (last !== undefined && this.time - last < every) return;
-    this.msgTimes.set(key, this.time);
-    this.events.push({ kind: 'message', level, text, key });
   }
 
   private publish(): void {

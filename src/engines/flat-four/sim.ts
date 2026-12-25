@@ -1,6 +1,8 @@
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim } from '../../core/types';
 import { DEG, approach, clamp, clamp01, makeRng, slew, smoothstep, wrap } from '../../core/mathx';
 import { R_AIR, atmosphere } from '../../core/atmosphere';
+import { gammaOf, orifice } from '../shared/gasdyn';
+import { SimBase } from '../shared/simBase';
 import {
   EXHAUST,
   FIRE_ANGLE,
@@ -26,7 +28,6 @@ import {
 } from './params';
 import { type PropResult, propellerAero } from './propeller';
 import { INPUT_DEFAULTS } from './inputs';
-import { gammaOf, orifice } from '../shared/gasdyn';
 
 /**
  * Crank-angle-resolved simulation of a carburetted, air-cooled flat-four with
@@ -192,11 +193,10 @@ export const FAULT_IDS = [
   'flatBattery',
 ] as const;
 
-export class FlatFourSim implements EngineSim {
+export class FlatFourSim extends SimBase implements EngineSim {
   readonly inputs: Record<string, number> = { ...INPUT_DEFAULTS };
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // ── crank ──
   /** crank angle, rad, 0..4pi (two revolutions = one cycle) */
@@ -285,22 +285,16 @@ export class FlatFourSim implements EngineSim {
   private stallHintCooldown = 0;
 
   private slowAcc = 0;
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private rng = makeRng(20240611);
 
   constructor() {
+    super();
     for (let i = 0; i < N_CYL; i++) this.cyl.push(new Cylinder());
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.reset();
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (!(id in this.inputs)) return;
-    this.inputs[id] = value;
-  }
 
   trigger(id: string): void {
     if (id === 'prime') this.primeStroke();
@@ -315,12 +309,6 @@ export class FlatFourSim implements EngineSim {
     if (id === 'flatBattery') this.soc = active ? 0.04 : 0.92;
     if (id === 'carbIce' && !active) this.carbIce = Math.min(this.carbIce, 0.05);
     if (id === 'oilLeak' && !active) this.oilQty = Math.max(this.oilQty, OIL_CAPACITY);
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -402,8 +390,7 @@ export class FlatFourSim implements EngineSim {
     this.knockLevel = 0;
     this.airFlow = this.fuelFlow = 0;
     this.phi = 0;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.slowAcc = 0;
     this.slow(0);
   }
@@ -446,19 +433,6 @@ export class FlatFourSim implements EngineSim {
     const a = atmosphere(this.inputs.altitude, 15);
     const T = this.inputs.oat + 273.15;
     return { p: a.p, T, rho: a.p / (R_AIR * T) };
-  }
-
-  private msg(level: MessageLevel, text: string, key?: string, minGap = 10): void {
-    const k = key ?? text;
-    const last = this.msgTimes.get(k);
-    if (last !== undefined && this.time - last < minGap) return;
-    this.msgTimes.set(k, this.time);
-    this.events.push({ kind: 'message', level, text, key: k });
-  }
-
-  private signal(kind: string, extra: Record<string, number>): void {
-    if (this.events.length > 4000) return;
-    this.events.push({ kind, t: this.time, ...extra });
   }
 
   private primeStroke(): void {

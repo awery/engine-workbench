@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Cutaway } from '../../core/Cutaway';
 
 /**
  * Material for the gas inside a cylinder.
@@ -46,6 +47,17 @@ export function makeGasShared(): GasShared {
     uCut: { value: 0 },
     uTime: { value: 0 },
   };
+}
+
+/** Bring them up to date with the section that is being shown, once per frame; `dt` is zero while paused. */
+export function updateGasShared(shared: GasShared, cut: Cutaway, dt: number): void {
+  for (const [u, plane] of [
+    [shared.uPlaneA, cut.planes[0]],
+    [shared.uPlaneB, cut.planes[1]],
+  ] as const)
+    u.value.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+  shared.uCut.value = !cut.active ? 0 : cut.wedge ? 2 : 1;
+  shared.uTime.value += dt;
 }
 
 const VERT = /* glsl */ `

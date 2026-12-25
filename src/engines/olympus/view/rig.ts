@@ -4,8 +4,9 @@ import type { MaterialKit } from '../../../core/materials';
 import type { BenchContext, UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { figureGeometry } from '../../shared/figure';
-import { RigKit, makeForceArrow } from '../../shared/rigkit';
-import { sparkTexture } from '../../shared/spark';
+import { ForceArrow } from '../../shared/forceArrow';
+import { RigKit } from '../../shared/rigkit';
+import { makeSpark } from '../../shared/spark';
 import { BUCKET } from '../cycle';
 import * as m from '../model';
 import { PART_TEXT } from '../partsInfo';
@@ -88,7 +89,7 @@ export interface Rig {
   bucketLinks: { link: Link; crank: THREE.Vector3 }[];
   /** flashes at the tips of the two igniter plugs and of the reheat igniter */
   sparks: THREE.Sprite[];
-  thrust: ReturnType<typeof makeForceArrow>;
+  thrust: ForceArrow;
 }
 
 /** What is holding the fuel flow where it is, in the words of the engine control. */
@@ -368,20 +369,10 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: O
   part(person, 'figure');
 
   // ───────────────────────────── effects ─────────────────────────────
-  const sparkTex = sparkTexture('igniter');
-  const spark = (at: THREE.Vector3) => {
-    const mat = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
-    const s = new THREE.Sprite(mat);
-    s.position.copy(at);
-    s.renderOrder = 5;
-    s.visible = false;
-    model.add(s);
-    return s;
-  };
-  const sparks = [...m.IGNITER.angles.map((a) => spark(m.polar(m.IGNITER.rTip - 0.008, a, m.IGNITER.z))), spark(m.polar(0.42, (78 * Math.PI) / 180, m.REHEAT.zIgniter))];
+  const sparks = [...m.IGNITER.angles.map((a) => makeSpark('igniter', m.polar(m.IGNITER.rTip - 0.008, a, m.IGNITER.z), model)), makeSpark('igniter', m.polar(0.42, (78 * Math.PI) / 180, m.REHEAT.zIgniter), model)];
 
   // the thrust arrow is drawn at full size ahead of the intake
-  const thrust = makeForceArrow();
+  const thrust = new ForceArrow(ctx);
   thrust.group.position.set(0, 0, (m.ROOF.z0 + 0.1) * m.SCALE);
   root.add(thrust.group);
 

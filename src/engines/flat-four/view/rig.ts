@@ -15,8 +15,10 @@ import * as prop from '../model/propeller';
 import * as stand from '../model/stand';
 import { PART_TEXT } from '../partsInfo';
 import { type GasShared, type GasUniforms, makeGasMaterial } from '../../shared/cylinderGas';
-import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
-import { sparkTexture } from '../../shared/spark';
+import { ForceArrow } from '../../shared/forceArrow';
+import { PropellerDisc } from '../../shared/propellerModel';
+import { FLOW, RigKit } from '../../shared/rigkit';
+import { makeSpark } from '../../shared/spark';
 
 export interface ValveRig {
   kind: 'intake' | 'exhaust';
@@ -56,7 +58,7 @@ export interface Rig {
   camPivot: THREE.Group;
   gears: Map<string, THREE.Object3D>;
   blades: THREE.Group[];
-  propDisc: THREE.Mesh;
+  propDisc: PropellerDisc;
   throttle: THREE.Group;
   float: THREE.Mesh;
   bowlFuel: THREE.Mesh;
@@ -70,7 +72,7 @@ export interface Rig {
   pinion: THREE.Group;
   /** layers of carburettor ice, thinnest first */
   ice: THREE.Mesh[];
-  thrust: ReturnType<typeof makeForceArrow>;
+  thrust: ForceArrow;
   /** centre lines of the eight ignition leads: [cylinder][plug] */
   leadPaths: THREE.Vector3[][][];
   /** engine coordinates of a point given in a cylinder's frame */
@@ -98,23 +100,6 @@ export const temps = {
   intake: (s: FlatFourSim) => s.Tman - K,
   shroud: (s: FlatFourSim) => s.amb.T + 0.3 * ((s.cyl[0].Tpipe + s.cyl[3].Tpipe) / 2 - s.amb.T) - K,
 };
-
-function discTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(128, 128, 14, 128, 128, 128);
-  grad.addColorStop(0, 'rgba(255,255,255,0)');
-  grad.addColorStop(0.2, 'rgba(255,255,255,0.5)');
-  grad.addColorStop(0.75, 'rgba(255,255,255,0.8)');
-  grad.addColorStop(0.93, 'rgba(255,230,160,1)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 /** Build the whole engine. Slow steps report progress so the page can show it. */
 export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFourSim, shared: GasShared): Promise<Rig> {
@@ -201,8 +186,6 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
   const pushrodLength = Math.hypot(cyl.CYL.rockerSocketX - socketX0, cyl.CYL.rockerSocketY - CAM_Y);
   const pushrodGeo = crank.pushRodGeometry(pushrodLength);
   const gasGeo = cyl.gasGeometry();
-  const sparkTex = sparkTexture('plug');
-
   const ringMat = M('darkSteel', 'internal', temps.oil);
   const pinMat = M('steel', 'internal', temps.oil);
   const rodMat = M('steel', 'internal', temps.oil, { color: 0xb4b8be, roughness: 0.4 });
@@ -283,16 +266,7 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
     gasU.uPlugA.value.copy(plugs[0].tip);
     gasU.uPlugB.value.copy(plugs[1].tip);
 
-    const sparks = plugs.map((p) => {
-      const sm = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
-      const s = new THREE.Sprite(sm);
-      s.position.copy(p.tip);
-      s.scale.setScalar(0.05);
-      s.renderOrder = 5;
-      s.visible = false;
-      group.add(s);
-      return s;
-    });
+    const sparks = plugs.map((p) => makeSpark('plug', p.tip, group));
 
     cylinders.push({ index: i, group, piston, rod, valves, gas, gasU, sparks, plugTips: plugs.map((p) => p.tip.clone()), plugTerminals: [] });
   }
@@ -476,17 +450,11 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
     blades.push(blade);
   }
   // the blur of the turning blades
-  const propDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(PROP_RADIUS, 72),
-    new THREE.MeshBasicMaterial({ map: discTexture(), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xdfe6ee }),
-  );
-  propDisc.position.z = prop.BLADE_Z;
-  propDisc.renderOrder = 3;
-  ctx.cutaway.register(propDisc.material, 'fixture');
-  root.add(propDisc);
+  const propDisc = new PropellerDisc(ctx, { radius: PROP_RADIUS, z: prop.BLADE_Z, segments: 72, hub: 14, stops: [[0.2, 'rgba(255,255,255,0.5)'], [0.75, 'rgba(255,255,255,0.8)'], [0.93, 'rgba(255,230,160,1)']] }, { opacity: 0.13, over: 22 });
+  root.add(propDisc.mesh);
 
   // thrust arrow in front of the spinner
-  const thrust = makeForceArrow();
+  const thrust = new ForceArrow(ctx, [0.5, 1.4]);
   thrust.group.position.set(0, 0, prop.HUB.spinnerEnd + 0.03);
   root.add(thrust.group);
 

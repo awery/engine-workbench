@@ -1,8 +1,9 @@
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim, MessageLevel } from '../../core/types';
 import { DEG, approach, clamp, clamp01, slew, smoothstep, wrap } from '../../core/mathx';
 import { R_AIR } from '../../core/atmosphere';
 import { AF_ST, CylinderStep, DieselCylinder, type DieselTune, LHV_DIESEL } from '../shared/diesel';
 import { Screw, type ScrewLoad } from '../shared/screw';
+import { SimBase } from '../shared/simBase';
 import { Turbocharger } from '../shared/turbo';
 import { INPUT_DEFAULTS } from './inputs';
 import {
@@ -195,11 +196,10 @@ export { INPUT_DEFAULTS };
 export const FAULT_IDS = ['exhaustValve', 'fuelPump', 'scavFire', 'airLeak', 'blowers', 'waterPump', 'turbo'] as const;
 const ENVIRONMENT = ['oat', 'sea', 'hull', 'seaState', 'moored', 'shipRate', 'warmup'];
 
-export class MarineSim implements EngineSim {
+export class MarineSim extends SimBase implements EngineSim {
   readonly inputs: Record<string, number> = { ...INPUT_DEFAULTS };
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // crankshaft: angle and speed, positive ahead
   theta = 0;
@@ -328,23 +328,17 @@ export class MarineSim implements EngineSim {
   private airTime = 0;
   private wrongWayTime = 0;
   private slowAcc = 0;
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private io = new CylinderStep();
   private load: PropellerLoad = { thrust: 0, torque: 0 };
 
   constructor() {
+    super();
     for (let i = 0; i < N_CYL; i++) this.cyl.push(new MarineCylinder());
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.reset();
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (!(id in this.inputs)) return;
-    this.inputs[id] = value;
-  }
 
   trigger(id: string): void {
     if (id !== 'resetTrips') return;
@@ -361,12 +355,6 @@ export class MarineSim implements EngineSim {
   setFault(id: string, active: boolean): void {
     if (!(id in this.faults)) return;
     this.faults[id] = active;
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -452,8 +440,7 @@ export class MarineSim implements EngineSim {
     this.sootAcc = this.rawAcc = 0;
     this.smokeN = 0;
     this.noOilTime = this.airTime = this.wrongWayTime = 0;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.slowAcc = 0;
     this.slow(0);
   }
@@ -492,19 +479,6 @@ export class MarineSim implements EngineSim {
   private ambient() {
     const T = this.inputs.oat + K0;
     return { p: 101325, T, rho: 101325 / (R_AIR * T) };
-  }
-
-  private msg(level: MessageLevel, text: string, key?: string, minGap = 10): void {
-    const k = key ?? text;
-    const last = this.msgTimes.get(k);
-    if (last !== undefined && this.time - last < minGap) return;
-    this.msgTimes.set(k, this.time);
-    this.events.push({ kind: 'message', level, text, key: k });
-  }
-
-  private signal(kind: string, extra: Record<string, number>): void {
-    if (this.events.length > 4000) return;
-    this.events.push({ kind, t: this.time, ...extra });
   }
 
   /** Speed of the water through the propeller disc for the ship's speed. */

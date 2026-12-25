@@ -1,5 +1,6 @@
 import { approach, clamp, clamp01, makeRng, slew, smoothstep } from '../../core/mathx';
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim } from '../../core/types';
+import { SimBase } from '../shared/simBase';
 import {
   CP_FUEL,
   DESIGN,
@@ -109,11 +110,11 @@ interface Network {
   pOutF: number;
 }
 
-export class RocketSim implements EngineSim {
+export class RocketSim extends SimBase implements EngineSim {
+  protected override maxEvents = 2000;
   readonly inputs: Record<string, number> = { ...INPUT_DEFAULTS };
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // ── turbopump ──
   /** rad/s */
@@ -273,23 +274,17 @@ export class RocketSim implements EngineSim {
   private ggLitOnce = false;
   private prevInputs: Record<string, number> = {};
 
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private rng = makeRng(19570515);
   private acc = 0;
   private noise = 0;
 
   constructor() {
+    super();
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.reset();
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (!(id in this.inputs)) return;
-    this.inputs[id] = value;
-  }
 
   trigger(id: string): void {
     if (id === 'cutoff') {
@@ -305,12 +300,6 @@ export class RocketSim implements EngineSim {
     if (active === was) return;
     if (id === 'ggValve') this.ggStuckAt = active ? this.vGGc : -1;
     if (id === 'bearing' && !active) this.bearingWear = 0;
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -375,8 +364,7 @@ export class RocketSim implements EngineSim {
     this.wasLit = this.wasGGLit = false;
     this.litOnce = this.ggLitOnce = false;
     this.prevInputs = { ...this.inputs };
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.acc = 0;
     this.noise = 0;
     this.advance(0);
@@ -402,19 +390,6 @@ export class RocketSim implements EngineSim {
   }
 
   // ───────────────────────────── helpers ─────────────────────────────
-
-  private msg(level: MessageLevel, text: string, key?: string, minGap = 10): void {
-    const k = key ?? text;
-    const last = this.msgTimes.get(k);
-    if (last !== undefined && this.time - last < minGap) return;
-    this.msgTimes.set(k, this.time);
-    this.events.push({ kind: 'message', level, text, key: k });
-  }
-
-  private signal(kind: string, extra: Record<string, number> = {}): void {
-    if (this.events.length > 2000) return;
-    this.events.push({ kind, t: this.time, ...extra });
-  }
 
   private anyValveOpen(): boolean {
     const i = this.inputs;

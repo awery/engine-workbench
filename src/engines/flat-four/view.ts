@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { meshAngle } from '../../core/geom';
 import { MaterialKit } from '../../core/materials';
 import { DEG, TAU, approach, clamp, clamp01 } from '../../core/mathx';
@@ -12,18 +11,17 @@ import { CYL } from './model/cylinder';
 import * as ind from './model/induction';
 import * as stand from './model/stand';
 import { CAM_Y, CRANK_R, DECK, PIN_PHASE, ROCKER_RATIO, ROD, ROOF, SIDE, cycleAngleDeg, pistonTravel, plugOfMagneto, valveLift } from './params';
-import { BINS, type FlatFourSim } from './sim';
+import { type FlatFourSim } from './sim';
 import { FLOW_COLORS, FlatFourFlows } from './view/flows';
+import { type GasShared, makeGasShared, updateGasShared } from '../shared/cylinderGas';
 import { div } from '../shared/hudDom';
-import { type GasShared, burnedGasColor, makeGasShared } from '../shared/cylinderGas';
+import { PetrolCharge } from '../shared/petrolCharge';
 import { css } from '../shared/rigkit';
 import { Stroboscope } from '../shared/strobe';
 import { StrokeTable } from '../shared/strokeTable';
 import { type Rig, buildRig } from './view/rig';
 
 const FOUR_PI = 4 * Math.PI;
-const AIR = new THREE.Color(0x3b8fe8);
-const FUEL = new THREE.Color(FLOW_COLORS.fuel);
 
 export class FlatFourView implements EngineView {
   readonly root: THREE.Object3D;
@@ -97,28 +95,18 @@ export class FlatFourView implements EngineView {
   private flows: FlatFourFlows;
   private strokes!: StrokeTable;
   private hudTimer = 0;
-  private prevBins = [-1, -1, -1, -1];
-  private sparkLevel = [
-    [0, 0],
-    [0, 0],
-    [0, 0],
-    [0, 0],
-  ];
-  private knockLevel = [0, 0, 0, 0];
   private live: boolean[][] = [
     [false, false],
     [false, false],
     [false, false],
     [false, false],
   ];
-  private bins = [0, 0, 0, 0];
+  private charge = new PetrolCharge({ cylinders: 4, reach: [0.15, 0.1], spark: [0.035, 0.04] });
   private primerSeen = 0;
   private primerT = 1;
   private doorPos = 0;
   private handlePos = 1;
   private pinionPos = 0;
-  private thrustLabel: CSS2DObject;
-  private thrustText: HTMLElement;
   private gearAngle = new Map<string, number>();
   private pushrodTilt: number;
   private socketX0: number;
@@ -141,13 +129,6 @@ export class FlatFourView implements EngineView {
     this.flows = new FlatFourFlows(ctx.flows, rig, sim);
     this.socketX0 = crank.CAM.baseR + crank.TAPPET.length - 0.006;
     this.pushrodTilt = Math.atan2(CYL.rockerSocketY - CAM_Y, CYL.rockerSocketX - this.socketX0);
-
-    // thrust read-out that rides on the arrow
-    this.thrustText = document.createElement('div');
-    this.thrustText.className = 'thrust-label';
-    this.thrustLabel = new CSS2DObject(this.thrustText);
-    this.thrustLabel.center.set(0.5, 1.4);
-    rig.thrust.group.add(this.thrustLabel);
 
     this.hud = this.buildHud();
     this.options = [
@@ -220,13 +201,8 @@ export class FlatFourView implements EngineView {
     }
 
     // ── cylinders ──
-    const cut = this.ctx.cutaway;
-    const pa = cut.planes[0];
-    const pb = cut.planes[1];
-    this.gasShared.uPlaneA.value.set(pa.normal.x, pa.normal.y, pa.normal.z, pa.constant);
-    this.gasShared.uPlaneB.value.set(pb.normal.x, pb.normal.y, pb.normal.z, pb.constant);
-    this.gasShared.uCut.value = !cut.active ? 0 : cut.wedge ? 2 : 1;
-    this.gasShared.uTime.value += dt * live;
+    this.charge.begin(sim.time);
+    updateGasShared(this.gasShared, this.ctx.cutaway, dt * live);
 
     for (const c of rig.cylinders) {
       const i = c.index;
@@ -256,66 +232,10 @@ export class FlatFourView implements EngineView {
         v.pushrod.rotation.z = this.pushrodTilt;
       }
 
-      // the charge, from the recorded trace of this cylinder at the angle shown
-      const bin = Math.min(BINS - 1, Math.floor(ca / 2));
-      this.bins[i] = bin;
-      let p = state.trP[bin];
-      let T = state.trT[bin];
-      if (!(p > 0)) {
-        p = sim.amb.p;
-        T = sim.amb.T;
-      }
-      const flame = state.trFlame[bin];
-      const burned = state.trBurned[bin];
-      const phi = state.trPhi[bin];
-      const burning = flame > 0.002 && flame < 0.998;
-      const u = c.gasU;
       // kept just clear of the crown and the roof, so the surfaces do not fight
       c.gas.position.x = crownX + 0.0005;
       c.gas.scale.x = Math.max(0.001, ROOF - crownX - 0.001);
-      u.uFresh.value.copy(AIR).lerp(FUEL, clamp01(phi / 1.5) * 0.72);
-      // warm the colour of the unburned charge a little as compression heats it
-      u.uFresh.value.multiplyScalar(0.8 + 0.5 * clamp01((T - 300) / 500));
-      burnedGasColor(burning ? Math.max(T, 2350) : T, u.uBurned.value);
-      u.uResidual.value = burning ? clamp01((burned - flame) / (1 - flame)) : clamp01(burned);
-      if (burning) {
-        // which plugs started this flame? look back along the trace for the sparks
-        let mask = 0;
-        for (let k = 0; k < 70 && mask !== 3; k++) mask |= state.trSpark[(bin - k + BINS) % BINS];
-        if (mask === 0) mask = 3;
-        const reach = (mask === 3 ? 0.1 : 0.15) * Math.pow(flame, 0.42);
-        u.uFlameR.value.set(mask & 1 ? reach : -1, mask & 2 ? reach : -1);
-        u.uGlow.value = Math.pow(Math.sin(Math.PI * flame), 0.35);
-      } else {
-        u.uFlameR.value.set(-1, -1);
-        u.uGlow.value = 0;
-      }
-      const rho = p / (287 * T);
-      u.uAlpha.value = clamp(0.3 + 0.45 * clamp01(rho / 11) + 0.3 * clamp01((T - 900) / 1300) * clamp01(burned * 2), 0.25, 0.95);
-
-      // sparks and detonation: look at every trace bin passed since the last frame
-      const prev = this.prevBins[i];
-      let steps = prev < 0 ? 1 : (bin - prev + BINS) % BINS;
-      if (steps > BINS / 2) steps = 1; // turning backwards
-      if (steps > 60) steps = 60;
-      for (let k = 0; k < steps; k++) {
-        const b = (bin - k + BINS) % BINS;
-        const bits = state.trSpark[b];
-        if (bits & 1) this.sparkLevel[i][0] = 1;
-        if (bits & 2) this.sparkLevel[i][1] = 1;
-        if (state.trKnock[b]) this.knockLevel[i] = 1;
-      }
-      this.prevBins[i] = bin;
-      for (let k = 0; k < 2; k++) {
-        const lvl = this.sparkLevel[i][k];
-        const sprite = c.sparks[k];
-        sprite.visible = lvl > 0.03;
-        (sprite.material as THREE.SpriteMaterial).opacity = lvl;
-        sprite.scale.setScalar(0.035 + 0.04 * lvl);
-        this.sparkLevel[i][k] = lvl * Math.exp(-dt / 0.07);
-      }
-      u.uKnock.value = this.knockLevel[i];
-      this.knockLevel[i] *= Math.exp(-dt / 0.12);
+      this.charge.draw(i, ca, state, sim.amb, c.gasU, c.sparks, dt);
     }
 
     // ── carburettor, air box, fluids ──
@@ -358,22 +278,19 @@ export class FlatFourView implements EngineView {
     // ── propeller ──
     for (const b of rig.blades) b.rotation.y = sim.pitch * DEG;
     const trueRevs = (Math.abs(sim.omega) / TAU) * (frame.paused ? 0 : frame.timeScale);
-    (rig.propDisc.material as THREE.MeshBasicMaterial).opacity = 0.13 * clamp01((trueRevs - 4) / 22);
-    rig.propDisc.visible = trueRevs > 4;
-    // a pale blur against a dark backdrop, a dark one against a pale backdrop
-    (rig.propDisc.material as THREE.MeshBasicMaterial).color.copy(this.ctx.stage.ink);
+    rig.propDisc.update(trueRevs, this.ctx.stage.ink);
     this.updateThrust(frame.units);
 
     rig.kit.updateThermal(this.thermalRange);
 
     // ── flows ──
     const ts = frame.timeScale;
-    this.flows.update({ bins: this.bins, pace: ts >= 1 ? 1 : Math.max(0.05, Math.pow(ts, 0.55)), primer: sim.primerSprayed ? this.primerT : 1, live: this.live });
+    this.flows.update({ bins: this.charge.bins, pace: ts >= 1 ? 1 : Math.max(0.05, Math.pow(ts, 0.55)), primer: sim.primerSprayed ? this.primerT : 1, live: this.live });
 
     this.hudTimer -= dt;
     if (this.showCycle && (this.hudTimer <= 0 || frame.paused)) {
       this.hudTimer = 0.05;
-      this.strokes.update(frame.units, this.sim, this.bins, (cyl) => cycleAngleDeg(th, cyl));
+      this.strokes.update(frame.units, this.sim, this.charge.bins, (cyl) => cycleAngleDeg(th, cyl));
     }
   }
 
@@ -383,29 +300,25 @@ export class FlatFourView implements EngineView {
       const m = o as THREE.Mesh;
       if (m.isMesh) m.geometry.dispose();
     });
-    this.thrustText.remove();
+    this.rig.propDisc.dispose();
+    this.rig.thrust.dispose();
     this.hud.remove();
   }
 
   // ───────────────────────────── internals ─────────────────────────────
 
   private updateThrust(units: UnitSystem): void {
-    const t = this.rig.thrust;
     const thrust = this.sim.prop.thrust;
-    const show = this.showThrust && Math.abs(thrust) > 15;
-    t.group.visible = show;
-    this.thrustText.style.display = show ? '' : 'none';
-    if (!show) return;
-    const len = clamp((Math.abs(thrust) / 1000) * 0.1, 0.02, 0.7);
-    t.shaft.scale.z = len;
-    t.head.position.z = len;
+    const length = clamp((Math.abs(thrust) / 1000) * 0.1, 0.02, 0.7);
     // thrust the wrong way round (a windmilling or reversed propeller) points aft
-    t.group.rotation.y = thrust < 0 ? Math.PI : 0;
-    if (thrust < 0) t.material.color.set(this.ctx.stage.lightness > 0.5 ? 0xa86400 : 0xfbb315);
-    else t.material.color.copy(this.ctx.stage.ink);
-    this.thrustLabel.position.set(0, 0, len + 0.09);
-    const text = `${thrust < 0 ? 'Drag' : 'Thrust'} ${formatValue(Math.abs(thrust), 'force', units)}`;
-    if (this.thrustText.textContent !== text) this.thrustText.textContent = text;
+    this.rig.thrust.group.rotation.y = thrust < 0 ? Math.PI : 0;
+    this.rig.thrust.update({
+      shown: this.showThrust && Math.abs(thrust) > 15,
+      length,
+      against: thrust < 0,
+      figuresAt: [0, 0, length + 0.09],
+      text: () => `${thrust < 0 ? 'Drag' : 'Thrust'} ${formatValue(Math.abs(thrust), 'force', units)}`,
+    });
   }
 
   private buildHud(): HTMLElement {

@@ -4,8 +4,10 @@ import type { MaterialKit } from '../../../core/materials';
 import type { BenchContext } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { type GasShared, type GasUniforms, makeGasMaterial } from '../../shared/cylinderGas';
-import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
-import { sparkTexture } from '../../shared/spark';
+import { ForceArrow } from '../../shared/forceArrow';
+import { PropellerDisc } from '../../shared/propellerModel';
+import { FLOW, RigKit } from '../../shared/rigkit';
+import { makeSpark } from '../../shared/spark';
 import * as acc from '../model/accessories';
 import * as cc from '../model/crankcase';
 import * as cyl from '../model/cylinder';
@@ -96,30 +98,12 @@ export interface Rig {
   heatFlap: THREE.Group;
   /** the blades with their counterweights, turned about their own axes for pitch */
   blades: THREE.Group[];
-  propDisc: THREE.Mesh;
-  thrust: ReturnType<typeof makeForceArrow>;
+  propDisc: PropellerDisc;
+  thrust: ForceArrow;
   tankFuel: THREE.Mesh;
   valveHandle: THREE.Group;
   primerKnob: THREE.Mesh;
   wobbleHandle: THREE.Group;
-}
-
-/** The blur of the turning blades: faint near the hub, brightest toward the painted tips. */
-function discTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(128, 128, 10, 128, 128, 128);
-  grad.addColorStop(0, 'rgba(255,255,255,0)');
-  grad.addColorStop(0.12, 'rgba(255,255,255,0.35)');
-  grad.addColorStop(0.75, 'rgba(255,255,255,0.8)');
-  grad.addColorStop(0.94, 'rgba(255,230,160,1)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 /** Build the engine. Slow steps report progress so the page can show it. */
@@ -217,8 +201,6 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: R
   const tappetGeo = cyl.tappetGeometry();
   const sweptGeo = mov.sweptGasGeometry(lay.RB - 0.0007);
   const capGeo = cyl.domeGasGeometry(0.0004, DECK + 0.0004);
-  const sparkTex = sparkTexture('plug');
-
   const nutMat = M('darkSteel', 'casing', temps.crankcase);
   const tubeMat = M('machinedAluminium', 'casing', temps.crankcase, { roughness: 0.42 });
   const ringMat = M('darkSteel', 'internal', temps.oil);
@@ -311,14 +293,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: R
 
     const sparks: THREE.Sprite[] = [];
     for (let k = 0; k < 2; k++) {
-      const sm = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
-      const spark = new THREE.Sprite(sm);
-      spark.position.copy(lay.PLUG[k].tip);
-      spark.scale.setScalar(0.05);
-      spark.renderOrder = 5;
-      spark.visible = false;
-      group.add(spark);
-      sparks.push(spark);
+      sparks.push(makeSpark('plug', lay.PLUG[k].tip, group));
     }
 
     cylinders.push({ index: i, group, piston, valves, gas, gasU, sparks });
@@ -416,15 +391,9 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: R
     part(mesh(cwGeo, cwMat, blade), 'counterweight');
     blades.push(blade);
   }
-  const propDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(PROP_RADIUS, 96),
-    new THREE.MeshBasicMaterial({ map: discTexture(), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, color: 0xdfe6ee }),
-  );
-  propDisc.position.z = prop.BLADE_Z;
-  propDisc.renderOrder = 3;
-  ctx.cutaway.register(propDisc.material, 'fixture');
-  root.add(propDisc);
-  const thrust = makeForceArrow();
+  const propDisc = new PropellerDisc(ctx, { radius: PROP_RADIUS, z: prop.BLADE_Z, segments: 96, hub: 10, stops: [[0.12, 'rgba(255,255,255,0.35)'], [0.75, 'rgba(255,255,255,0.8)'], [0.94, 'rgba(255,230,160,1)']] }, { opacity: 0.13, over: 22 });
+  root.add(propDisc.mesh);
+  const thrust = new ForceArrow(ctx, [0.5, 1.4]);
   thrust.group.position.set(0, 0, prop.HUB.cylinderZ1 + 0.05);
   root.add(thrust.group);
 

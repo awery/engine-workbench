@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, circleHole, cylinder, extrude, gear, hollow, latheX, merge, placed, rodBetween, sweepRod, v3 } from '../../../core/geom';
+import { box, cylinder, gear, hollow, latheX, merge, placed, rodBetween, sweepRod, v3 } from '../../../core/geom';
 import { BLOCK } from './block';
 import { BOTTLE, RADIATOR, STARTER } from './ancillaries';
 import { RAIL } from './induction';
@@ -12,7 +12,7 @@ import { FLYWHEEL } from './moving';
  */
 
 export const FLOOR_Y = -0.78;
-const BED = { x: 0.42, w: 0.06, top: -0.3, z0: -1.62, z1: 0.86 };
+export const BED = { x: 0.42, w: 0.06, top: -0.3, z0: -1.62, z1: 0.86 };
 
 /** Where the engine is held: two feet each side of the block. */
 export const MOUNTS: [number, number, number][] = [
@@ -62,85 +62,6 @@ export function mountGeometry(): { struts: THREE.BufferGeometry; rubbers: THREE.
 // ───────────────────────────── dynamometer ─────────────────────────────
 
 export const DYNO = { z0: -0.98, z1: -0.64, r: 0.2, arm: 0.48 };
-
-/** Housing of the dynamometer. It is hung in bearings so that it is free to turn, and only the torque arm holds it still. */
-export function dynoHousingGeometry(): { housing: THREE.BufferGeometry; coils: THREE.BufferGeometry; arm: THREE.BufferGeometry } {
-  const d = DYNO;
-  const housing = latheX(
-    [
-      [d.z0, 0.04],
-      [d.z0, d.r],
-      [d.z1, d.r],
-      [d.z1, 0.04],
-      [d.z1 - 0.04, 0.04],
-      [d.z1 - 0.04, d.r - 0.03],
-      [d.z0 + 0.04, d.r - 0.03],
-      [d.z0 + 0.04, 0.04],
-    ],
-    56,
-  ).rotateY(-Math.PI / 2);
-  const trunnions = [d.z0 - 0.03, d.z1 + 0.03].map((z) =>
-    latheX(
-      [
-        [z - 0.03, 0.04],
-        [z - 0.03, 0.065],
-        [z + 0.03, 0.065],
-        [z + 0.03, 0.04],
-      ],
-      32,
-    ).rotateY(-Math.PI / 2),
-  );
-  const fins = Array.from({ length: 9 }, (_, k) =>
-    latheX(
-      [
-        [d.z0 + 0.05 + k * 0.03, d.r - 0.001],
-        [d.z0 + 0.05 + k * 0.03, d.r + 0.012],
-        [d.z0 + 0.058 + k * 0.03, d.r + 0.012],
-        [d.z0 + 0.058 + k * 0.03, d.r - 0.001],
-      ],
-      56,
-    ).rotateY(-Math.PI / 2),
-  );
-  // the field coils either side of the rotor
-  const coil = (z: number) =>
-    latheX(
-      [
-        [z - 0.022, 0.085],
-        [z - 0.022, d.r - 0.04],
-        [z + 0.022, d.r - 0.04],
-        [z + 0.022, 0.085],
-      ],
-      48,
-    ).rotateY(-Math.PI / 2);
-  const zc = (d.z0 + d.z1) / 2;
-  const arm = merge([placed(box(d.arm - d.r + 0.03, 0.035, 0.05), [(d.arm + d.r - 0.03) / 2, 0, zc]), placed(cylinder(0.016, 0.06, 'z', 12), [d.arm, 0, zc])]);
-  return { housing: merge([housing, ...trunnions, ...fins]), coils: merge([coil(d.z0 + 0.075), coil(d.z1 - 0.075)]), arm };
-}
-
-/** The pedestals that carry the housing's bearings. */
-export function dynoCradleGeometry(): THREE.BufferGeometry {
-  const d = DYNO;
-  const s = new THREE.Shape();
-  const top = 0.09;
-  s.moveTo(-0.24, BED.top);
-  s.lineTo(0.24, BED.top);
-  s.lineTo(0.1, top);
-  s.lineTo(-0.1, top);
-  s.closePath();
-  s.holes.push(circleHole(0, 0, 0.066));
-  const plate = extrude(s, 0.03, 0, 28).translate(0, 0, -0.015);
-  const base = placed(box(2 * BED.x - BED.w, 0.012, 0.5), [0, BED.top + 0.006, (d.z0 + d.z1) / 2]);
-  return merge([plate.clone().translate(0, 0, d.z0 - 0.03), plate.clone().translate(0, 0, d.z1 + 0.03), base]);
-}
-
-/** The load cell between the torque arm and the bed: the one place the engine's torque is felt, and so where it is measured. */
-export function loadCellGeometry(): { link: THREE.BufferGeometry; cell: THREE.BufferGeometry } {
-  const d = DYNO;
-  const zc = (d.z0 + d.z1) / 2;
-  const link = merge([rodBetween(v3(d.arm, -0.02, zc), v3(d.arm, BED.top + 0.012, zc), 0.007, 8), placed(box(0.09, 0.012, 0.09), [d.arm, BED.top + 0.006, zc]), placed(box(d.arm - BED.x + 0.06, 0.02, 0.06), [(d.arm + BED.x) / 2, BED.top - 0.01, zc])]);
-  const cell = placed(box(0.05, 0.07, 0.03), [d.arm, (BED.top - 0.02) / 2, zc]);
-  return { link, cell };
-}
 
 /** Rotor of the dynamometer: a toothed iron wheel turning between the field coils. Centred on the origin. */
 export function dynoRotorGeometry(): THREE.BufferGeometry {

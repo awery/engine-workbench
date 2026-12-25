@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { MaterialKit } from '../../core/materials';
 import { TAU, approach, clamp, clamp01 } from '../../core/mathx';
 import { incandescence } from '../../core/thermal';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
 import { formatValue } from '../../core/units';
+import { Clouds } from '../shared/clouds';
 import { FLOW, css } from '../shared/rigkit';
 import { Stroboscope } from '../shared/strobe';
 import { WHISTLE, showLayers } from './model/boiler';
@@ -13,7 +13,6 @@ import * as l from './model/layout';
 import { GRATE, PHASE, WHEEL_R } from './params';
 import { ATM, BINS, type SteamSim } from './sim';
 import { cutoffAt } from './valvegear';
-import { Clouds } from '../shared/clouds';
 import { SteamFlows, USED } from './view/flows';
 import { SteamHud } from './view/hud';
 import { Interior } from './view/interior';
@@ -142,8 +141,6 @@ export class SteamView implements EngineView {
   private clouds = new Clouds();
   private flows: SteamFlows;
   private panel: SteamHud;
-  private pullLabel: CSS2DObject;
-  private pullText: HTMLElement;
   private thermalOn = false;
   private hudTimer = 0;
   private lastTime = 0;
@@ -180,12 +177,6 @@ export class SteamView implements EngineView {
     this.interior = new Interior(ctx.cutaway);
     rig.root.add(this.interior.group, this.clouds.object);
     this.flows = new SteamFlows(ctx.flows, sim);
-
-    this.pullText = document.createElement('div');
-    this.pullText.className = 'thrust-label';
-    this.pullLabel = new CSS2DObject(this.pullText);
-    this.pullLabel.center.set(0.5, 1);
-    rig.pull.group.add(this.pullLabel);
 
     this.panel = new SteamHud(sim);
     this.hud = this.panel.element;
@@ -489,27 +480,18 @@ export class SteamView implements EngineView {
   }
 
   private updatePull(units: UnitSystem): void {
-    const t = this.rig.pull;
     const pull = this.sim.outputs.drawbar ?? 0;
-    const len = clamp((Math.abs(pull) / 140e3) * 0.36, 0.03, 0.42);
+    const length = clamp((Math.abs(pull) / 140e3) * 0.36, 0.03, 0.42);
     // the engine pulls the post of the plant forward, or pushes it back
-    const from = l.toWorld(0, l.DRAWBAR.y, l.DRAWBAR.post - 0.12);
-    t.group.position.copy(from);
-    if (pull < 0) t.group.position.z -= len;
-    t.group.rotation.y = pull < 0 ? 0 : Math.PI;
-    const cut = this.ctx.cutaway;
-    const cutAway = cut.cuts('fixture') && cut.isRemoved(this.a.copy(t.group.position));
-    const show = this.showPull && Math.abs(pull) > 500 && !cutAway;
-    t.group.visible = show;
-    this.pullText.style.display = show ? '' : 'none';
-    if (!show) return;
-    t.shaft.scale.z = len;
-    t.head.position.z = len;
-    t.material.color.copy(this.ctx.stage.ink);
-    this.pullLabel.position.set(0, -0.045, len / 2);
-    this.pullLabel.center.set(0.5, 0);
-    const text = `${pull < 0 ? 'Push' : 'Pull'} ${formatValue(Math.abs(pull), 'force', units)}`;
-    if (this.pullText.textContent !== text) this.pullText.textContent = text;
+    this.rig.pull.group.position.copy(l.toWorld(0, l.DRAWBAR.y, l.DRAWBAR.post - 0.12));
+    if (pull < 0) this.rig.pull.group.position.z -= length;
+    this.rig.pull.group.rotation.y = pull < 0 ? 0 : Math.PI;
+    this.rig.pull.update({
+      shown: this.showPull && Math.abs(pull) > 500,
+      length,
+      figuresAt: [0, -0.045, length / 2],
+      text: () => `${pull < 0 ? 'Push' : 'Pull'} ${formatValue(Math.abs(pull), 'force', units)}`,
+    });
   }
 
   dispose(): void {
@@ -521,7 +503,7 @@ export class SteamView implements EngineView {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });
-    this.pullText.remove();
+    this.rig.pull.dispose();
     this.hud.remove();
   }
 }

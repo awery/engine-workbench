@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { meshAngle } from '../../core/geom';
 import { MaterialKit } from '../../core/materials';
 import { DEG, TAU, approach, clamp, clamp01 } from '../../core/mathx';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
 import { formatValue } from '../../core/units';
-import { type GasShared, burnedGasColor, makeGasShared } from '../shared/cylinderGas';
+import { burnedGasColor, type GasShared, makeGasShared, updateGasShared } from '../shared/cylinderGas';
+import { Figures } from '../shared/forceArrow';
 import { FLOW, css } from '../shared/rigkit';
 import { Stroboscope } from '../shared/strobe';
 import * as L from './model/layout';
@@ -148,8 +148,7 @@ export class LocomotiveView implements EngineView {
   private gridFanAngle = 0;
   private pinionPos = 0;
   private pinionDir: number[];
-  private outputLabel: CSS2DObject;
-  private outputText: HTMLElement;
+  private output: Figures;
   private scratch = new THREE.Vector3();
 
   static async create(ctx: BenchContext, sim: LocomotiveSim): Promise<LocomotiveView> {
@@ -174,11 +173,7 @@ export class LocomotiveView implements EngineView {
       return Math.atan2(at.y, at.x);
     });
 
-    this.outputText = document.createElement('div');
-    this.outputText.className = 'thrust-label';
-    this.outputLabel = new CSS2DObject(this.outputText);
-    this.outputLabel.center.set(0.5, 1);
-    rig.output.add(this.outputLabel);
+    this.output = new Figures(rig.output, [0.5, 1]);
 
     this.panel = new LocomotiveHud(sim);
     this.hud = this.panel.element;
@@ -261,13 +256,7 @@ export class LocomotiveView implements EngineView {
     rig.gridFan.rotation.y = this.gridFanAngle;
 
     // ── cylinders ──
-    const cut = this.ctx.cutaway;
-    const pa = cut.planes[0];
-    const pb = cut.planes[1];
-    this.gasShared.uPlaneA.value.set(pa.normal.x, pa.normal.y, pa.normal.z, pa.constant);
-    this.gasShared.uPlaneB.value.set(pb.normal.x, pb.normal.y, pb.normal.z, pb.constant);
-    this.gasShared.uCut.value = !cut.active ? 0 : cut.wedge ? 2 : 1;
-    this.gasShared.uTime.value += dtLive;
+    updateGasShared(this.gasShared, this.ctx.cutaway, dtLive);
 
     for (const c of rig.cylinders) {
       const i = c.index;
@@ -364,7 +353,7 @@ export class LocomotiveView implements EngineView {
       const m = o as THREE.Mesh;
       if (m.isMesh) m.geometry.dispose();
     });
-    this.outputText.remove();
+    this.output.dispose();
     this.hud.remove();
   }
 
@@ -375,10 +364,8 @@ export class LocomotiveView implements EngineView {
     const at = this.rig.output.getWorldPosition(this.scratch);
     const cutAway = cut.cuts('fixture') && cut.isRemoved(at);
     const show = this.showOutput && sim.loadPower > 5e3 && !cutAway;
-    // hide the object, not the element: the label renderer sets the element's display itself on every frame
-    this.outputLabel.visible = show;
+    this.output.object.visible = show;
     if (!show) return;
-    const text = `${formatValue(sim.loadPower, 'power', units)} · ${formatValue(sim.altVolts, 'voltage', units, 0)} · ${formatValue(sim.altAmps, 'current', units, 0)}`;
-    if (this.outputText.textContent !== text) this.outputText.textContent = text;
+    this.output.text = `${formatValue(sim.loadPower, 'power', units)} · ${formatValue(sim.altVolts, 'voltage', units, 0)} · ${formatValue(sim.altAmps, 'current', units, 0)}`;
   }
 }

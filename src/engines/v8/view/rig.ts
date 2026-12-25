@@ -4,8 +4,10 @@ import type { MaterialKit } from '../../../core/materials';
 import type { BenchContext } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { type GasShared, type GasUniforms, makeGasMaterial } from '../../shared/cylinderGas';
-import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
-import { sparkTexture } from '../../shared/spark';
+import { Dynamometer } from '../../shared/dynamometer';
+import { FLOW, RigKit } from '../../shared/rigkit';
+import { pulleyZ } from '../../shared/solids';
+import { makeSpark } from '../../shared/spark';
 import * as anc from '../model/ancillaries';
 import * as blk from '../model/block';
 import * as exh from '../model/exhaust';
@@ -76,7 +78,8 @@ export interface CylinderRig {
   /** the gas between piston and head, stretched as the piston moves */
   gas: THREE.Mesh;
   gasU: GasUniforms;
-  spark: THREE.Sprite;
+  /** one plug in each cylinder */
+  sparks: THREE.Sprite[];
 }
 
 export interface Rig {
@@ -97,7 +100,7 @@ export interface Rig {
   tankFuel: THREE.Mesh;
   bottleCoolant: THREE.Mesh;
   /** the force on the dynamometer's torque arm */
-  force: ReturnType<typeof makeForceArrow>;
+  dyno: Dynamometer<V8Sim>;
   /** centre lines of the eight plug leads, in engine coordinates */
   leadPaths: THREE.Vector3[][];
 }
@@ -203,8 +206,6 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: V
   const leadGeo = merge([sweepRod(leadLocal, 0.0034, 30, 8), sweepRod([plug.terminal.clone().addScaledVector(lay.PLUG.dir, -0.006), plug.terminal.clone().addScaledVector(lay.PLUG.dir, 0.016)], 0.0062, 1, 8)]);
   const sweptGeo = mov.sweptGasGeometry(lay.RB - 0.0007);
   const capGeo = lay.chamberGeometry(lay.RB - 0.0007, DECK + 0.0004, 0.0004, false);
-  const sparkTex = sparkTexture('plug');
-
   const ringMat = M('darkSteel', 'internal', temps.oil);
   const pinMat = M('steel', 'internal', temps.oil);
   const rodMat = M('steel', 'internal', temps.oil, { color: 0xb4b8be, roughness: 0.4 });
@@ -278,15 +279,9 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: V
     gasU.uPlugA.value.copy(lay.PLUG.tip);
     gasU.uPlugB.value.copy(lay.PLUG.tip);
 
-    const sm = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
-    const spark = new THREE.Sprite(sm);
-    spark.position.copy(lay.PLUG.tip);
-    spark.scale.setScalar(0.05);
-    spark.renderOrder = 5;
-    spark.visible = false;
-    group.add(spark);
+    const sparks = [makeSpark('plug', lay.PLUG.tip, group)];
 
-    cylinders.push({ index: i, group, piston, rod, valves, gas, gasU, spark });
+    cylinders.push({ index: i, group, piston, rod, valves, gas, gasU, sparks });
   }
   root.updateMatrixWorld(true);
   for (const c of cylinders) c.gasU.uToCyl.value.copy(c.group.matrixWorld).invert();
@@ -342,7 +337,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: V
   });
   const pulleyMat = M('darkSteel', 'fixture', temps.ambient, { roughness: 0.5 });
   const withBolts = (r: number, z: number) => boltCircle(3, r, 0.005, 0.006, z).rotateY(-Math.PI / 2);
-  const pumpPulley = mesh(merge([anc.pulleyGeometry(anc.WATER_PUMP.pulleyR, mov.PULLEY.w, 0.012), withBolts(0.028, mov.PULLEY.w / 2 + 0.002)]), pulleyMat);
+  const pumpPulley = mesh(merge([pulleyZ(anc.WATER_PUMP.pulleyR, mov.PULLEY.w, 0.012), withBolts(0.028, mov.PULLEY.w / 2 + 0.002)]), pulleyMat);
   pumpPulley.position.set(0, anc.WATER_PUMP.y, mov.PULLEY.z);
   part(pumpPulley, 'waterPump');
   const rad = anc.radiatorGeometry();
@@ -374,7 +369,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: V
     live: (u) => (sim.charging ? `Charging, ${formatValue(sim.busVolts, 'voltage', u, 1)}` : 'Not charging'),
   });
   part(mesh(alt.bracket, M('steel', 'casing')), 'alternator');
-  const altPulley = mesh(merge([anc.pulleyGeometry(anc.ALTERNATOR.pulleyR, mov.PULLEY.w, 0.008), withBolts(0.014, mov.PULLEY.w / 2 + 0.002)]), pulleyMat);
+  const altPulley = mesh(merge([pulleyZ(anc.ALTERNATOR.pulleyR, mov.PULLEY.w, 0.008), withBolts(0.014, mov.PULLEY.w / 2 + 0.002)]), pulleyMat);
   altPulley.position.set(anc.ALTERNATOR.x, anc.ALTERNATOR.y, mov.PULLEY.z);
   part(altPulley, 'alternator');
   const belt = mesh(anc.beltGeometry(), M('rubber', 'fixture'));
@@ -395,18 +390,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: V
   const mounts = std.mountGeometry();
   part(mesh(mounts.struts, M('standSteel', 'fixture', temps.ambient, { color: 0x4a5058 })), 'mount');
   part(mesh(mounts.rubbers, M('rubber', 'fixture')), 'mount');
-  const dyno = std.dynoHousingGeometry();
-  part(mesh(dyno.housing, M('paintBlue', 'fixture', temps.dyno)), 'dyno', 'dyno', {
-    live: (u) => `Absorbing ${formatValue(Math.max(0, sim.dynoTorque * sim.omega), 'power', u)}`,
-  });
-  part(mesh(dyno.coils, M('copper', 'fixture', temps.dyno)), 'dyno');
-  part(mesh(dyno.arm, M('paintYellow', 'fixture')), 'loadCell');
-  part(mesh(std.dynoCradleGeometry(), M('standSteel', 'fixture')), 'dyno');
-  const cell = std.loadCellGeometry();
-  part(mesh(cell.link, M('steel', 'fixture')), 'loadCell');
-  part(mesh(cell.cell, M('machinedAluminium', 'fixture')), 'loadCell', 'loadCell', {
-    live: (u) => `${formatValue(Math.abs(sim.dynoTorque) / std.DYNO.arm, 'force', u)} on the arm`,
-  });
+  const dyno = new Dynamometer(kit, std.DYNO, std.BED, { temp: temps.dyno, torque: (s) => s.dynoTorque, power: (s) => s.dynoTorque * s.omega, fullForce: 1400 });
   part(mesh(std.shaftGuardGeometry(), M('paintYellow', 'fixture')), 'guard');
 
   const tank = std.tankGeometry();
@@ -433,11 +417,6 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: V
   });
   part(mesh(ecu.post, M('standSteel', 'fixture')), 'bed');
   part(mesh(std.loomGeometry(), M('rubber', 'fixture', temps.ambient, { color: 0x1c1c20 })), 'loom');
-
-  // the force on the torque arm
-  const force = makeForceArrow();
-  force.group.position.set(std.DYNO.arm, 0, (std.DYNO.z0 + std.DYNO.z1) / 2);
-  root.add(force.group);
 
   // ───────────────────────────── name tags ─────────────────────────────
   const E = (cyl: number, x: number, y: number, z = 0) => lay.cylToEngine(cyl, v3(x, y, z));
@@ -470,5 +449,5 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: V
   tag(v3(std.BATTERY.x, std.BATTERY.y + std.BATTERY.h / 2 + 0.04, std.BATTERY.z), 'battery');
   tag(v3(std.ECU.x, std.ECU.y + std.ECU.h / 2 + 0.02, std.ECU.z), 'ecu');
 
-  return { root, kit, cylinders, rotor, cam, chain, throttle, pumpPulley, altPulley, belt, fan, pinion, oil, tankFuel, bottleCoolant, force, leadPaths };
+  return { root, kit, cylinders, rotor, cam, chain, throttle, pumpPulley, altPulley, belt, fan, pinion, oil, tankFuel, bottleCoolant, dyno, leadPaths };
 }

@@ -434,6 +434,9 @@ src/
     index.ts       the list of engines
     shared/        what engines have in common: rig building, thermal colours,
                    the stroboscope, the cylinder-gas shaders, the sound worklet's plumbing,
+                   simBase.ts (messages and signals of a simulation), forceArrow.ts,
+                   for the petrol engines petrolCharge.ts (the burning charge) and dynamometer.ts,
+                   for the propeller engines propeller.ts and propellerModel.ts,
                    for the two diesels diesel.ts (a compression-ignition cylinder),
                    turbo.ts (a turbocharger, also the inline four's), for the four gas turbines
                    gasTurbine.ts (the thermodynamics), blading.ts and gasColor.ts, and components.ts
@@ -487,14 +490,14 @@ There are no model or image files: every part is generated from dimensions in co
 An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)): a description in data, and a factory that builds three objects.
 
 1. **Describe it.** Name, category, specs, and lists of `controls`, `gauges`, `annunciators`, `faults` and `checklists`. The whole user interface is generated from these, so a new engine needs no UI code.
-2. **Simulate it.** Implement `EngineSim`: named `inputs` the controls write to, `outputs` in SI units the gauges read, `faults`, and `step(dt)`. It may emit messages for the operator and timed signals for sound and effects.
+2. **Simulate it.** Implement `EngineSim`: named `inputs` the controls write to, `outputs` in SI units the gauges read, `faults`, and `step(dt)`. Extending `SimBase` gives it messages for the operator, held back so that they do not repeat, and timed signals for sound and effects.
 3. **Draw it.** Implement `EngineView`: build meshes under `root`, registering each material with the cutaway (`casing`, `internal`, `fluid` or `fixture`) and each part with the part registry; declare flow groups and cut presets; animate everything in `update()`.
 4. **Give it a voice** (optional). Implement `EngineAudio` with a `WorkletVoice`. The synthesiser behind it has to end its `process()` with `false` once it is sent `{ stop: true }`, or it runs on after the engine has left the bench.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
 Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive and the TGV a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, `StrokeTable` (the rows at the top of a piston engine's display, one for each cylinder) and the helpers the displays are drawn with, the slider-crank and the four-stroke cycle, the picture of a spark, the colour of exhaust gas, the gas shaders for piston engines, `BladeElementPropeller`, which all three propeller engines turn, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, the steam table and steam spaces of the two steam engines, the `Screw` that drives both ships, and the thermodynamics, blade rows and gas colours the four gas turbines share.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` for a sound synthesiser, `StrokeTable` (the rows at the top of a piston engine's display, one for each cylinder) and the helpers the displays are drawn with, the slider-crank and the four-stroke cycle, sparks, the colour of exhaust gas, `ForceArrow` for showing a force where it acts, with its figures, the gas shaders for piston engines, `PetrolCharge`, which plays the recorded combustion in the cylinders of the four petrol engines, `Dynamometer`, the test bed of the V8 and the inline four, `BladeElementPropeller`, which all three propeller engines turn, with the blades and the blur they are drawn with, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, the steam table and steam spaces of the two steam engines, the `Screw` that drives both ships, and the thermodynamics, blade rows and gas colours the four gas turbines share.
 
 Things worth copying from the existing engines:
 

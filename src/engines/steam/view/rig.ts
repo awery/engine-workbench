@@ -4,7 +4,9 @@ import type { MaterialKit } from '../../../core/materials';
 import type { BenchContext, UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { figureGeometry } from '../../shared/figure';
-import { RigKit, makeForceArrow } from '../../shared/rigkit';
+import { ForceArrow } from '../../shared/forceArrow';
+import { RigKit } from '../../shared/rigkit';
+import { satT } from '../../shared/steamTable';
 import * as b from '../model/boiler';
 import * as c from '../model/cylinders';
 import * as f from '../model/frame';
@@ -13,7 +15,6 @@ import * as r from '../model/running';
 import { CYL_NAMES } from '../params';
 import { PART_TEXT } from '../partsInfo';
 import type { SteamSim } from '../sim';
-import { satT } from '../../shared/steamTable';
 import { AXLE_Y, GEAR, cutoffAt } from '../valvegear';
 import { mass, pressure, vacuum } from './format';
 
@@ -116,7 +117,7 @@ export interface Rig {
   fireBed: THREE.Mesh;
   bedMat: THREE.MeshPhysicalMaterial;
   plugMat: THREE.MeshPhysicalMaterial;
-  pull: ReturnType<typeof makeForceArrow>;
+  pull: ForceArrow;
 }
 
 function label(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.Texture {
@@ -618,7 +619,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
   tag(v3(0, 2.9, 9.1), 'coal');
   tag(v3(0.86, 3.68, 6.95), 'figure', 'figure', '1.75 m');
 
-  const pull = makeForceArrow();
+  const pull = new ForceArrow(ctx, [0.5, 0]);
   pull.group.position.copy(l.toWorld(0, l.DRAWBAR.y, l.DRAWBAR.z));
   root.add(pull.group);
 

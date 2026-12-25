@@ -1,6 +1,7 @@
 import { DEG, TAU, approach, clamp, clamp01, slew, smoothstep, wrap } from '../../core/mathx';
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim } from '../../core/types';
 import { Screw, type ScrewLoad } from '../shared/screw';
+import { SimBase } from '../shared/simBase';
 import { ATM, type SteamSpace, fillSpace, passSteam, settle } from '../shared/steamSpace';
 import { dryH, dryV, pressureOf, satT, steamFlow, steamH, steamT, waterH } from '../shared/steamTable';
 import { INPUT_DEFAULTS } from './inputs';
@@ -133,11 +134,11 @@ export interface CylState {
 }
 const newEnd = (): CylEnd => ({ m: 0.1, U: 2.5e5, p: ATM, water: 0 });
 
-export class LibertySim implements EngineSim {
+export class LibertySim extends SimBase implements EngineSim {
+  protected override messageGap = 20;
   readonly inputs: Record<string, number> = {};
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   /** angle of the HP crank from the top, rad, growing as the engine runs ahead; and its speed */
   theta = 0;
@@ -200,8 +201,6 @@ export class LibertySim implements EngineSim {
   /** 0..1: how hard each relief valve blows, for picture and sound */
   relief = [0, 0, 0];
 
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private exhaustOpen: boolean[] = [];
   private hammerTime = -99;
   private turnTime = 0;
@@ -219,14 +218,11 @@ export class LibertySim implements EngineSim {
   private needle = [ATM, ATM, ATM, ATM];
 
   constructor() {
+    super();
     this.reset();
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (id in this.inputs) this.inputs[id] = value;
-  }
 
   trigger(id: string): void {
     if (id === 'oilRound') {
@@ -239,12 +235,6 @@ export class LibertySim implements EngineSim {
 
   setFault(id: string, active: boolean): void {
     if (id in this.faults) this.faults[id] = active;
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -286,8 +276,7 @@ export class LibertySim implements EngineSim {
     this.thrust = this.propTorque = this.shaftPower = 0;
     this.damage = this.fuelUsed = this.distance = this.unanswered = 0;
     this.relief.fill(0);
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.exhaustOpen = new Array(6).fill(false);
     this.hammerTime = -99;
     this.turnTime = this.drawn = this.airIn = this.torqueSum = this.thrustSum = this.sumT = 0;
@@ -766,13 +755,6 @@ export class LibertySim implements EngineSim {
     if (this.priming > 0.3) this.msg('alert', 'The boilers are priming: salt or too high a level makes the water foam, and it comes over with the steam. Ease the throttle and open the drains.', 'prime', 20);
     if (this.salt > 0.3) this.msg('warn', 'Salt in the feed water: a condenser tube leaks, and the sea is drawn in by the vacuum.', 'salt', 45);
     if (this.damage >= 1 && (o.damage ?? 0) < 1) this.msg('alert', 'Something has broken: a cylinder cover, a bearing or a rod. In life this engine would now be stopped for good (Reset).', 'broken', 1);
-  }
-
-  private msg(level: MessageLevel, text: string, key: string, every = 20): void {
-    const last = this.msgTimes.get(key);
-    if (last !== undefined && this.time - last < every) return;
-    this.msgTimes.set(key, this.time);
-    this.events.push({ kind: 'message', level, text, key });
   }
 
   private publish(): void {

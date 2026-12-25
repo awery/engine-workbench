@@ -1,5 +1,8 @@
 import { DEG, TAU, approach, clamp, clamp01, makeRng, slew, smoothstep } from '../../core/mathx';
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim } from '../../core/types';
+import { SimBase } from '../shared/simBase';
+import { ATM, type SteamSpace, fillSpace, passSteam } from '../shared/steamSpace';
+import { dryH, dryV, pressureOf, satP, satT, steamFlow, steamH, steamT, waterH } from '../shared/steamTable';
 import { INPUT_DEFAULTS } from './inputs';
 import {
   ADHESIVE_MASS,
@@ -30,8 +33,6 @@ import {
   volBack,
   volFront,
 } from './params';
-import { ATM, type SteamSpace, fillSpace, passSteam } from '../shared/steamSpace';
-import { dryH, dryV, pressureOf, satP, satT, steamFlow, steamH, steamT, waterH } from '../shared/steamTable';
 import { CRANK, EXHAUST_LAP, LAP, PORT_WIDTH, ROD, ROD_INSIDE, STROKE, crossheadAt, cutoffAt, dieFor, travelAt, valveAt } from './valvegear';
 
 /**
@@ -114,11 +115,11 @@ export interface CylState {
 
 const newEnd = (): CylEnd => ({ m: 0.02, U: 5e4, p: ATM, water: 0 });
 
-export class SteamSim implements EngineSim {
+export class SteamSim extends SimBase implements EngineSim {
+  protected override messageGap = 8;
   readonly inputs: Record<string, number> = {};
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // ── motion ──
   /** angle of the right-hand crank, rad, 0 with the pin in front, growing as the engine runs forward */
@@ -221,21 +222,16 @@ export class SteamSim implements EngineSim {
   private burnAvg = 0;
   private powerAvg = 0;
 
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private rng = makeRng(4472);
   private exhaustOpen = new Array<boolean>(N_CYL * 2).fill(false);
 
   constructor() {
+    super();
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.reset();
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (id in this.inputs) this.inputs[id] = value;
-  }
 
   trigger(id: string): void {
     if (id === 'whistle') {
@@ -258,12 +254,6 @@ export class SteamSim implements EngineSim {
     this.faults[id] = active;
     if (id === 'clinker' && active) this.ash = Math.max(this.ash, 330);
     if (id === 'clinker' && !active) this.ash = Math.min(this.ash, 60);
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -311,8 +301,7 @@ export class SteamSim implements EngineSim {
     this.whistle = this.coalUsed = this.waterUsed = 0;
     this.running = this.wasRunning = false;
     this.turnTime = this.steamAvg = this.burnAvg = this.powerAvg = 0;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.exhaustOpen.fill(false);
     this.updateLevel();
     this.publish();
@@ -921,13 +910,6 @@ export class SteamSim implements EngineSim {
 
   /** 0.85..1.15, for the look of the fire */
   flicker = 1;
-
-  private msg(level: MessageLevel, text: string, key: string, every = 8): void {
-    const last = this.msgTimes.get(key);
-    if (last !== undefined && this.time - last < every) return;
-    this.msgTimes.set(key, this.time);
-    this.events.push({ kind: 'message', level, text, key });
-  }
 
   get speed(): number {
     return this.v;

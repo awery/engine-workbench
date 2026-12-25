@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { merge } from '../../../core/geom';
 import type { MaterialKit } from '../../../core/materials';
 import type { BenchContext, UnitSystem } from '../../../core/types';
-import { RigKit, makeForceArrow } from '../../shared/rigkit';
+import { ForceArrow } from '../../shared/forceArrow';
+import { RigKit } from '../../shared/rigkit';
 import * as g from '../model/bogie';
 import * as b from '../model/body';
 import * as e from '../model/electrics';
@@ -65,7 +66,7 @@ export interface Rig {
   arcMat: THREE.SpriteMaterial;
   /** the light round an arc, white in the middle and blue at the edge */
   flash: THREE.Texture;
-  pull: ReturnType<typeof makeForceArrow>;
+  pull: ForceArrow;
 }
 
 function flashTexture(): THREE.Texture {
@@ -456,7 +457,7 @@ export async function buildRig(ctx: BenchContext, matKit: MaterialKit, sim: TgvS
   tag(0, 1.15, 11, 'drawbar');
   tag(p.PLATFORM.x, 1.8, p.PLATFORM.z, 'figure');
 
-  const pull = makeForceArrow();
+  const pull = new ForceArrow(ctx, [0.5, 0]);
   root.add(pull.group);
   return { root, kit, axles, rollers, pantos, blade, handwheel, fans, cells, lampMats, hullMat, livery, sparks, sparkMat, arcMat, flash, pull };
 }

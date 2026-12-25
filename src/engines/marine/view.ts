@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { meshAngle } from '../../core/geom';
 import { MaterialKit } from '../../core/materials';
 import { DEG, TAU, approach, clamp, clamp01 } from '../../core/mathx';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
 import { formatValue } from '../../core/units';
-import { type GasShared, burnedGasColor, makeGasShared } from '../shared/cylinderGas';
+import { burnedGasColor, type GasShared, makeGasShared, updateGasShared } from '../shared/cylinderGas';
 import { FLOW, css } from '../shared/rigkit';
 import { Stroboscope } from '../shared/strobe';
 import * as L from './model/layout';
@@ -142,9 +141,6 @@ export class MarineView implements EngineView {
   private turboAngle = 0;
   private blowerAngle = 0;
   private pinionPos: number;
-  private thrustLabel: CSS2DObject;
-  private thrustText: HTMLElement;
-  private scratch = new THREE.Vector3();
   private link = new THREE.Object3D();
   private chainA = { x: 0, y: 0, angle: 0 };
   private chainB = { x: 0, y: 0, angle: 0 };
@@ -167,12 +163,6 @@ export class MarineView implements EngineView {
     ctx.stage.setFloorHeight(L.Y.floor * S);
     this.flows = new MarineFlows(ctx.flows, sim);
     this.pinionPos = sim.outputs.turningGear > 0.5 || sim.inputs.turningGear > 0.5 ? 1 : 0;
-
-    this.thrustText = document.createElement('div');
-    this.thrustText.className = 'thrust-label';
-    this.thrustLabel = new CSS2DObject(this.thrustText);
-    this.thrustLabel.center.set(0.5, 1);
-    rig.thrust.group.add(this.thrustLabel);
 
     this.panel = new MarineHud(sim);
     this.hud = this.panel.element;
@@ -263,13 +253,7 @@ export class MarineView implements EngineView {
     rig.pinion.rotation.z = meshAngle(-th, L.WHEEL.teeth, L.TURNING_GEAR.teeth, L.TURNING_GEAR.angle);
 
     // ── cylinders ──
-    const cut = this.ctx.cutaway;
-    const pa = cut.planes[0];
-    const pb = cut.planes[1];
-    this.gasShared.uPlaneA.value.set(pa.normal.x, pa.normal.y, pa.normal.z, pa.constant);
-    this.gasShared.uPlaneB.value.set(pb.normal.x, pb.normal.y, pb.normal.z, pb.constant);
-    this.gasShared.uCut.value = !cut.active ? 0 : cut.wedge ? 2 : 1;
-    this.gasShared.uTime.value += dtLive;
+    updateGasShared(this.gasShared, this.ctx.cutaway, dtLive);
 
     const ahead = sim.dirCam > 0;
     for (const c of rig.cylinders) {
@@ -343,32 +327,26 @@ export class MarineView implements EngineView {
       if (m.isMesh) m.geometry.dispose();
     });
     this.rig.chain.dispose();
-    this.thrustText.remove();
+    this.rig.thrust.dispose();
     this.hud.remove();
   }
 
   /** The push of the propeller on the ship, drawn where it is made, with what it has got out of the ship so far. */
   private updateThrust(units: UnitSystem): void {
-    const sim = this.sim;
-    const t = this.rig.thrust;
-    const thrust = sim.thrust;
-    const cut = this.ctx.cutaway;
-    const cutAway = cut.cuts('fixture') && cut.isRemoved(t.group.getWorldPosition(this.scratch));
-    const show = this.showThrust && Math.abs(thrust) > 5e3 && !cutAway;
-    t.group.visible = show;
-    this.thrustText.style.display = show ? '' : 'none';
-    if (!show) return;
-    const len = clamp((Math.abs(thrust) / 1e6) * 0.42, 0.04, 0.55);
-    t.shaft.scale.z = len;
-    t.head.position.z = len;
+    const thrust = this.sim.thrust;
+    const length = clamp((Math.abs(thrust) / 1e6) * 0.42, 0.04, 0.55);
     // ahead, the propeller pushes the ship forward
-    t.group.rotation.y = thrust < 0 ? Math.PI : 0;
-    if (thrust < 0) t.material.color.set(this.ctx.stage.lightness > 0.5 ? 0xa86400 : 0xfbb315);
-    else t.material.color.copy(this.ctx.stage.ink);
-    this.thrustLabel.position.set(0, 0.05, len / 2);
-    const force = units === 'metric' ? `${(Math.abs(thrust) / 1e3).toFixed(0)} kN` : formatValue(Math.abs(thrust), 'force', units);
-    const knots = sim.shipV / KNOT;
-    const text = `${thrust < 0 ? 'Astern' : 'Thrust'} ${force} · ${Math.abs(knots).toFixed(1)} kn${knots < -0.05 ? ' astern' : ''}`;
-    if (this.thrustText.textContent !== text) this.thrustText.textContent = text;
+    this.rig.thrust.group.rotation.y = thrust < 0 ? Math.PI : 0;
+    this.rig.thrust.update({
+      shown: this.showThrust && Math.abs(thrust) > 5e3,
+      length,
+      against: thrust < 0,
+      figuresAt: [0, 0.05, length / 2],
+      text: () => {
+        const force = units === 'metric' ? `${(Math.abs(thrust) / 1e3).toFixed(0)} kN` : formatValue(Math.abs(thrust), 'force', units);
+        const knots = this.sim.shipV / KNOT;
+        return `${thrust < 0 ? 'Astern' : 'Thrust'} ${force} · ${Math.abs(knots).toFixed(1)} kn${knots < -0.05 ? ' astern' : ''}`;
+      },
+    });
   }
 }

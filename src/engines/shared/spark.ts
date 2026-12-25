@@ -39,8 +39,19 @@ const drawn = new Map<'plug' | 'igniter', THREE.Texture>();
  * turbine's igniter. Each is drawn once and stays for the next engine that
  * needs it, so it must not be disposed of with the engine.
  */
-export function sparkTexture(kind: 'plug' | 'igniter'): THREE.Texture {
+function sparkTexture(kind: 'plug' | 'igniter'): THREE.Texture {
   let t = drawn.get(kind);
   if (!t) drawn.set(kind, (t = draw(kind === 'plug')));
   return t;
+}
+
+/** A spark at a point of `parent`, out of sight until it jumps. */
+export function makeSpark(kind: 'plug' | 'igniter', at: THREE.Vector3, parent: THREE.Object3D, size = 0.05): THREE.Sprite {
+  const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(kind), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false }));
+  spark.position.copy(at);
+  spark.scale.setScalar(size);
+  spark.renderOrder = 5;
+  spark.visible = false;
+  parent.add(spark);
+  return spark;
 }

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { MaterialKit } from '../../core/materials';
 import { TAU, approach, clamp, clamp01 } from '../../core/mathx';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
@@ -130,8 +129,6 @@ export class TgvView implements EngineView {
   private wave = new Stroboscope(TAU, SHOWN_HZ, () => SHOWN_HZ);
   private flows: TgvFlows;
   private panel: TgvHud;
-  private pullLabel: CSS2DObject;
-  private pullText: HTMLElement;
   private thermalOn = false;
   private hudTimer = 0;
   private lastTime = 0;
@@ -145,7 +142,6 @@ export class TgvView implements EngineView {
     [0, 0, 0, 0],
     [0, 0, 0, 0],
   ];
-  private a = new THREE.Vector3();
 
   static async create(ctx: BenchContext, sim: TgvSim): Promise<TgvView> {
     const kit = new MaterialKit(ctx.cutaway);
@@ -162,12 +158,6 @@ export class TgvView implements EngineView {
     this.root = rig.root;
     ctx.stage.setFloorHeight(l.FLOOR_Y);
     this.flows = new TgvFlows(ctx.flows, sim);
-
-    this.pullText = document.createElement('div');
-    this.pullText.className = 'thrust-label';
-    this.pullLabel = new CSS2DObject(this.pullText);
-    this.pullLabel.center.set(0.5, 0);
-    rig.pull.group.add(this.pullLabel);
 
     this.panel = new TgvHud(sim);
     this.hud = this.panel.element;
@@ -306,25 +296,18 @@ export class TgvView implements EngineView {
   }
 
   private updatePull(units: UnitSystem): void {
-    const t = this.rig.pull;
     // forward is away from the post
     const pull = (this.sim.outputs.drawbar ?? 0) * (this.sim.inputs.reverser < 0 ? -1 : 1);
-    const len = clamp((Math.abs(pull) / 70e3) * 0.34, 0.03, 0.4);
-    t.group.position.copy(l.toWorld(0, l.DRAWBAR.y + 0.75, l.DRAWBAR.post));
-    if (pull < 0) t.group.position.z -= len;
-    t.group.rotation.y = pull < 0 ? 0 : Math.PI;
-    const cut = this.ctx.cutaway;
-    const cutAway = cut.cuts('fixture') && cut.isRemoved(this.a.copy(t.group.position));
-    const show = this.showPull && Math.abs(pull) > 500 && !cutAway;
-    t.group.visible = show;
-    this.pullText.style.display = show ? '' : 'none';
-    if (!show) return;
-    t.shaft.scale.z = len;
-    t.head.position.z = len;
-    t.material.color.copy(this.ctx.stage.ink);
-    this.pullLabel.position.set(0, -0.045, len / 2);
-    const text = `${pull < 0 ? 'Push' : 'Pull'} of this car ${force(Math.abs(pull), units)}`;
-    if (this.pullText.textContent !== text) this.pullText.textContent = text;
+    const length = clamp((Math.abs(pull) / 70e3) * 0.34, 0.03, 0.4);
+    this.rig.pull.group.position.copy(l.toWorld(0, l.DRAWBAR.y + 0.75, l.DRAWBAR.post));
+    if (pull < 0) this.rig.pull.group.position.z -= length;
+    this.rig.pull.group.rotation.y = pull < 0 ? 0 : Math.PI;
+    this.rig.pull.update({
+      shown: this.showPull && Math.abs(pull) > 500,
+      length,
+      figuresAt: [0, -0.045, length / 2],
+      text: () => `${pull < 0 ? 'Push' : 'Pull'} of this car ${force(Math.abs(pull), units)}`,
+    });
   }
 
   dispose(): void {
@@ -338,7 +321,7 @@ export class TgvView implements EngineView {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });
-    this.pullText.remove();
+    this.rig.pull.dispose();
     this.hud.remove();
   }
 }

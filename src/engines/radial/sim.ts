@@ -1,6 +1,9 @@
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim } from '../../core/types';
 import { DEG, TAU, approach, clamp, clamp01, makeRng, slew, smoothstep, wrap } from '../../core/mathx';
 import { R_AIR, atmosphere } from '../../core/atmosphere';
+import { gammaOf, orifice } from '../shared/gasdyn';
+import { BladeElementPropeller, bladeTwist, type PropResult } from '../shared/propeller';
+import { SimBase } from '../shared/simBase';
 import {
   BLOWER_RATIO,
   BOOSTER_ADVANCE,
@@ -31,8 +34,6 @@ import {
   volumeRate,
 } from './params';
 import { INPUT_DEFAULTS } from './inputs';
-import { gammaOf, orifice } from '../shared/gasdyn';
-import { BladeElementPropeller, bladeTwist, type PropResult } from '../shared/propeller';
 
 /**
  * Crank-angle-resolved simulation of a supercharged, carburetted nine-cylinder
@@ -253,11 +254,10 @@ export const FAULT_IDS = [
 /** Cooling of each head relative to the average, from where it sits in the airflow behind the propeller and the baffles. */
 const COOLING = [0.97, 1.0, 1.03, 1.01, 0.98, 0.99, 1.02, 1.04, 0.99];
 
-export class RadialSim implements EngineSim {
+export class RadialSim extends SimBase implements EngineSim {
   readonly inputs: Record<string, number> = { ...INPUT_DEFAULTS };
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // ── crank ──
   /** crank angle, rad, 0..4pi (two revolutions = one cycle) */
@@ -382,22 +382,16 @@ export class RadialSim implements EngineSim {
   private stallTime = 0;
 
   private slowAcc = 0;
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private rng = makeRng(19280401);
 
   constructor() {
+    super();
     for (let i = 0; i < N_CYL; i++) this.cyl.push(new Cylinder());
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.reset();
   }
 
   // ───────────────────────────── public API ─────────────────────────────
-
-  setInput(id: string, value: number): void {
-    if (!(id in this.inputs)) return;
-    this.inputs[id] = value;
-  }
 
   trigger(id: string): void {
     if (id === 'prime') this.primeStroke();
@@ -426,12 +420,6 @@ export class RadialSim implements EngineSim {
       }
       this.updateGasVolume(c, 4);
     }
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -538,8 +526,7 @@ export class RadialSim implements EngineSim {
     this.stallTime = 0;
     this.airFlow = this.fuelFlow = 0;
     this.phi = 0;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.slowAcc = 0;
     this.slow(0);
   }
@@ -583,19 +570,6 @@ export class RadialSim implements EngineSim {
     const a = atmosphere(this.inputs.altitude, 15);
     const T = this.inputs.oat + 273.15;
     return { p: a.p, T, rho: a.p / (R_AIR * T) };
-  }
-
-  private msg(level: MessageLevel, text: string, key?: string, minGap = 10): void {
-    const k = key ?? text;
-    const last = this.msgTimes.get(k);
-    if (last !== undefined && this.time - last < minGap) return;
-    this.msgTimes.set(k, this.time);
-    this.events.push({ kind: 'message', level, text, key: k });
-  }
-
-  private signal(kind: string, extra: Record<string, number>): void {
-    if (this.events.length > 4000) return;
-    this.events.push({ kind, t: this.time, ...extra });
   }
 
   /** Oil that has seeped into a cylinder hanging straight down, after standing this many hours, m3. */

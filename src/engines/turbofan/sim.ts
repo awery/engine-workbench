@@ -1,7 +1,8 @@
 import { R_AIR, atmosphere } from '../../core/atmosphere';
 import { approach, clamp, clamp01, lookup, makeRng, smoothstep } from '../../core/mathx';
-import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
+import type { EngineSim } from '../../core/types';
 import { FAR_STOICH, T_REF } from '../shared/gasTurbine';
+import { SimBase } from '../shared/simBase';
 import {
   DESIGN,
   type GasInput,
@@ -155,11 +156,11 @@ export function runningN1(n2c: number): number {
 
 // ───────────────────────────── the simulation ─────────────────────────────
 
-export class TurbofanSim implements EngineSim {
+export class TurbofanSim extends SimBase implements EngineSim {
+  protected override maxEvents = 2000;
   readonly inputs: Record<string, number> = { ...INPUT_DEFAULTS };
   readonly outputs: Record<string, number> = {};
   readonly faults: Record<string, boolean> = {};
-  time = 0;
 
   // ── spools ──
   omega1 = 0;
@@ -268,12 +269,11 @@ export class TurbofanSim implements EngineSim {
   P2 = 101325;
   running = false;
   private wasRunning = false;
-  private events: SimEvent[] = [];
-  private msgTimes = new Map<string, number>();
   private rng = makeRng(19830411);
   private acc = 0;
 
   constructor() {
+    super();
     for (const f of FAULT_IDS) this.faults[f] = false;
     this.gasIn = staticInput();
     this.gas = new TurbofanGas(this.gasIn);
@@ -286,11 +286,6 @@ export class TurbofanSim implements EngineSim {
 
   // ───────────────────────────── public API ─────────────────────────────
 
-  setInput(id: string, value: number): void {
-    if (!(id in this.inputs)) return;
-    this.inputs[id] = value;
-  }
-
   trigger(_id: string): void {}
 
   setFault(id: string, active: boolean): void {
@@ -300,12 +295,6 @@ export class TurbofanSim implements EngineSim {
     if (active === was) return;
     if (id === 'oilLeak' && !active) this.oilQty = OIL_CAPACITY;
     if (id === 'startValve' && !active) this.starterFailed = false;
-  }
-
-  drainEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
   }
 
   reset(): void {
@@ -352,8 +341,7 @@ export class TurbofanSim implements EngineSim {
     this.soc = 0.9;
     this.busVolts = this.battAmps = 0;
     this.running = this.wasRunning = false;
-    this.events = [];
-    this.msgTimes.clear();
+    this.clearEvents();
     this.acc = 0;
     const gi = this.gasIn;
     Object.assign(gi, staticInput());
@@ -383,19 +371,6 @@ export class TurbofanSim implements EngineSim {
   /** The engine is on the ground (the reverser may only deploy there). */
   get onGround(): boolean {
     return this.inputs.altitude < 5;
-  }
-
-  private msg(level: MessageLevel, text: string, key?: string, minGap = 10): void {
-    const k = key ?? text;
-    const last = this.msgTimes.get(k);
-    if (last !== undefined && this.time - last < minGap) return;
-    this.msgTimes.set(k, this.time);
-    this.events.push({ kind: 'message', level, text, key: k });
-  }
-
-  private signal(kind: string, extra: Record<string, number> = {}): void {
-    if (this.events.length > 2000) return;
-    this.events.push({ kind, t: this.time, ...extra });
   }
 
   /** Corrected speeds: N1 to the air at the fan face, N2 to the air at the compressor face. */

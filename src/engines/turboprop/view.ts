@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { meshAngle } from '../../core/geom';
 import { MaterialKit } from '../../core/materials';
 import { DEG, TAU, approach, clamp, clamp01 } from '../../core/mathx';
@@ -148,9 +147,6 @@ export class TurbopropView implements EngineView {
   private flows: TurbopropFlows;
   private panel: TurbopropHud;
   private hudTimer = 0;
-  private scratch = new THREE.Vector3();
-  private thrustLabel: CSS2DObject;
-  private thrustText: HTMLElement;
   private bleedPos = 1;
   private litLevel = 0;
   private surgeLevel = 0;
@@ -176,12 +172,6 @@ export class TurbopropView implements EngineView {
     this.gas = new GasPath(ctx.cutaway);
     rig.root.add(this.gas.group);
     this.flows = new TurbopropFlows(ctx.flows, sim);
-
-    this.thrustText = document.createElement('div');
-    this.thrustText.className = 'thrust-label';
-    this.thrustLabel = new CSS2DObject(this.thrustText);
-    this.thrustLabel.center.set(0.5, 1);
-    rig.thrust.group.add(this.thrustLabel);
 
     this.panel = new TurbopropHud(sim);
     this.hud = this.panel.element;
@@ -290,11 +280,7 @@ export class TurbopropView implements EngineView {
     rig.servoSpring.scale.z = Math.max(0.005, front.SERVO.z1 - 0.004 - piston - 0.006);
     rig.betaRing.position.z = front.BETA_RING.z - front.BETA_RING.travel * servo;
     const trueRevs = (Math.abs(sim.omegaP) / TAU) * (frame.paused ? 0 : frame.timeScale);
-    const disc = rig.propDisc.material as THREE.MeshBasicMaterial;
-    disc.opacity = 0.12 * clamp01((trueRevs - 4) / 20);
-    rig.propDisc.visible = trueRevs > 4;
-    // a pale blur against a dark backdrop, a dark one against a pale backdrop
-    disc.color.copy(this.ctx.stage.ink);
+    rig.propDisc.update(trueRevs, this.ctx.stage.ink);
 
     // ── valves and levers ──
     this.bleedPos = approach(this.bleedPos, sim.bleedOpen ? 1 : 0, dtLive, 0.07);
@@ -366,33 +352,23 @@ export class TurbopropView implements EngineView {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.geometry.dispose();
     });
-    (this.rig.propDisc.material as THREE.MeshBasicMaterial).map?.dispose();
-    (this.rig.propDisc.material as THREE.Material).dispose();
-    this.thrustText.remove();
+    this.rig.propDisc.dispose();
+    this.rig.thrust.dispose();
     this.hud.remove();
     this.ctx.stage.setFloorHeight();
   }
 
   private updateThrust(units: UnitSystem, thrust: number): void {
-    const t = this.rig.thrust;
-    // the arrow goes with the spinner: a cut that clears the front of the bench takes it away too
-    const cut = this.ctx.cutaway;
-    const cutAway = cut.cuts('fixture') && cut.isRemoved(t.group.getWorldPosition(this.scratch));
-    const show = this.showThrust && Math.abs(thrust) > 60 && !cutAway;
-    t.group.visible = show;
-    this.thrustText.style.display = show ? '' : 'none';
-    if (!show) return;
-    const len = clamp((Math.abs(thrust) / 18000) * 0.6, 0.04, 0.7);
-    t.shaft.scale.z = len;
-    t.head.position.z = len;
+    const length = clamp((Math.abs(thrust) / 18000) * 0.6, 0.04, 0.7);
     // reverse thrust, or a windmilling propeller in flight, pushes back: the arrow points aft
-    t.group.rotation.y = thrust < 0 ? Math.PI : 0;
-    if (thrust < 0) t.material.color.set(this.ctx.stage.lightness > 0.5 ? 0xa86400 : 0xfbb315);
-    else t.material.color.copy(this.ctx.stage.ink);
-    // the figure rides above the middle of the arrow, so that it stays in view when the tip does not
-    this.thrustLabel.position.set(0, 0.06, len / 2);
-    const word = thrust >= 0 ? 'Thrust' : this.sim.outputs.reverse > 0.5 ? 'Reverse thrust' : 'Drag';
-    const text = `${word} ${formatValue(Math.abs(thrust), 'force', units)}`;
-    if (this.thrustText.textContent !== text) this.thrustText.textContent = text;
+    this.rig.thrust.group.rotation.y = thrust < 0 ? Math.PI : 0;
+    this.rig.thrust.update({
+      shown: this.showThrust && Math.abs(thrust) > 60,
+      length,
+      against: thrust < 0,
+      // above the middle of the arrow, so that they stay in view when the tip does not
+      figuresAt: [0, 0.06, length / 2],
+      text: () => `${thrust >= 0 ? 'Thrust' : this.sim.outputs.reverse > 0.5 ? 'Reverse thrust' : 'Drag'} ${formatValue(Math.abs(thrust), 'force', units)}`,
+    });
   }
 }
