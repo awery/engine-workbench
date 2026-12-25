@@ -1,3 +1,4 @@
+import { forget } from '../core/memory';
 import type { Workbench } from '../core/Workbench';
 import { CATEGORY_LABELS, type Checklist, type EngineCategory, type EngineDefinition, type EngineInstance, type EngineSim, type UnitSystem } from '../core/types';
 import { ControlsPanel } from './Controls';
@@ -391,6 +392,9 @@ export class SidePanel {
 
   private pickChecklist(list: Checklist): void {
     this.checklist = list;
+    // a procedure picked starts from nothing seen; one that is running keeps what it has seen
+    const sim = this.bench.instance?.sim;
+    if (sim && !this.bench.script.checklist) forget(sim);
     for (const [id, b] of this.listButtons) {
       const on = id === list.id;
       b.classList.toggle('on', on);

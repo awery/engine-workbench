@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 
 /**
@@ -10,15 +11,10 @@ const i = (sim: EngineSim) => sim.inputs;
 const KMH = 1 / 3.6;
 const away = (sim: EngineSim) => o(sim).speed > 4;
 
-// things a step has to remember having seen; cleared when the bench is reset
+// things a step has to remember having seen; cleared when a run starts and when the bench is reset
 const KEYS = ['cruiseSince', 'electricSeen', 'deadSeen', 'fullFieldSince', 'weakSince', 'climbSince', 'slipSeen', 'gripSince', 'chopperSince', 'throughSeen', 'announced', 'angleSeen', 'downSince', 'horned'] as const;
 type Key = (typeof KEYS)[number];
-const seen = { time: 0 } as Record<Key | 'time', number>;
-function memory(sim: EngineSim): typeof seen {
-  if (seen.time === 0 || sim.time < seen.time) for (const k of KEYS) seen[k] = -1;
-  seen.time = sim.time;
-  return seen;
-}
+const memory = checkMemory(() => Object.fromEntries(KEYS.map((k) => [k, -1])) as Record<Key, number>);
 /** True once `test` has held without a break for `seconds` of simulated time. */
 function held(sim: EngineSim, key: Key, test: boolean, seconds: number): boolean {
   const m = memory(sim);
@@ -53,6 +49,8 @@ async function ready(api: ScriptApi): Promise<void> {
     await api.wait(0.5);
     await api.set('breaker', 1);
   }
+  // a handle that was open when the breaker closed pulls nothing until it has been back at zero
+  if (o(s).motorI < 1) await api.set('traction', 0);
   await api.until(() => o(s).air > 6e5, 25);
   if (i(s).reverser < 0.5) {
     if (o(s).speed > 0.4) {
@@ -102,6 +100,8 @@ const start: Checklist = {
       done: (s) => o(s).breaker > 0.5,
       auto: async (api) => {
         await api.wait(0.8);
+        // the traction stays locked if its handle is not at zero when the breaker closes
+        await api.set('traction', 0);
         await api.set('breaker', 1);
       },
     },
@@ -130,6 +130,8 @@ const start: Checklist = {
       controls: ['traction'],
       done: (s) => o(s).running > 0.5,
       auto: async (api) => {
+        // from zero, in case the breaker was closed with the handle already moved
+        await api.set('traction', 0);
         await api.set('traction', 0.35, 1.5);
         await api.until(() => o(api.sim).running > 0.5, 20);
       },

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AudioBus } from './AudioBus';
 import { Cutaway } from './Cutaway';
 import { FlowSystem } from './FlowSystem';
+import { forget } from './memory';
 import { type PartInfo, PartRegistry } from './Parts';
 import { Stage } from './Stage';
 import { Cancelled, runSteps, ScriptRunner } from './script';
@@ -17,6 +18,8 @@ export interface WorkbenchEvents {
   loading: EngineDefinition;
   progress: string;
   loaded: EngineInstance;
+  /** an engine could not be put together; the bench is empty */
+  failed: EngineDefinition;
   unloaded: null;
   message: SimMessage;
   frame: FrameInfo;
@@ -30,6 +33,9 @@ export interface WorkbenchEvents {
 }
 
 type Handler<K extends keyof WorkbenchEvents> = (payload: WorkbenchEvents[K]) => void;
+
+/** Thrown inside an engine being put together when another one has been asked for instead. */
+class Superseded extends Error {}
 
 /**
  * The bench itself: owns the 3D stage and the services engines use, loads an
@@ -65,6 +71,8 @@ export class Workbench {
   private hovered: PartInfo | null = null;
   private selected: PartInfo | null = null;
   private loadToken = 0;
+  /** settles when the last load asked for has finished with the bench, one way or another */
+  private loading: Promise<void> = Promise.resolve();
   private labelTick = 0;
 
   constructor(container: HTMLElement) {
@@ -90,11 +98,24 @@ export class Workbench {
 
   // ───────────────────────────── engines ─────────────────────────────
 
-  async load(def: EngineDefinition): Promise<void> {
-    if (!def.create) return;
+  /**
+   * Put an engine on the bench in place of the one there. While one is being
+   * put together it registers its parts, flows and materials with the bench, so
+   * two are never put together at once: a second load waits for the first to stop.
+   */
+  load(def: EngineDefinition): Promise<void> {
+    if (!def.create) return Promise.resolve();
     const token = ++this.loadToken;
     this.unload();
     this.emit('loading', def);
+    const build = def.create;
+    const turn = this.loading.then(() => this.assemble(def, build, token));
+    this.loading = turn.catch(() => {});
+    return turn;
+  }
+
+  private async assemble(def: EngineDefinition, build: NonNullable<EngineDefinition['create']>, token: number): Promise<void> {
+    if (token !== this.loadToken) return;
     const ctx: BenchContext = {
       stage: this.stage,
       cutaway: this.cutaway,
@@ -102,15 +123,26 @@ export class Workbench {
       parts: this.parts,
       audio: this.audio,
       progress: (label) =>
-        new Promise<void>((resolve) => {
-          this.emit('progress', label);
-          setTimeout(resolve, 20);
+        new Promise<void>((resolve, reject) => {
+          const go = (): void => (token === this.loadToken ? resolve() : reject(new Superseded()));
+          if (token === this.loadToken) this.emit('progress', label);
+          setTimeout(go, 20);
         }),
     };
-    const instance = await def.create(ctx);
+    let instance: EngineInstance;
+    try {
+      instance = await build(ctx);
+    } catch (err) {
+      this.clearServices();
+      if (token !== this.loadToken) return;
+      console.error(`${def.name} could not be put on the bench:`, err);
+      this.emit('failed', def);
+      return;
+    }
     if (token !== this.loadToken) {
       instance.view.dispose();
       instance.audio?.dispose();
+      this.clearServices();
       return;
     }
     this.definition = def;
@@ -140,16 +172,21 @@ export class Workbench {
     this.stage.scene.remove(inst.view.root);
     inst.view.dispose();
     inst.audio?.dispose();
+    this.clearServices();
+    this.instance = null;
+    this.definition = null;
+    this.hovered = this.selected = null;
+    this.emit('unloaded', null);
+  }
+
+  /** Take back everything an engine has registered with the bench. */
+  private clearServices(): void {
     this.flows.clear();
     this.flows.removed = null;
     this.parts.clear();
     this.cutaway.apply(null);
     this.cutaway.unregisterAll();
     this.cut = null;
-    this.instance = null;
-    this.definition = null;
-    this.hovered = this.selected = null;
-    this.emit('unloaded', null);
   }
 
   // ───────────────────────────── operating ─────────────────────────────
@@ -171,6 +208,7 @@ export class Workbench {
     if (!this.instance) return;
     this.stopScript();
     this.instance.sim.reset();
+    forget(this.instance.sim);
     this.emit('inputs', null);
     this.emit('settings', null);
   }
@@ -277,6 +315,8 @@ export class Workbench {
 
   setThermal(on: boolean): void {
     this.thermal = on;
+    // take the highlight off first, or the selected part would be given back the colours it had before
+    this.parts.beginFrame();
     this.instance?.view.setThermalView(on);
     this.emit('settings', null);
   }

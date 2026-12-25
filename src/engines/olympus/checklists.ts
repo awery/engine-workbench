@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim } from '../../core/types';
 import { EGT_START_LIMIT, N2_CUTOUT } from './spec';
 
@@ -13,14 +14,9 @@ const i = (sim: EngineSim) => sim.inputs;
 
 const atIdle = (sim: EngineSim) => o(sim).running > 0.5 && i(sim).throttle < 0.03 && Math.abs(o(sim).n2 - o(sim).idleN2) < 0.02 && o(sim).reverse < 0.02;
 
-// things a step has to remember having seen; cleared when the bench is reset
-const seen = { time: 0, idleSince: -1, toSince: -1, cruiseSince: -1, revSeen: -1, doorSeen: -1, coolSince: -1 };
+// things a step has to remember having seen; cleared when a run starts and when the bench is reset
 type Key = 'idleSince' | 'toSince' | 'cruiseSince' | 'revSeen' | 'doorSeen' | 'coolSince';
-function memory(sim: EngineSim): typeof seen {
-  if (sim.time < seen.time) seen.idleSince = seen.toSince = seen.cruiseSince = seen.revSeen = seen.doorSeen = seen.coolSince = -1;
-  seen.time = sim.time;
-  return seen;
-}
+const memory = checkMemory(() => ({ idleSince: -1, toSince: -1, cruiseSince: -1, revSeen: -1, doorSeen: -1, coolSince: -1 }));
 
 /** True once `test` has held without a break for `seconds` of simulated time. */
 function held(sim: EngineSim, key: Key, test: boolean, seconds: number): boolean {

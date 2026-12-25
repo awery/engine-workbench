@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, ChecklistStep, EngineSim, ScriptApi } from '../../core/types';
 
 /**
@@ -42,15 +43,8 @@ async function pullThrough(api: ScriptApi, turns: number): Promise<void> {
   }
 }
 
-// things a check has to remember having seen; cleared when the bench is reset
-const seen = { time: 0, magR: false, magL: false, field: false, prop: false, dead: false, deadOk: false };
-function memory(sim: EngineSim): typeof seen {
-  if (sim.time < seen.time) {
-    seen.magR = seen.magL = seen.field = seen.prop = seen.dead = seen.deadOk = false;
-  }
-  seen.time = sim.time;
-  return seen;
-}
+// things a check has to remember having seen; cleared when a run starts and when the bench is reset
+const memory = checkMemory(() => ({ magR: false, magL: false, field: false, prop: false, dead: false, deadOk: false }));
 
 const pullStep: ChecklistStep = {
   text: 'Magnetos OFF, mixture CUT-OFF: pull the propeller through two turns',

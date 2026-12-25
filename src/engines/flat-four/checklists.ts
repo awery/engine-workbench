@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 
 /**
@@ -29,15 +30,8 @@ async function holdRpm(api: ScriptApi, target: number, tolerance = 40): Promise<
   }
 }
 
-// things a check has to remember having seen; cleared when the bench is reset
-const seen = { time: 0, magR: false, magL: false, heat: false, prop: false };
-function memory(sim: EngineSim): typeof seen {
-  if (sim.time < seen.time) {
-    seen.magR = seen.magL = seen.heat = seen.prop = false;
-  }
-  seen.time = sim.time;
-  return seen;
-}
+// things a check has to remember having seen; cleared when a run starts and when the bench is reset
+const memory = checkMemory(() => ({ magR: false, magL: false, heat: false, prop: false }));
 
 const start: Checklist = {
   id: 'start',

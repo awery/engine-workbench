@@ -372,6 +372,7 @@ export class TgvSim implements EngineSim {
       this.trip('The pantograph for 1500 V has touched a wire at 25 kV: the surge arrester on the roof blows and it is pulled down again.', 'wrong');
       this.contact = false;
     }
+    if (this.contact && k === 0 && this.supply === 'dc' && inp.breaker > 0.5) this.trip('The wire now carries 1500 V, and the pantograph up is the one for 25 kV: the main breaker opens. Lower it and raise the other one.', 'wrong');
 
     // ── undervoltage ──
     const low = this.supply === 'ac' ? LOW_AC : LOW_DC;

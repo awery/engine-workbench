@@ -66,6 +66,9 @@ export class App {
   private loading = h('div', { class: 'loading' });
   private loadingLabel = h('div', { class: 'loading-step' });
   private loadingName = h('div', { class: 'loading-name' });
+  private reload = h('button', { class: 'button primary', text: 'Reload the page', attrs: { type: 'button' }, on: { click: () => this.reloadPage() } });
+  /** the engine that could not be loaded, for the reload button */
+  private failed: EngineDefinition | null = null;
   private hint = h('div', { class: 'hint', text: coarsePointer() ? 'Drag to turn  ·  pinch to zoom  ·  two fingers to move  ·  tap a part to learn about it' : 'Drag to turn  ·  scroll to zoom  ·  right-drag to move  ·  click a part to learn about it' });
   /** a phone: the panels open one at a time, and the view keeps the rest of the screen */
   private small = matchMedia(SMALL_SCREEN);
@@ -114,7 +117,7 @@ export class App {
       },
     });
 
-    this.loading.append(h('div', { class: 'loading-box' }, this.loadingName, this.loadingLabel, h('div', { class: 'loading-bar' }, h('i'))));
+    this.loading.append(h('div', { class: 'loading-box', attrs: { role: 'status' } }, this.loadingName, this.loadingLabel, h('div', { class: 'loading-bar' }, h('i')), this.reload));
     this.card.hidden = true;
     this.legend.hidden = true;
 
@@ -149,7 +152,13 @@ export class App {
     bench.on('loading', (def) => {
       setText(this.loadingName, def.name);
       setText(this.loadingLabel, 'Clearing the bench');
-      this.loading.classList.remove('gone');
+      this.loading.classList.remove('gone', 'failed');
+    });
+    bench.on('failed', (def) => {
+      this.failed = def;
+      setText(this.loadingName, `${def.name} could not be loaded`);
+      setText(this.loadingLabel, 'The connection may be down, or the site has been updated since you opened it. Reload the page to try again, or pick another engine.');
+      this.loading.classList.add('failed');
     });
     bench.on('progress', (label) => setText(this.loadingLabel, label));
     bench.on('loaded', (instance) => {
@@ -203,6 +212,20 @@ export class App {
     const asked = new URLSearchParams(location.search).get('engine');
     const first = ready.find((e) => e.id === asked) ?? ready.find((e) => e.id === this.saved.engine) ?? ready[0];
     if (first) void this.bench.load(first);
+  }
+
+  /** Fetch the page anew, with the engine that would not load. */
+  private reloadPage(): void {
+    if (this.failed) {
+      this.save({ engine: this.failed.id });
+      // the address names an engine too, and it goes before the one remembered
+      const url = new URL(location.href);
+      if (url.searchParams.has('engine')) {
+        url.searchParams.set('engine', this.failed.id);
+        history.replaceState(null, '', url);
+      }
+    }
+    location.reload();
   }
 
   // ───────────────────────────── panels ─────────────────────────────

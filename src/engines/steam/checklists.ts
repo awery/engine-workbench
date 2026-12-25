@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 
 /**
@@ -10,15 +11,10 @@ const i = (sim: EngineSim) => sim.inputs;
 const KMH = 1 / 3.6;
 const away = (sim: EngineSim) => o(sim).speed > 4;
 
-// things a step has to remember having seen; cleared when the bench is reset
+// things a step has to remember having seen; cleared when a run starts and when the bench is reset
 const KEYS = ['slipSeen', 'gripSince', 'cruiseSince', 'shortSince', 'longSince', 'backSince', 'climbSince', 'whistled'] as const;
 type Key = (typeof KEYS)[number];
-const seen = { time: 0 } as Record<Key | 'time', number>;
-function memory(sim: EngineSim): typeof seen {
-  if (seen.time === 0 || sim.time < seen.time) for (const k of KEYS) seen[k] = -1;
-  seen.time = sim.time;
-  return seen;
-}
+const memory = checkMemory(() => Object.fromEntries(KEYS.map((k) => [k, -1])) as Record<Key, number>);
 /** True once `test` has held without a break for `seconds` of simulated time. */
 function held(sim: EngineSim, key: Key, test: boolean, seconds: number): boolean {
   const m = memory(sim);

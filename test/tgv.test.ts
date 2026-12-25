@@ -358,6 +358,17 @@ describe('the wire', () => {
     expect(said(w, 'will not close')).toBe(true);
   });
 
+  test('the wire changes to 1500 V over the 25 kV pantograph: the breaker trips', () => {
+    const sim = held(160);
+    const w = watch();
+    expect(sim.outputs.motorI).toBeGreaterThan(100);
+    set(sim, { wire: 2 });
+    run(sim, 2, w);
+    expect(sim.inputs.breaker).toBe(0);
+    expect(sim.outputs.motorI).toBeLessThan(1);
+    expect(said(w, 'the main breaker opens')).toBe(true);
+  });
+
   test('a neutral section: quiet with the breaker open, an arc with it closed', () => {
     const good = held(160);
     const w = watch();
@@ -521,6 +532,23 @@ describe('procedures', () => {
       expect(await runChecklistHeadless(sim, c)).toBe(-1);
       note(c.id, 'done after', sim.time.toFixed(0), 's');
     });
+
+  test('the train starts by itself even if the traction handle was moved first', async () => {
+    const asleep = new TgvSim();
+    set(asleep, { traction: 1 });
+    expect(await runChecklistHeadless(asleep, list('start')), 'moved before anything else').toBe(-1);
+
+    // awake, and the breaker closed by hand with the handle up: the traction is locked
+    for (const id of ['start', 'express']) {
+      const locked = new TgvSim();
+      set(locked, { battery: 1, panto: 1, traction: 1 });
+      run(locked, 13);
+      set(locked, { breaker: 1 });
+      run(locked, 1);
+      expect(locked.inputs.breaker).toBe(1);
+      expect(await runChecklistHeadless(locked, list(id)), id).toBe(-1);
+    }
+  });
 
   test('one after another, in the order of the list', async () => {
     const sim = new TgvSim();

@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 import { ITT_LIMIT, ITT_START_LIMIT, NG_LIGHT_UP, NG_LOW_IDLE, NG_STARTER_OFF, NP_MAX, PITCH, TORQUE_LIMIT } from './spec';
 
@@ -12,19 +13,9 @@ const i = (sim: EngineSim) => sim.inputs;
 const atIdle = (sim: EngineSim) => o(sim).running > 0.5 && Math.abs(o(sim).n - NG_LOW_IDLE) < 0.025;
 const onGround = (sim: EngineSim) => i(sim).airspeed < 5;
 
-// things a step has to remember having seen; cleared when the bench is reset
-const seen = { time: 0, holdSince: -1, idleSince: -1, motorSince: -1, peakItt: 0, limit: '', torqueAtLimit: 0, ittAtLimit: 0, windmillDrag: 0, featheredDrag: 0, hot: false };
+// things a step has to remember having seen; cleared when a run starts and when the bench is reset
 type HoldKey = 'holdSince' | 'idleSince' | 'motorSince';
-function memory(sim: EngineSim): typeof seen {
-  if (sim.time < seen.time) {
-    seen.holdSince = seen.idleSince = seen.motorSince = -1;
-    seen.peakItt = seen.torqueAtLimit = seen.ittAtLimit = seen.windmillDrag = seen.featheredDrag = 0;
-    seen.limit = '';
-    seen.hot = false;
-  }
-  seen.time = sim.time;
-  return seen;
-}
+const memory = checkMemory(() => ({ holdSince: -1, idleSince: -1, motorSince: -1, peakItt: 0, limit: '', torqueAtLimit: 0, ittAtLimit: 0, windmillDrag: 0, featheredDrag: 0, hot: false }));
 
 /** True once `test` has held without a break for `seconds` of simulated time. */
 function held(sim: EngineSim, key: HoldKey, test: boolean, seconds: number): boolean {

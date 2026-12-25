@@ -27,12 +27,20 @@ export class WorkletVoice {
     private moduleUrl: string,
     private processor: string,
   ) {
-    this.unsubscribe = bus.onChange(() => void this.connect());
+    this.unsubscribe = bus.onChange(() => {
+      // what was still to be heard when the sound went off is not to be heard when it comes back
+      if (!bus.audible) this.post({ flush: true });
+      void this.connect();
+    });
     void this.connect();
   }
 
+  /**
+   * True while there is sound to be made. Muted, the audio clock stands still:
+   * events sent then would pile up and all be heard at once afterwards.
+   */
   get ready(): boolean {
-    return !!this.node && !!this.bus.context;
+    return !!this.node && this.bus.audible;
   }
 
   private async connect(): Promise<void> {
@@ -82,7 +90,8 @@ export class WorkletVoice {
     this.disposed = true;
     this.unsubscribe();
     if (this.node) {
-      this.node.port.postMessage({ flush: true, p: { gain: 0 } });
+      // disconnecting is not enough: a processor runs on until it says itself that it has finished
+      this.node.port.postMessage({ stop: true });
       this.node.disconnect();
       this.node = null;
     }

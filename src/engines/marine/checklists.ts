@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 import { LEAK_CYL, LEVER_STOP, RATED_RPM, TELEGRAPH } from './params';
 
@@ -13,15 +14,8 @@ const DEAD_SLOW = TELEGRAPH[0].rpm;
 const HALF = TELEGRAPH[2].rpm;
 const FULL = TELEGRAPH[3].rpm;
 
-// things a check has to remember having seen; cleared when the bench is reset
-const seen = { time: 0, air: false, limited: false, astern: false, braked: false, stopped: false, starved: false, late: false, early: false, heavy: false, leak: false, sea: false };
-function memory(sim: EngineSim): typeof seen {
-  if (sim.time < seen.time) {
-    seen.air = seen.limited = seen.astern = seen.braked = seen.stopped = seen.starved = seen.late = seen.early = seen.heavy = seen.leak = seen.sea = false;
-  }
-  seen.time = sim.time;
-  return seen;
-}
+// things a check has to remember having seen; cleared when a run starts and when the bench is reset
+const memory = checkMemory(() => ({ air: false, limited: false, astern: false, braked: false, stopped: false, starved: false, late: false, early: false, heavy: false, leak: false, sea: false }));
 
 const running = (s: EngineSim) => o(s).running > 0.5;
 const ahead = (s: EngineSim) => running(s) && o(s).rpm > 10;
@@ -175,6 +169,9 @@ const start: Checklist = {
   ],
 };
 
+/** The ship moves as fast as the engine at full speed can drive her. */
+const atSeaSpeed = (s: EngineSim): boolean => steadyAt(s, RATED_RPM, 2) && o(s).knots > 14;
+
 const seaSpeed: Checklist = {
   id: 'seaSpeed',
   title: 'Up to sea speed',
@@ -206,11 +203,12 @@ const seaSpeed: Checklist = {
       done: (s) => {
         const m = memory(s);
         if (o(s).limited > 0) m.limited = true;
-        return ahead(s) && i(s).lever >= RATED_RPM - 2 && m.limited;
+        // a ship already at speed has nothing left to hold her engine back
+        return ahead(s) && i(s).lever >= RATED_RPM - 2 && (m.limited || atSeaSpeed(s));
       },
       auto: async (api) => {
         await api.set('lever', RATED_RPM);
-        await api.until(() => o(api.sim).limited > 0, 60);
+        await api.until(() => o(api.sim).limited > 0 || atSeaSpeed(api.sim), 60);
       },
     },
     {
@@ -227,11 +225,11 @@ const seaSpeed: Checklist = {
     {
       text: `${RATED_RPM} rpm, the limiters off the index, the ship above 14 knots`,
       detail: 'About 9300 kW on one shaft, turning as slowly as a clock: 127 revolutions a minute, each cylinder giving nearly 1600 kW from a single firing every half second. Half the heat in the fuel reaches the propeller shaft; no other heat engine does better.',
-      done: (s) => steadyAt(s, RATED_RPM, 2) && o(s).knots > 14 && o(s).limited === 0,
+      done: (s) => atSeaSpeed(s) && o(s).limited === 0,
       auto: async (api) => {
         const before = i(api.sim).shipRate;
         await api.set('shipRate', 30);
-        await api.until(() => steadyAt(api.sim, RATED_RPM, 2) && o(api.sim).knots > 14 && o(api.sim).limited === 0, 400);
+        await api.until(() => atSeaSpeed(api.sim) && o(api.sim).limited === 0, 400);
         await api.set('shipRate', before);
       },
     },

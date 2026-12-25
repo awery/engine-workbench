@@ -1712,6 +1712,16 @@ p {
   background: var(--accent);
   animation: loading-slide 1.1s ease-in-out infinite alternate;
 }
+.loading .button {
+  display: none;
+  margin: 16px auto 0;
+}
+.loading.failed .button {
+  display: block;
+}
+.loading.failed .loading-bar {
+  display: none;
+}
 @keyframes loading-slide {
   from {
     transform: translateX(-20%);

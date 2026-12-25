@@ -426,6 +426,7 @@ src/
     FlowSystem.ts  particles that travel along paths
     Parts.ts       picking, highlighting and name tags
     script.ts      automatic runs of a checklist
+    memory.ts      what the steps of a checklist remember having seen
     geom.ts        solid-modelling helpers (lathe, sweep, CSG)
     ...
   ui/              panels generated from an engine's specs
@@ -474,7 +475,8 @@ src/
                    steam through the three cylinders and draws their indicator diagrams
     rocket/        the same layout, with cycle.ts (combustion, nozzle flow and the sizing of the engine);
                    its overlay shows the propellants and gas and a fold-away nozzle wall pressure chart
-test/              geometry and behaviour tests, one pair of files per engine
+test/              geometry and behaviour tests, one pair of files per engine, and a few for
+                   the bench itself: loading, procedures and sound
 scripts/           the calibration reports
 ```
 
@@ -487,7 +489,7 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 1. **Describe it.** Name, category, specs, and lists of `controls`, `gauges`, `annunciators`, `faults` and `checklists`. The whole user interface is generated from these, so a new engine needs no UI code.
 2. **Simulate it.** Implement `EngineSim`: named `inputs` the controls write to, `outputs` in SI units the gauges read, `faults`, and `step(dt)`. It may emit messages for the operator and timed signals for sound and effects.
 3. **Draw it.** Implement `EngineView`: build meshes under `root`, registering each material with the cutaway (`casing`, `internal`, `fluid` or `fixture`) and each part with the part registry; declare flow groups and cut presets; animate everything in `update()`.
-4. **Give it a voice** (optional). Implement `EngineAudio` and connect to the audio bus.
+4. **Give it a voice** (optional). Implement `EngineAudio` with a `WorkletVoice`. The synthesiser behind it has to end its `process()` with `false` once it is sent `{ stop: true }`, or it runs on after the engine has left the bench.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
 Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive and the TGV a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
@@ -499,4 +501,5 @@ Things worth copying from the existing engines:
 - Keep geometry in `model/` as functions that return closed solids; [test/model.test.ts](test/model.test.ts) checks every one for a positive volume, which catches inside-out faces before they show up as holes in a section.
 - Do not let two solids share a face exactly where a section will show it (a gasket between head and block, say): leave a hair of clearance, or the two faces flicker.
 - Record what the view needs (pressure, temperature, flame progress by crank angle) in the simulation, so that the view can show a slowed-down picture at any speed without re-simulating.
+- Let a checklist step that has to remember something keep it in `checkMemory` ([src/core/memory.ts](src/core/memory.ts)), not in a variable of its own: it is cleared at every run and every reset, so a procedure can be run twice.
 - Write the behaviour tests first for anything the operator can get wrong: [test/flat-four.test.ts](test/flat-four.test.ts) runs every procedure and every fault against the bare simulation in a few seconds.

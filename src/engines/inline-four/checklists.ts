@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 import { IDLE_RPM } from './params';
 
@@ -10,16 +11,8 @@ import { IDLE_RPM } from './params';
 const o = (sim: EngineSim) => sim.outputs;
 const i = (sim: EngineSim) => sim.inputs;
 
-// things a check has to remember having seen; cleared when the bench is reset
-const seen = { time: 0, top: false, peak: false, cut: false, spooled: false, spoolTime: 0, fast: false, retard: 0, advance: 0, mapTq: 0, moving: false, second: false, hundred: false, dv: false };
-function memory(sim: EngineSim): typeof seen {
-  if (sim.time < seen.time) {
-    seen.top = seen.peak = seen.cut = seen.spooled = seen.fast = seen.moving = seen.second = seen.hundred = seen.dv = false;
-    seen.spoolTime = seen.retard = seen.advance = seen.mapTq = 0;
-  }
-  seen.time = sim.time;
-  return seen;
-}
+// things a check has to remember having seen; cleared when a run starts and when the bench is reset
+const memory = checkMemory(() => ({ top: false, peak: false, cut: false, spooled: false, spoolTime: 0, fast: false, retard: 0, advance: 0, mapTq: 0, moving: false, second: false, hundred: false, dv: false }));
 
 /** Bring the coolant up to working temperature with the thermal speed turned up. */
 async function warm(api: ScriptApi, target = 82): Promise<void> {
@@ -260,6 +253,9 @@ const lag: Checklist = {
   ],
 };
 
+/** At least one cylinder has just missed a firing. At a healthy idle none does. */
+const stumbles = (s: EngineSim): boolean => o(s).weakest < 0.9 || o(s).running < 0.5;
+
 const cam: Checklist = {
   id: 'cam',
   title: 'Cam timing',
@@ -319,11 +315,11 @@ const cam: Checklist = {
       done: (s) => {
         const m = memory(s);
         if (i(s).camMode === 2 && o(s).camPhase > 30 && o(s).rpm < 1300) m.advance = Math.max(m.advance, 1);
-        return m.advance > 0 && (o(s).weakest < 0.8 || o(s).running < 0.5);
+        return m.advance > 0 && stumbles(s);
       },
       auto: async (api) => {
         await api.set('camMode', 2);
-        await api.until(() => o(api.sim).weakest < 0.8 || o(api.sim).running < 0.5, 6);
+        await api.until(() => stumbles(api.sim), 6);
         await api.wait(1);
       },
     },

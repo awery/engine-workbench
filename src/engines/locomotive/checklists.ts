@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 import { IDLE_RPM, NOTCH_RPM } from './params';
 
@@ -9,15 +10,8 @@ import { IDLE_RPM, NOTCH_RPM } from './params';
 const o = (sim: EngineSim) => sim.outputs;
 const i = (sim: EngineSim) => sim.inputs;
 
-// things a check has to remember having seen; cleared when the bench is reset
-const seen = { time: 0, top: false, held: false, clean: false, smoked: false, late: false, early: false, tripped: false, cold: false };
-function memory(sim: EngineSim): typeof seen {
-  if (sim.time < seen.time) {
-    seen.top = seen.held = seen.clean = seen.smoked = seen.late = seen.early = seen.tripped = seen.cold = false;
-  }
-  seen.time = sim.time;
-  return seen;
-}
+// things a check has to remember having seen; cleared when a run starts and when the bench is reset
+const memory = checkMemory(() => ({ top: false, held: false, clean: false, smoked: false, late: false, early: false, tripped: false, cold: false }));
 
 const running = (s: EngineSim) => o(s).running > 0.5;
 const atIdle = (s: EngineSim) => running(s) && Math.abs(o(s).rpm - IDLE_RPM) < 30;

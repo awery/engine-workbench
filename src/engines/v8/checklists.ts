@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 import { IDLE_RPM } from './params';
 
@@ -9,15 +10,8 @@ import { IDLE_RPM } from './params';
 const o = (sim: EngineSim) => sim.outputs;
 const i = (sim: EngineSim) => sim.inputs;
 
-// things a check has to remember having seen; cleared when the bench is reset
-const seen = { time: 0, top: false, peak: false, cut: false, knock: false, late: false, lug: false, code: false };
-function memory(sim: EngineSim): typeof seen {
-  if (sim.time < seen.time) {
-    seen.top = seen.peak = seen.cut = seen.knock = seen.late = seen.lug = seen.code = false;
-  }
-  seen.time = sim.time;
-  return seen;
-}
+// things a check has to remember having seen; cleared when a run starts and when the bench is reset
+const memory = checkMemory(() => ({ top: false, peak: false, cut: false, knock: false, late: false, lug: false, code: false }));
 
 /** Bring the coolant up to working temperature with the thermal speed turned up. */
 async function warm(api: ScriptApi, target = 82): Promise<void> {

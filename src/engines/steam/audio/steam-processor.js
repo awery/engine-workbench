@@ -32,8 +32,10 @@ class SteamProcessor extends AudioWorkletProcessor {
     this.box = line(0.0121);
     this.seed = 604472;
     this.heal();
+    this.stopped = false;
     this.port.onmessage = (e) => {
       const d = e.data;
+      if (d.stop) this.stopped = true;
       if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
       if (d.ev) {
         for (const ev of d.ev) this.queue.push(ev);
@@ -102,6 +104,8 @@ class SteamProcessor extends AudioWorkletProcessor {
   }
 
   process(_inputs, outputs) {
+    // the engine has left the bench: let the browser clear this away
+    if (this.stopped) return false;
     const out = outputs[0];
     const left = out[0];
     const right = out[1];

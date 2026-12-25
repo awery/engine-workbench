@@ -1,3 +1,4 @@
+import { checkMemory } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 import { INPUT_DEFAULTS } from './inputs';
 import { TELEGRAPH_STOP } from './params';
@@ -24,15 +25,10 @@ const share = (s: EngineSim, id: string) => o(s)[id] / Math.max(1, o(s).power);
 /** At sea speed, or near it. */
 const atSea = (s: EngineSim) => ahead(s) && o(s).knots > 10 && o(s).rpm > 70;
 
-// things a step has to remember having seen; cleared when the bench is reset
+// things a step has to remember having seen; cleared when a run starts and when the bench is reset
 const KEYS = ['evenSince', 'spoiltSince', 'raced', 'calmSince', 'lostVacuum', 'throttledSince', 'linkedSince', 'crossed', 'stopped', 'warmSea'] as const;
 type Key = (typeof KEYS)[number];
-const seen = { time: 0 } as Record<Key | 'time', number>;
-function memory(sim: EngineSim): typeof seen {
-  if (seen.time === 0 || sim.time < seen.time) for (const k of KEYS) seen[k] = -1;
-  seen.time = sim.time;
-  return seen;
-}
+const memory = checkMemory(() => Object.fromEntries(KEYS.map((k) => [k, -1])) as Record<Key, number>);
 /** True once `test` has held without a break for `seconds` of simulated time. */
 function held(sim: EngineSim, key: Key, test: boolean, seconds: number): boolean {
   const m = memory(sim);

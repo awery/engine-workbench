@@ -1,3 +1,4 @@
+import { forget } from './memory';
 import type { Checklist, EngineSim, ScriptApi } from './types';
 
 /**
@@ -94,6 +95,8 @@ export const STEP_TIMEOUT = 25;
  */
 export async function runSteps(runner: ScriptRunner, list: Checklist, onStep: (index: number) => void = () => {}): Promise<number> {
   const sim = runner.sim;
+  // what an earlier run has seen does not count for this one
+  forget(sim);
   for (let k = 0; k < list.steps.length; k++) {
     const step = list.steps[k];
     onStep(k);
