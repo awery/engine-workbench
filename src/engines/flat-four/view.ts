@@ -11,25 +11,19 @@ import * as cc from './model/crankcase';
 import { CYL } from './model/cylinder';
 import * as ind from './model/induction';
 import * as stand from './model/stand';
-import { CAM_Y, CRANK_R, DECK, PIN_PHASE, ROCKER_RATIO, ROD, ROOF, SIDE, cycleAngleDeg, pistonTravel, plugOfMagneto, strokeOf, valveLift } from './params';
+import { CAM_Y, CRANK_R, DECK, PIN_PHASE, ROCKER_RATIO, ROD, ROOF, SIDE, cycleAngleDeg, pistonTravel, plugOfMagneto, valveLift } from './params';
 import { BINS, type FlatFourSim } from './sim';
 import { FLOW_COLORS, FlatFourFlows } from './view/flows';
+import { div } from '../shared/hudDom';
 import { type GasShared, burnedGasColor, makeGasShared } from '../shared/cylinderGas';
 import { css } from '../shared/rigkit';
 import { Stroboscope } from '../shared/strobe';
+import { StrokeTable } from '../shared/strokeTable';
 import { type Rig, buildRig } from './view/rig';
 
 const FOUR_PI = 4 * Math.PI;
 const AIR = new THREE.Color(0x3b8fe8);
 const FUEL = new THREE.Color(FLOW_COLORS.fuel);
-const STROKE_LABEL = { intake: 'Intake', compression: 'Compression', power: 'Power', exhaust: 'Exhaust' } as const;
-
-interface CycleRow {
-  row: HTMLElement;
-  cursor: HTMLElement;
-  name: HTMLElement;
-  pressure: HTMLElement;
-}
 
 export class FlatFourView implements EngineView {
   readonly root: THREE.Object3D;
@@ -101,7 +95,7 @@ export class FlatFourView implements EngineView {
 
   private strobe = new Stroboscope(FOUR_PI);
   private flows: FlatFourFlows;
-  private rows: CycleRow[] = [];
+  private strokes!: StrokeTable;
   private hudTimer = 0;
   private prevBins = [-1, -1, -1, -1];
   private sparkLevel = [
@@ -379,7 +373,7 @@ export class FlatFourView implements EngineView {
     this.hudTimer -= dt;
     if (this.showCycle && (this.hudTimer <= 0 || frame.paused)) {
       this.hudTimer = 0.05;
-      this.updateHud(th, frame.units);
+      this.strokes.update(frame.units, this.sim, this.bins, (cyl) => cycleAngleDeg(th, cyl));
     }
   }
 
@@ -415,65 +409,13 @@ export class FlatFourView implements EngineView {
   }
 
   private buildHud(): HTMLElement {
-    const el = document.createElement('div');
-    el.className = 'cycle-hud';
-    const title = document.createElement('div');
-    title.className = 'cycle-title';
-    title.textContent = 'Four-stroke cycle';
-    el.append(title);
-    for (let i = 0; i < 4; i++) {
-      const row = document.createElement('div');
-      row.className = 'cycle-row';
-      const num = document.createElement('span');
-      num.className = 'cycle-num';
-      num.textContent = String(i + 1);
-      num.title = `Cylinder ${i + 1} (${SIDE[i] > 0 ? 'left' : 'right'} bank)`;
-      const bar = document.createElement('span');
-      bar.className = 'cycle-bar';
-      for (const s of ['intake', 'compression', 'power', 'exhaust']) {
-        const seg = document.createElement('i');
-        seg.className = `cycle-seg ${s}`;
-        bar.append(seg);
-      }
-      const cursor = document.createElement('b');
-      cursor.className = 'cycle-cursor';
-      bar.append(cursor);
-      const name = document.createElement('span');
-      name.className = 'cycle-name';
-      const pressure = document.createElement('span');
-      pressure.className = 'cycle-p';
-      row.append(num, bar, name, pressure);
-      el.append(row);
-      this.rows.push({ row, cursor, name, pressure });
-    }
-    const legend = document.createElement('div');
-    legend.className = 'cycle-legend';
-    for (const s of ['intake', 'compression', 'power', 'exhaust'] as const) {
-      const item = document.createElement('span');
-      item.className = `cycle-key ${s}`;
-      item.textContent = STROKE_LABEL[s];
-      legend.append(item);
-    }
-    el.append(legend);
-    return el;
-  }
-
-  private updateHud(th: number, units: UnitSystem): void {
-    for (let i = 0; i < 4; i++) {
-      const r = this.rows[i];
-      const ca = cycleAngleDeg(th, i);
-      const stroke = strokeOf(ca);
-      // the bar runs intake, compression, power, exhaust
-      const pos = ((ca + 360) % 720) / 720;
-      r.cursor.style.left = `${(pos * 100).toFixed(1)}%`;
-      if (r.row.dataset.stroke !== stroke) {
-        r.row.dataset.stroke = stroke;
-        r.name.textContent = STROKE_LABEL[stroke];
-      }
-      const c = this.sim.cyl[i];
-      const p = c.trP[this.bins[i]] > 0 ? c.trP[this.bins[i]] : this.sim.amb.p;
-      const text = formatValue(p, 'pressure', units, 1);
-      if (r.pressure.textContent !== text) r.pressure.textContent = text;
-    }
+    const root = div('cycle-hud');
+    this.strokes = new StrokeTable(root, {
+      title: 'Four-stroke cycle',
+      order: [0, 1, 2, 3],
+      label: (cyl) => String(cyl + 1),
+      hint: (cyl) => `Cylinder ${cyl + 1} (${SIDE[cyl] > 0 ? 'left' : 'right'} bank)`,
+    });
+    return root;
   }
 }

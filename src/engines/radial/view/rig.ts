@@ -5,6 +5,7 @@ import type { BenchContext } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { type GasShared, type GasUniforms, makeGasMaterial } from '../../shared/cylinderGas';
 import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
+import { sparkTexture } from '../../shared/spark';
 import * as acc from '../model/accessories';
 import * as cc from '../model/crankcase';
 import * as cyl from '../model/cylinder';
@@ -101,31 +102,6 @@ export interface Rig {
   valveHandle: THREE.Group;
   primerKnob: THREE.Mesh;
   wobbleHandle: THREE.Group;
-}
-
-function sparkTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.18, 'rgba(210,220,255,0.9)');
-  grad.addColorStop(0.45, 'rgba(140,150,255,0.25)');
-  grad.addColorStop(1, 'rgba(120,120,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  g.strokeStyle = 'rgba(255,255,255,0.55)';
-  g.lineWidth = 1.2;
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    g.beginPath();
-    g.moveTo(32, 32);
-    g.lineTo(32 + Math.cos(a) * 26, 32 + Math.sin(a) * 26);
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 /** The blur of the turning blades: faint near the hub, brightest toward the painted tips. */
@@ -241,7 +217,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: R
   const tappetGeo = cyl.tappetGeometry();
   const sweptGeo = mov.sweptGasGeometry(lay.RB - 0.0007);
   const capGeo = cyl.domeGasGeometry(0.0004, DECK + 0.0004);
-  const sparkTex = sparkTexture();
+  const sparkTex = sparkTexture('plug');
 
   const nutMat = M('darkSteel', 'casing', temps.crankcase);
   const tubeMat = M('machinedAluminium', 'casing', temps.crankcase, { roughness: 0.42 });

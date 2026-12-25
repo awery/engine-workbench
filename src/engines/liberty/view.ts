@@ -15,7 +15,6 @@ import { poseControls, poseMotion, valvesAt } from './view/pose';
 import { type Rig, buildRig } from './view/rig';
 import { steamColor, steamCss } from './view/steamColor';
 
-const DEFAULT_FLOOR = -1.3;
 
 /** A place in the engine, in metres, as the offset of a section plane in the world. */
 const X = (x: number) => +(x * l.SCALE).toFixed(4);
@@ -315,7 +314,7 @@ export class LibertyView implements EngineView {
   }
 
   dispose(): void {
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
     this.clouds.dispose();
     this.kit.dispose();
     this.root.traverse((o) => {

@@ -1,7 +1,8 @@
 import { clamp } from '../../../core/mathx';
 import type { UnitSystem } from '../../../core/types';
-import { formatValue } from '../../../core/units';
-import { BANK, EXHAUST, FIRE_ANGLE, FIRING_ORDER, N_CYL, bankIntervals, cycleAngleDeg, strokeOf } from '../params';
+import { div, el, span } from '../../shared/hudDom';
+import { StrokeTable } from '../../shared/strokeTable';
+import { BANK, EXHAUST, FIRE_ANGLE, FIRING_ORDER, N_CYL, bankIntervals, cycleAngleDeg } from '../params';
 import { BINS, type V8Sim } from '../sim';
 
 /**
@@ -15,8 +16,6 @@ import { BINS, type V8Sim } from '../sim';
  * cycle, with the number of each cylinder where its exhaust valve opens.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
-const STROKE_LABEL = { intake: 'Intake', compression: 'Compression', power: 'Power', exhaust: 'Exhaust' } as const;
 const BANK_NAME = ['Left bank', 'Right bank'];
 
 // the pulse chart, in px: two panels on one scale of crank angle and one of pressure
@@ -29,29 +28,6 @@ const POINTS = BINS / 2;
 const BELOW = 0.3;
 const sx = (deg: number) => PLOT.x0 + (clamp(deg, 0, 720) / 720) * (PLOT.x1 - PLOT.x0);
 
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
-
-function span(className: string, text?: string, parent?: Element): HTMLSpanElement {
-  const s = document.createElement('span');
-  s.className = className;
-  if (text !== undefined) s.textContent = text;
-  parent?.append(s);
-  return s;
-}
-
 /** The next round figure above a pressure in Pa, for the top of the scale. */
 function roundUp(pa: number, steps: number[]): number {
   for (const s of steps) if (pa <= s) return s;
@@ -61,17 +37,9 @@ const SCALE_METRIC = [2e3, 5e3, 10e3, 20e3, 50e3, 100e3, 200e3, 500e3];
 const PSI = 6894.76;
 const SCALE_IMPERIAL = [0.5, 1, 2, 5, 10, 20, 50, 100].map((v) => v * PSI);
 
-interface CycleRow {
-  cyl: number;
-  row: HTMLElement;
-  cursor: HTMLElement;
-  name: HTMLElement;
-  pressure: HTMLElement;
-}
-
 export class V8Hud {
   readonly element: HTMLElement;
-  private rows: CycleRow[] = [];
+  private strokes: StrokeTable;
   private toggle: HTMLButtonElement;
   private chartBox: HTMLElement;
   private lines: SVGPathElement[] = [];
@@ -90,30 +58,14 @@ export class V8Hud {
 
   constructor(private sim: V8Sim) {
     const root = (this.element = div('cycle-hud v8-hud'));
-    div('cycle-title', `Firing order ${FIRING_ORDER.join('-')}`, root);
-
-    // one row per cylinder, in the order they fire: the cursors step down the rows a quarter of a stroke apart
-    for (const n of FIRING_ORDER) {
-      const cyl = n - 1;
-      const row = div('cycle-row', undefined, root);
-      const num = span('cycle-num', String(n), row);
-      span('cycle-bank', BANK[cyl] === 0 ? 'L' : 'R', num);
-      num.title = `Cylinder ${n}, ${BANK[cyl] === 0 ? 'left' : 'right'} bank`;
-      const bar = span('cycle-bar', undefined, row);
-      for (const s of ['intake', 'compression', 'power', 'exhaust']) {
-        const seg = document.createElement('i');
-        seg.className = `cycle-seg ${s}`;
-        bar.append(seg);
-      }
-      const cursor = document.createElement('b');
-      cursor.className = 'cycle-cursor';
-      bar.append(cursor);
-      const name = span('cycle-name', undefined, row);
-      const pressure = span('cycle-p', undefined, row);
-      this.rows.push({ cyl, row, cursor, name, pressure });
-    }
-    const legend = div('cycle-legend', undefined, root);
-    for (const s of ['intake', 'compression', 'power', 'exhaust'] as const) span(`cycle-key ${s}`, STROKE_LABEL[s], legend);
+    // in the order they fire, the cursors step down the rows a quarter of a stroke apart
+    this.strokes = new StrokeTable(root, {
+      title: `Firing order ${FIRING_ORDER.join('-')}`,
+      order: FIRING_ORDER.map((n) => n - 1),
+      label: (cyl) => String(cyl + 1),
+      hint: (cyl) => `Cylinder ${cyl + 1}, ${BANK[cyl] === 0 ? 'left' : 'right'} bank`,
+    });
+    for (const r of this.strokes.rows) span('cycle-bank', BANK[r.cyl] === 0 ? 'L' : 'R', r.num);
 
     // the pulse chart folds away
     this.toggle = document.createElement('button');
@@ -251,21 +203,7 @@ export class V8Hud {
    */
   update(units: UnitSystem, viewTheta: number, bins: number[]): void {
     const sim = this.sim;
-    for (const r of this.rows) {
-      const ca = cycleAngleDeg(viewTheta, r.cyl);
-      const stroke = strokeOf(ca);
-      // the bar runs intake, compression, power, exhaust
-      const pos = ((ca + 360) % 720) / 720;
-      r.cursor.style.left = `${(pos * 100).toFixed(1)}%`;
-      if (r.row.dataset.stroke !== stroke) {
-        r.row.dataset.stroke = stroke;
-        r.name.textContent = STROKE_LABEL[stroke];
-      }
-      const c = sim.cyl[r.cyl];
-      const p = c.trP[bins[r.cyl]] > 0 ? c.trP[bins[r.cyl]] : sim.amb.p;
-      const text = formatValue(p, 'pressure', units, 1);
-      if (r.pressure.textContent !== text) r.pressure.textContent = text;
-    }
+    this.strokes.update(units, sim, bins, (cyl) => cycleAngleDeg(viewTheta, cyl));
 
     if (this.chartBox.hidden) return;
     let deg = ((viewTheta * 180) / Math.PI) % 720;

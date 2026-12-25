@@ -1,4 +1,5 @@
 import { DEG, TAU } from '../../core/mathx';
+import { cycleAngle } from '../shared/crank';
 
 /**
  * Geometry and timing shared by the simulation and the 3D model, so that what
@@ -307,20 +308,7 @@ export function valveLift(v: ValveSpec, cycleDeg: number): number {
 }
 
 /** Cycle angle (deg, 0..720) of a cylinder for a crank angle in radians, counted from its nominal top centre. */
-export function cycleAngleDeg(crankRad: number, cyl: number): number {
-  let a = crankRad / DEG - FIRE_ANGLE[cyl];
-  a %= 720;
-  if (a < 0) a += 720;
-  return a;
-}
-
-export type Stroke = 'power' | 'exhaust' | 'intake' | 'compression';
-export function strokeOf(cycleDeg: number): Stroke {
-  if (cycleDeg < 180) return 'power';
-  if (cycleDeg < 360) return 'exhaust';
-  if (cycleDeg < 540) return 'intake';
-  return 'compression';
-}
+export const cycleAngleDeg = (crankRad: number, cyl: number): number => cycleAngle(crankRad, FIRE_ANGLE[cyl]);
 
 /**
  * Which magneto fires which plug. Each head has a plug in front and one

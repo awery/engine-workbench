@@ -2,6 +2,7 @@ import { DEG, clamp, clamp01 } from '../../../core/mathx';
 import type { UnitSystem } from '../../../core/types';
 import { css } from '../../shared/rigkit';
 import { HudFit } from '../../shared/hudFit';
+import { el } from '../../shared/hudDom';
 import { POINTS, newRecord, recordBridge, recordChopper, windingAmps } from '../circuit';
 import { BRAKE, G, LINE_MAX_DC, brakeEffort, resistance, trainEffort } from '../params';
 import type { TgvSim } from '../sim';
@@ -23,7 +24,6 @@ import { amps, force, heat, power, speed, volts } from './format';
  * the fastest it can go.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const W = 288;
 const H = 176;
 const X0 = 36;
@@ -38,12 +38,6 @@ const ay = (a: number) => AMP.y1 - clamp01(a / AMP.top) * (AMP.y1 - AMP.y0);
 const kx = (kmh: number) => X0 + clamp01(kmh / PULL.right) * (X1 - X0);
 const fy = (f: number) => PULL.y1 - clamp01(f / PULL.top) * (PULL.y1 - PULL.y0);
 
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
 function make<T extends keyof HTMLElementTagNameMap>(tag: T, className: string, text?: string, parent?: Element): HTMLElementTagNameMap[T] {
   const e = document.createElement(tag);
   e.className = className;

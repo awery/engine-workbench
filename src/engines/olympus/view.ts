@@ -29,7 +29,6 @@ const lpCurve = (revs: number) => STROBE_LIMIT + 0.3 * Math.sqrt(clamp01((revs -
 const hpCurve = (revs: number) => STROBE_LIMIT + 0.55 * Math.sqrt(clamp01((revs - STROBE_LIMIT) / (FULL_HP - STROBE_LIMIT)));
 /** turns of the drive shaft to the gearbox per turn of the high-pressure rotor */
 const RADIAL_RATIO = 1.2;
-const DEFAULT_FLOOR = -1.3;
 const DEG = Math.PI / 180;
 
 /** A distance along the engine, in its metres, as a section plane's offset in the world. */
@@ -348,7 +347,7 @@ export class OlympusView implements EngineView {
   }
 
   dispose(): void {
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
     this.gas.dispose();
     this.kit.dispose();
     this.root.traverse((o) => {

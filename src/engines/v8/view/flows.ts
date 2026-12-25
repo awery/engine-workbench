@@ -3,6 +3,7 @@ import type { FlowPath, FlowSystem } from '../../../core/FlowSystem';
 import { v3 } from '../../../core/geom';
 import { clamp01 } from '../../../core/mathx';
 import { FLOW as C } from '../../shared/rigkit';
+import { exhaustColor } from '../../shared/exhaustColor';
 import * as anc from '../model/ancillaries';
 import * as blk from '../model/block';
 import * as exh from '../model/exhaust';
@@ -27,21 +28,10 @@ export interface FlowFrame {
 }
 
 const K = 273.15;
-const COOL_GAS = new THREE.Color(0x8fa6c2);
-const HOT_GAS = new THREE.Color(0xff7a3d);
-const WHITE_HOT = new THREE.Color(0xffd27a);
 const COLD_WATER = new THREE.Color(C.coolant);
 const HOT_WATER = new THREE.Color(0xff6a4a);
 const COOL_AIR = new THREE.Color(0x9fd0ff);
 const WARM_AIR = new THREE.Color(0xff9a5c);
-
-/** Colour of exhaust gas at a temperature in deg C. */
-function gasColor(tC: number, out: THREE.Color): THREE.Color {
-  const t = clamp01((tC - 80) / 520);
-  out.copy(COOL_GAS).lerp(HOT_GAS, t);
-  if (tC > 600) out.lerp(WHITE_HOT, clamp01((tC - 600) / 350));
-  return out;
-}
 
 /** Colour of coolant at a temperature in deg C: blue when cold, toward red as it nears boiling. */
 function waterColor(tC: number, out: THREE.Color): THREE.Color {
@@ -314,9 +304,9 @@ export class V8Flows {
       const tC = s.Tegt[BANK[i]] - K;
       // hottest at the port; a cylinder that is not firing sends cool gas
       const own = c.fireRate > 0.2 ? tC + 150 : 0.35 * tC;
-      gasColor(own, p.colors[0]);
-      gasColor(c.fireRate > 0.2 ? tC : 0.45 * tC, p.colors[1]);
-      gasColor(tC * 0.9, p.colors[2]);
+      exhaustColor(own, p.colors[0]);
+      exhaustColor(c.fireRate > 0.2 ? tC : 0.45 * tC, p.colors[1]);
+      exhaustColor(tC * 0.9, p.colors[2]);
     }
     for (const bank of [0, 1]) {
       const p = this.collectors[bank];
@@ -326,9 +316,9 @@ export class V8Flows {
       p.speed = pace * (0.35 + 1.1 * air + 1.5 * Math.max(-0.3, surge) * (turning ? 1 : 0));
       p.density = turning ? 0.25 + 0.75 * air : 0;
       const tC = s.Tegt[bank] - K;
-      gasColor(tC, p.colors[0]);
-      gasColor(tC * 0.85, p.colors[1]);
-      gasColor(tC * 0.6, p.colors[2]);
+      exhaustColor(tC, p.colors[0]);
+      exhaustColor(tC * 0.85, p.colors[1]);
+      exhaustColor(tC * 0.6, p.colors[2]);
     }
 
     // ── oil ──

@@ -1,4 +1,5 @@
 import { DEG } from '../../core/mathx';
+import { cycleAngle, sliderTravel, sweepRate } from '../shared/crank';
 
 /**
  * Geometry and timing shared by the simulation and the 3D model, so that what
@@ -93,21 +94,14 @@ export const RATED_RPM = 5500;
 export const GEARS = [13.1, 7.6, 5.0, 3.85, 3.12, 2.6];
 
 /** Piston travel down from TDC for a crank angle measured from that cylinder's TDC (rad). */
-export function pistonTravel(theta: number): number {
-  const s = Math.sin(theta);
-  return CRANK_R * (1 - Math.cos(theta)) + ROD - Math.sqrt(ROD * ROD - CRANK_R * CRANK_R * s * s);
-}
+export const pistonTravel = (theta: number): number => sliderTravel(theta, CRANK_R, ROD);
 
 export function cylinderVolume(theta: number): number {
   return V_CLEAR + PISTON_AREA * pistonTravel(theta);
 }
 
 /** dV/dtheta, m3 per rad. */
-export function volumeRate(theta: number): number {
-  const s = Math.sin(theta);
-  const c = Math.cos(theta);
-  return PISTON_AREA * CRANK_R * s * (1 + (CRANK_R * c) / Math.sqrt(ROD * ROD - CRANK_R * CRANK_R * s * s));
-}
+export const volumeRate = (theta: number): number => sweepRate(theta, PISTON_AREA, CRANK_R, ROD);
 
 /**
  * Valve lift (m) at a cycle angle in degrees (0..720), with the camshaft advanced by
@@ -126,17 +120,5 @@ export function valveLift(v: ValveSpec, cycleDeg: number, advance = 0): number {
 }
 
 /** Cycle angle (deg, 0..720) of a cylinder for a crank angle in radians. */
-export function cycleAngleDeg(crankRad: number, cyl: number): number {
-  let a = crankRad / DEG - FIRE_ANGLE[cyl];
-  a %= 720;
-  if (a < 0) a += 720;
-  return a;
-}
+export const cycleAngleDeg = (crankRad: number, cyl: number): number => cycleAngle(crankRad, FIRE_ANGLE[cyl]);
 
-export type Stroke = 'power' | 'exhaust' | 'intake' | 'compression';
-export function strokeOf(cycleDeg: number): Stroke {
-  if (cycleDeg < 180) return 'power';
-  if (cycleDeg < 360) return 'exhaust';
-  if (cycleDeg < 540) return 'intake';
-  return 'compression';
-}

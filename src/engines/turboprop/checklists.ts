@@ -1,4 +1,4 @@
-import { checkMemory } from '../../core/memory';
+import { checkMemory, watch } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 import { ITT_LIMIT, ITT_START_LIMIT, NG_LIGHT_UP, NG_LOW_IDLE, NG_STARTER_OFF, NP_MAX, PITCH, TORQUE_LIMIT } from './spec';
 
@@ -14,19 +14,8 @@ const atIdle = (sim: EngineSim) => o(sim).running > 0.5 && Math.abs(o(sim).n - N
 const onGround = (sim: EngineSim) => i(sim).airspeed < 5;
 
 // things a step has to remember having seen; cleared when a run starts and when the bench is reset
-type HoldKey = 'holdSince' | 'idleSince' | 'motorSince';
 const memory = checkMemory(() => ({ holdSince: -1, idleSince: -1, motorSince: -1, peakItt: 0, limit: '', torqueAtLimit: 0, ittAtLimit: 0, windmillDrag: 0, featheredDrag: 0, hot: false }));
-
-/** True once `test` has held without a break for `seconds` of simulated time. */
-function held(sim: EngineSim, key: HoldKey, test: boolean, seconds: number): boolean {
-  const m = memory(sim);
-  if (!test) {
-    m[key] = -1;
-    return false;
-  }
-  if (m[key] < 0) m[key] = sim.time;
-  return sim.time - m[key] >= seconds;
-}
+const { held } = watch(memory);
 
 /** Which limit the engine is closest to, and how close, 0..1 and above. */
 export function nearestLimit(sim: EngineSim): { which: 'torque' | 'itt' | 'ng'; fraction: number } {
@@ -58,7 +47,6 @@ async function advanceToLimit(api: ScriptApi): Promise<void> {
   m.torqueAtLimit = o(sim).torque;
   m.ittAtLimit = o(sim).itt;
 }
-
 
 // ───────────────────────────── start ─────────────────────────────
 

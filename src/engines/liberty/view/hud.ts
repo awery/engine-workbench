@@ -3,6 +3,7 @@ import type { UnitSystem } from '../../../core/types';
 import { formatNumber, formatValue } from '../../../core/units';
 import { HudFit } from '../../shared/hudFit';
 import { satT } from '../../shared/steamTable';
+import { div, el, span } from '../../shared/hudDom';
 import { travelAt } from '../linkgear';
 import { CYL_NAMES, CYL_SHORT, PHASE, PSI, SWEPT, volTop } from '../params';
 import { ATM, BINS, type LibertySim } from '../sim';
@@ -26,7 +27,6 @@ import { steamCss } from './steamColor';
  * in a single cylinder without any loss.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const BAR = 1e5;
 const CUFT = 35.3147;
 const ALL = 3;
@@ -62,26 +62,6 @@ const SCALES: Record<UnitSystem, Scale[]> = {
 };
 const minus = (x: number): string => `${x}`.replace('-', '−');
 
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
-function span(className: string, text?: string, parent?: Element): HTMLSpanElement {
-  const s = document.createElement('span');
-  s.className = className;
-  if (text !== undefined) s.textContent = text;
-  parent?.append(s);
-  return s;
-}
 const put = (e: Element, text: string): void => {
   if (e.textContent !== text) e.textContent = text;
 };

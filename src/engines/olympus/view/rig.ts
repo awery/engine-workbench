@@ -5,6 +5,7 @@ import type { BenchContext, UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { figureGeometry } from '../../shared/figure';
 import { RigKit, makeForceArrow } from '../../shared/rigkit';
+import { sparkTexture } from '../../shared/spark';
 import { BUCKET } from '../cycle';
 import * as m from '../model';
 import { PART_TEXT } from '../partsInfo';
@@ -88,22 +89,6 @@ export interface Rig {
   /** flashes at the tips of the two igniter plugs and of the reheat igniter */
   sparks: THREE.Sprite[];
   thrust: ReturnType<typeof makeForceArrow>;
-}
-
-function sparkTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.2, 'rgba(215,225,255,0.9)');
-  grad.addColorStop(0.5, 'rgba(150,160,255,0.25)');
-  grad.addColorStop(1, 'rgba(120,120,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 /** What is holding the fuel flow where it is, in the words of the engine control. */
@@ -383,7 +368,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: O
   part(person, 'figure');
 
   // ───────────────────────────── effects ─────────────────────────────
-  const sparkTex = sparkTexture();
+  const sparkTex = sparkTexture('igniter');
   const spark = (at: THREE.Vector3) => {
     const mat = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
     const s = new THREE.Sprite(mat);

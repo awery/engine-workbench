@@ -4,6 +4,7 @@ import type { UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { cssColor, gasColor } from '../../shared/gasColor';
 import { HudFit } from '../../shared/hudFit';
+import { div, el, span } from '../../shared/hudDom';
 import { nearestLimit } from '../checklists';
 import { PROPELLER, type TurbopropSim } from '../sim';
 import { ITT_LIMIT, ITT_START_LIMIT, NG_LIMIT, NP_MAX, PITCH, TORQUE_LIMIT } from '../spec';
@@ -25,31 +26,7 @@ import { ITT_LIMIT, ITT_START_LIMIT, NG_LIMIT, NP_MAX, PITCH, TORQUE_LIMIT } fro
  * propeller speed against the governor's setting.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const K = 273.15;
-
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
-
-function span(className: string, text?: string, parent?: Element): HTMLSpanElement {
-  const s = document.createElement('span');
-  s.className = className;
-  if (text !== undefined) s.textContent = text;
-  parent?.append(s);
-  return s;
-}
 
 interface Meter {
   row: HTMLElement;

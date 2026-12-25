@@ -3,6 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
+/** Where the floor is for an engine that does not ask for another height, m. */
+const FLOOR_Y = -1.3;
+
 /**
  * The 3D test cell: renderer, camera, lights, floor and orbit controls.
  * Engines add their models to `scene` and never touch the renderer.
@@ -84,7 +87,7 @@ export class Stage {
   readonly labels: CSS2DRenderer;
   readonly controls: OrbitControls;
   /** height of the floor below the engine origin */
-  floorY = -1.3;
+  floorY = FLOOR_Y;
 
   /** base colour of the backdrop, as '#rrggbb' */
   backdrop = DEFAULT_BACKDROP;
@@ -197,7 +200,8 @@ export class Stage {
     this.resize();
   }
 
-  setFloorHeight(y: number): void {
+  /** Lower the floor for a tall engine; without a height, put it back where most engines have it. */
+  setFloorHeight(y = FLOOR_Y): void {
     this.floorY = y;
     this.floor.position.y = y;
   }

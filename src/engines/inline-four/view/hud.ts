@@ -2,9 +2,12 @@ import { R_AIR } from '../../../core/atmosphere';
 import { clamp } from '../../../core/mathx';
 import type { UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
+import { setText } from '../../../ui/dom';
 import { HudFit } from '../../shared/hudFit';
+import { div, el, span } from '../../shared/hudDom';
+import { StrokeTable } from '../../shared/strokeTable';
 import { LOAD_MAX, MAP_RPM_MAX, PR_LIMIT, boostMap, camMap, sparkMap } from '../ecu';
-import { EXHAUST, FIRE_ANGLE, FIRING_ORDER, N_CYL, cycleAngleDeg, strokeOf } from '../params';
+import { EXHAUST, FIRE_ANGLE, FIRING_ORDER, N_CYL, cycleAngleDeg } from '../params';
 import { BINS, type InlineFourSim } from '../sim';
 
 /**
@@ -29,8 +32,6 @@ import { BINS, type InlineFourSim } from '../sim';
  *   charge blows the last of the exhaust out.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
-const STROKE_LABEL = { intake: 'Intake', compression: 'Compression', power: 'Power', exhaust: 'Exhaust' } as const;
 const PSI = 6894.76;
 const ATM = 101325;
 const KG_S_TO_LB_MIN = 60 / 0.453592;
@@ -81,33 +82,6 @@ const POINTS = BINS / 2;
 const epx = (deg: number) => EP.x0 + (clamp(deg, 0, 720) / 720) * (EP.x1 - EP.x0);
 const SCALE_METRIC = [150e3, 200e3, 300e3, 400e3, 500e3, 700e3];
 const SCALE_IMPERIAL = [20, 30, 40, 60, 80, 100].map((v) => v * PSI);
-
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
-
-function span(className: string, text?: string, parent?: Element): HTMLSpanElement {
-  const s = document.createElement('span');
-  s.className = className;
-  if (text !== undefined) s.textContent = text;
-  parent?.append(s);
-  return s;
-}
-
-function setText(e: Element, text: string): void {
-  if (e.textContent !== text) e.textContent = text;
-}
 
 /** An SVG path through points, breaking wherever a point is missing. */
 function pathOf(pts: ([number, number] | null)[]): string {
@@ -196,14 +170,6 @@ function probeOn(svg: SVGSVGElement, x0: number, x1: number, current: () => numb
   });
 }
 
-interface CycleRow {
-  cyl: number;
-  row: HTMLElement;
-  cursor: HTMLElement;
-  name: HTMLElement;
-  pressure: HTMLElement;
-}
-
 interface Section {
   toggle: HTMLButtonElement;
   box: HTMLElement;
@@ -211,7 +177,7 @@ interface Section {
 
 export class InlineFourHud {
   readonly element: HTMLElement;
-  private rows: CycleRow[] = [];
+  private strokes: StrokeTable;
   private sections: Section[] = [];
   private fit: HudFit;
   private units: UnitSystem | null = null;
@@ -262,30 +228,13 @@ export class InlineFourHud {
   constructor(private sim: InlineFourSim) {
     const root = (this.element = div('cycle-hud i4-hud'));
     this.fit = new HudFit(root);
-    div('cycle-title', `Firing order ${FIRING_ORDER.join('-')}`, root);
-
-    // one row per cylinder, in the order they fire: the cursors step down the rows half a stroke apart
-    for (const n of FIRING_ORDER) {
-      const cyl = n - 1;
-      const row = div('cycle-row', undefined, root);
-      const num = span('cycle-num', String(n), row);
-      num.title = `Cylinder ${n}, counted from the front of the engine`;
-      const bar = span('cycle-bar', undefined, row);
-      for (const s of ['intake', 'compression', 'power', 'exhaust']) {
-        const seg = document.createElement('i');
-        seg.className = `cycle-seg ${s}`;
-        bar.append(seg);
-      }
-      const cursor = document.createElement('b');
-      cursor.className = 'cycle-cursor';
-      bar.append(cursor);
-      const name = span('cycle-name', undefined, row);
-      const pressure = span('cycle-p', undefined, row);
-      pressure.title = 'Pressure in the cylinder';
-      this.rows.push({ cyl, row, cursor, name, pressure });
-    }
-    const legend = div('cycle-legend', undefined, root);
-    for (const s of ['intake', 'compression', 'power', 'exhaust'] as const) span(`cycle-key ${s}`, STROKE_LABEL[s], legend);
+    // in the order they fire, the cursors step down the rows half a stroke apart
+    this.strokes = new StrokeTable(root, {
+      title: `Firing order ${FIRING_ORDER.join('-')}`,
+      order: FIRING_ORDER.map((n) => n - 1),
+      label: (cyl) => String(cyl + 1),
+      hint: (cyl) => `Cylinder ${cyl + 1}, counted from the front of the engine`,
+    });
 
     // ── the three charts, each folding away; opening one closes the others ──
     const section = (label: string, hint: string): HTMLElement => {
@@ -506,20 +455,7 @@ export class InlineFourHud {
 
   update(units: UnitSystem, viewTheta: number, bins: number[]): void {
     const sim = this.sim;
-    for (const r of this.rows) {
-      const ca = cycleAngleDeg(viewTheta, r.cyl);
-      const stroke = strokeOf(ca);
-      // the bar runs intake, compression, power, exhaust
-      const pos = ((ca + 360) % 720) / 720;
-      r.cursor.style.left = `${(pos * 100).toFixed(1)}%`;
-      if (r.row.dataset.stroke !== stroke) {
-        r.row.dataset.stroke = stroke;
-        r.name.textContent = STROKE_LABEL[stroke];
-      }
-      const c = sim.cyl[r.cyl];
-      const p = c.trP[bins[r.cyl]] > 0 ? c.trP[bins[r.cyl]] : sim.amb.p;
-      setText(r.pressure, formatValue(p, 'pressure', units, 1));
-    }
+    this.strokes.update(units, sim, bins, (cyl) => cycleAngleDeg(viewTheta, cyl));
 
     // a reset puts the clock back: the trail starts afresh
     const dt = sim.time - this.lastTime;

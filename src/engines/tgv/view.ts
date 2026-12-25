@@ -24,7 +24,6 @@ const STROBE_LIMIT = 0.5;
 const shownRevs = (revs: number) => STROBE_LIMIT + 0.17 * Math.log(1 + (revs - STROBE_LIMIT) / STROBE_LIMIT);
 /** waves of the supply shown in a second when the true fifty are too many */
 const SHOWN_HZ = 0.7;
-const DEFAULT_FLOOR = -1.3;
 
 /** A height above the rail, and a place along the train or across it, as the offset of a section plane in the world. */
 const up = (y: number) => +(l.RAIL_Y + y * l.SCALE).toFixed(4);
@@ -329,7 +328,7 @@ export class TgvView implements EngineView {
   }
 
   dispose(): void {
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
     this.kit.dispose();
     this.rig.livery.dispose();
     this.rig.flash.dispose();

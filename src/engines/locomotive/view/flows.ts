@@ -3,6 +3,7 @@ import type { FlowPath, FlowSystem } from '../../../core/FlowSystem';
 import { v3 } from '../../../core/geom';
 import { clamp01 } from '../../../core/mathx';
 import { FLOW as C } from '../../shared/rigkit';
+import { type ExhaustScale, exhaustColor } from '../../shared/exhaustColor';
 import * as eng from '../model/engine';
 import * as L from '../model/layout';
 import * as plt from '../model/plant';
@@ -19,9 +20,6 @@ export interface FlowFrame {
 
 const K = 273.15;
 const S = L.SCALE;
-const COOL_GAS = new THREE.Color(0x8fa6c2);
-const HOT_GAS = new THREE.Color(0xff7a3d);
-const WHITE_HOT = new THREE.Color(0xffd27a);
 const COLD_WATER = new THREE.Color(C.coolant);
 const HOT_WATER = new THREE.Color(0xff6a4a);
 const COOL_AIR = new THREE.Color(C.air);
@@ -31,12 +29,10 @@ const HAZE = new THREE.Color(0xa7a29c);
 const SOOT = new THREE.Color(0x141414);
 const STEAM = new THREE.Color(0xf4f4f1);
 
+/** A diesel's exhaust is cooler than a petrol engine's: its colours change sooner. */
+const EXHAUST_SCALE = { orange: [80, 500], white: [520, 820] } satisfies ExhaustScale;
 /** Colour of exhaust gas at a temperature in deg C. */
-function gasColor(tC: number, out: THREE.Color): THREE.Color {
-  out.copy(COOL_GAS).lerp(HOT_GAS, clamp01((tC - 80) / 420));
-  if (tC > 520) out.lerp(WHITE_HOT, clamp01((tC - 520) / 300));
-  return out;
-}
+const gasColor = (tC: number, out: THREE.Color): THREE.Color => exhaustColor(tC, out, EXHAUST_SCALE);
 
 /** Colour of the charge air: blue as it comes in, toward orange when the compressor has heated it. */
 function airColor(tC: number, out: THREE.Color): THREE.Color {

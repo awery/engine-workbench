@@ -4,6 +4,7 @@ import type { UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { cssColor, gasColor } from '../../shared/gasColor';
 import { HudFit } from '../../shared/hudFit';
+import { div, el } from '../../shared/hudDom';
 import { rampSchedule, shockRecovery, shocks } from '../intake';
 import type { OlympusSim } from '../sim';
 
@@ -21,7 +22,6 @@ import type { OlympusSim } from '../sim';
  * with one square shock in front of it.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const K = 273.15;
 
 // plot area of the chart, in px
@@ -38,21 +38,6 @@ const TRAIL = 60;
 const DUCT = 0.984;
 const withRamps = (M: number): number => DUCT * shocks(M, rampSchedule(M)).recovery;
 const plainShock = (M: number): number => DUCT * shockRecovery(M);
-
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
 
 const line = (fn: (M: number) => number): string => {
   let d = '';

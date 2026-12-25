@@ -1,4 +1,4 @@
-import { checkMemory } from '../../core/memory';
+import { checkMemory, watch } from '../../core/memory';
 import type { Checklist, EngineSim, ScriptApi } from '../../core/types';
 import { INPUT_DEFAULTS } from './inputs';
 import { TELEGRAPH_STOP } from './params';
@@ -29,22 +29,7 @@ const atSea = (s: EngineSim) => ahead(s) && o(s).knots > 10 && o(s).rpm > 70;
 const KEYS = ['evenSince', 'spoiltSince', 'raced', 'calmSince', 'lostVacuum', 'throttledSince', 'linkedSince', 'crossed', 'stopped', 'warmSea'] as const;
 type Key = (typeof KEYS)[number];
 const memory = checkMemory(() => Object.fromEntries(KEYS.map((k) => [k, -1])) as Record<Key, number>);
-/** True once `test` has held without a break for `seconds` of simulated time. */
-function held(sim: EngineSim, key: Key, test: boolean, seconds: number): boolean {
-  const m = memory(sim);
-  if (!test) {
-    m[key] = -1;
-    return false;
-  }
-  if (m[key] < 0) m[key] = sim.time;
-  return sim.time - m[key] >= seconds;
-}
-/** True once `test` has been true at any moment since the bench was reset. */
-function once(sim: EngineSim, key: Key, test: boolean): boolean {
-  const m = memory(sim);
-  if (test && m[key] < 0) m[key] = sim.time;
-  return m[key] >= 0;
-}
+const { held, once } = watch(memory);
 
 // ───────────────────────────── what several procedures need ─────────────────────────────
 

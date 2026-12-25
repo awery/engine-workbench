@@ -5,6 +5,7 @@ import type { BenchContext } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { type GasShared, type GasUniforms, makeGasMaterial } from '../../shared/cylinderGas';
 import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
+import { sparkTexture } from '../../shared/spark';
 import * as anc from '../model/ancillaries';
 import * as blk from '../model/block';
 import * as ind from '../model/induction';
@@ -114,31 +115,6 @@ export interface Rig {
   force: ReturnType<typeof makeForceArrow>;
 }
 
-function sparkTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.18, 'rgba(210,220,255,0.9)');
-  grad.addColorStop(0.45, 'rgba(140,150,255,0.25)');
-  grad.addColorStop(1, 'rgba(120,120,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  g.strokeStyle = 'rgba(255,255,255,0.55)';
-  g.lineWidth = 1.2;
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    g.beginPath();
-    g.moveTo(32, 32);
-    g.lineTo(32 + Math.cos(a) * 26, 32 + Math.sin(a) * 26);
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 /** Build the whole engine and its test bed. Slow steps report progress so the page can show it. */
 export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: InlineFourSim, shared: GasShared): Promise<Rig> {
   const root = new THREE.Group();
@@ -243,7 +219,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: I
   const plug = blk.sparkPlugGeometry();
   const sweptGeo = mov.sweptGasGeometry(lay.RB - 0.0007);
   const capGeo = lay.chamberGeometry(lay.RB - 0.0007, DECK + 0.0004, 0.0004, false);
-  const sparkTex = sparkTexture();
+  const sparkTex = sparkTexture('plug');
 
   const ringMat = M('darkSteel', 'internal', temps.oil);
   const pinMat = M('steel', 'internal', temps.oil);

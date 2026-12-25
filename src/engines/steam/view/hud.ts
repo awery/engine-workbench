@@ -7,6 +7,7 @@ import { HudFit } from '../../shared/hudFit';
 import { CYL_NAMES, PHASE, SWEPT } from '../params';
 import { ATM, BINS, type SteamSim } from '../sim';
 import { satT } from '../../shared/steamTable';
+import { div, el, span } from '../../shared/hudDom';
 import { ROD, ROD_INSIDE, travelAt } from '../valvegear';
 import { vacuumShort } from './format';
 
@@ -27,7 +28,6 @@ import { vacuumShort } from './format';
  * plain to see.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const BAR = 1e5;
 const PSI = 6894.76;
 const K = 273.15;
@@ -38,27 +38,6 @@ const PLOT = { x0: 34, x1: W - 10, y0: 12, y1: 136 };
 const sx = (t: number) => PLOT.x0 + clamp01(t) * (PLOT.x1 - PLOT.x0);
 /** Share of the stroke behind the piston at the middle of each bin: for the outside cylinders and for the inside one. */
 const TRAVEL = [ROD, ROD_INSIDE].map((rod) => Float32Array.from({ length: BINS }, (_, b) => travelAt(((b + 0.5) * 360 * DEG) / BINS, rod)));
-
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
-function span(className: string, text?: string, parent?: Element): HTMLSpanElement {
-  const s = document.createElement('span');
-  s.className = className;
-  if (text !== undefined) s.textContent = text;
-  parent?.append(s);
-  return s;
-}
 
 const STATIONS = ['Firebox', 'Smokebox', 'Boiler', 'Steam chests', 'Blast pipe'];
 const HEAT = [

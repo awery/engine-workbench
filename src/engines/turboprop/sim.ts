@@ -1,5 +1,5 @@
 import { R_AIR, atmosphere } from '../../core/atmosphere';
-import { DEG, approach, clamp, clamp01, makeRng, slew, smoothstep } from '../../core/mathx';
+import { DEG, approach, clamp, clamp01, lookup, makeRng, slew, smoothstep } from '../../core/mathx';
 import type { EngineSim, MessageLevel, SimEvent } from '../../core/types';
 import { FAR_STOICH } from '../shared/gasTurbine';
 import { BladeElementPropeller, type PropResult } from '../shared/propeller';
@@ -121,15 +121,6 @@ function buildSchedules(): Schedules {
     s.steady.push(steadyFuel(n, base)?.fuel ?? 0);
   }
   return s;
-}
-
-function lookup(xs: number[], ys: number[], x: number): number {
-  if (x <= xs[0]) return ys[0];
-  const last = xs.length - 1;
-  if (x >= xs[last]) return ys[last];
-  const k = Math.min(last - 1, Math.floor((x - xs[0]) / (xs[1] - xs[0])));
-  const f = (x - xs[k]) / (xs[k + 1] - xs[k]);
-  return ys[k] + (ys[k + 1] - ys[k]) * f;
 }
 
 export function fuelSchedules(): Schedules {

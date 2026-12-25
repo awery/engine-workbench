@@ -17,7 +17,6 @@ import { Fire, Puffs } from './view/plume';
 import { type Rig, buildRig } from './view/rig';
 
 /** Where the bench's floor is for the other engines. */
-const DEFAULT_FLOOR = -1.3;
 const S = SCALE;
 /** a length of the installation, as the bench sees it */
 const d = (metres: number) => +(metres * S).toFixed(4);
@@ -368,7 +367,7 @@ export class RocketView implements EngineView {
   }
 
   dispose(): void {
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
     this.kit.dispose();
     this.fire.dispose();
     for (const p of this.puffs()) p.dispose();

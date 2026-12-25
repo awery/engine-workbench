@@ -1,7 +1,10 @@
 import { DEG, clamp, clamp01 } from '../../../core/mathx';
 import type { UnitSystem } from '../../../core/types';
 import { formatNumber, formatValue } from '../../../core/units';
+import { toggleClass } from '../../../ui/dom';
 import { HudFit } from '../../shared/hudFit';
+import { div, el, span } from '../../shared/hudDom';
+import { StrokeTable, type Strokes } from '../../shared/strokeTable';
 import { EXHAUST, FIRING_ORDER, KNOT, N_CYL, OVERSPEED_RPM, SCAVENGE, START_AIR, STROKE, pistonTravel } from '../params';
 import { BINS, type MarineSim, START_AIR_PRESSURE } from '../sim';
 
@@ -21,12 +24,15 @@ import { BINS, type MarineSim, START_AIR_PRESSURE } from '../sim';
  * inside a cylinder. The area of the loop is the work of one turn.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const K = 273.15;
 const BAR = 1e5;
 const PSI = 6894.76;
-const SEGMENTS = ['power', 'exhaust', 'scavenge', 'exhaust', 'compression'] as const;
-const SEGMENT_LABEL = { power: 'Power', exhaust: 'Exhaust valve open', scavenge: 'Ports open', compression: 'Compression' } as const;
+/** One turn of the crankshaft; the exhaust valve is open before the ports are uncovered, and after. */
+const TWO_STROKE: Strokes = {
+  bar: ['power', 'exhaust', 'scavenge', 'exhaust', 'compression'],
+  names: { power: 'Power', exhaust: 'Exhaust valve open', scavenge: 'Ports open', compression: 'Compression' },
+  hint: 'One turn of the crankshaft, from top dead centre round to top dead centre',
+};
 
 // the card, in px
 const W = 288;
@@ -37,38 +43,6 @@ const sx = (travel: number) => PLOT.x0 + clamp01(travel) * (PLOT.x1 - PLOT.x0);
 /** Share of the stroke the piston has gone down at the middle of each trace bin. */
 const TRAVEL = Float32Array.from({ length: BINS }, (_, b) => pistonTravel(((b + 0.5) * 360 * DEG) / BINS) / STROKE);
 
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
-
-function span(className: string, text?: string, parent?: Element): HTMLSpanElement {
-  const s = document.createElement('span');
-  s.className = className;
-  if (text !== undefined) s.textContent = text;
-  parent?.append(s);
-  return s;
-}
-
-interface CycleRow {
-  cyl: number;
-  row: HTMLElement;
-  segments: HTMLElement[];
-  cursor: HTMLElement;
-  pressure: HTMLElement;
-  egt: HTMLElement;
-}
-
 interface Meter {
   fill: HTMLElement;
   tick: HTMLElement | null;
@@ -77,7 +51,7 @@ interface Meter {
 
 export class MarineHud {
   readonly element: HTMLElement;
-  private rows: CycleRow[] = [];
+  private strokes: StrokeTable;
   private meters: Meter[] = [];
   private toggle: HTMLButtonElement;
   private chartBox: HTMLElement;
@@ -103,32 +77,15 @@ export class MarineHud {
   constructor(private sim: MarineSim) {
     const root = (this.element = div('cycle-hud loco-hud marine-hud'));
     this.fit = new HudFit(root);
-    div('cycle-title', 'Six units, in firing order', root);
-    for (const n of FIRING_ORDER) {
-      const cyl = n - 1;
-      const row = div('cycle-row', undefined, root);
-      const name = span('cycle-num', `${cyl + 1}`, row);
-      name.title = `Unit ${cyl + 1}, counted from the forward end`;
-      const bar = span('cycle-bar', undefined, row);
-      bar.title = 'One turn of the crankshaft, from top dead centre round to top dead centre';
-      const segments = SEGMENTS.map((s) => {
-        const seg = document.createElement('i');
-        seg.className = `cycle-seg ${s}`;
-        bar.append(seg);
-        return seg;
-      });
-      const cursor = document.createElement('b');
-      cursor.className = 'cycle-cursor';
-      bar.append(cursor);
-      const pressure = span('cycle-p', undefined, row);
-      pressure.title = 'Pressure in the cylinder';
-      const egt = span('cycle-p', undefined, row);
-      egt.title = 'Temperature of the exhaust leaving this unit';
-      this.rows.push({ cyl, row, segments, cursor, pressure, egt });
-    }
-    const legend = div('cycle-legend', undefined, root);
-    for (const s of ['power', 'exhaust', 'scavenge', 'compression'] as const) span(`cycle-key ${s}`, SEGMENT_LABEL[s], legend);
-    span('cycle-key air', 'Starting air', legend).title = 'While the engine is being started, the first part of each down stroke is lit: compressed air is pushing that piston.';
+    this.strokes = new StrokeTable(root, {
+      title: 'Six units, in firing order',
+      order: FIRING_ORDER.map((n) => n - 1),
+      label: (cyl) => String(cyl + 1),
+      hint: (cyl) => `Unit ${cyl + 1}, counted from the forward end`,
+      strokes: TWO_STROKE,
+      exhaust: 'Temperature of the exhaust leaving this unit',
+    });
+    span('cycle-key air', 'Starting air', this.strokes.legend).title = 'While the engine is being started, the first part of each down stroke is lit: compressed air is pushing that piston.';
 
     // what the engineer watches while manoeuvring
     const meters = div('loco-meters', undefined, root);
@@ -321,27 +278,20 @@ export class MarineHud {
     if (dir !== this.dir) {
       this.dir = dir;
       const widths = [open, SCAVENGE.open - open, SCAVENGE.close - SCAVENGE.open, close - SCAVENGE.close, 360 - close];
-      for (const r of this.rows) r.segments.forEach((seg, k) => (seg.style.flexGrow = String(widths[k])));
+      for (const r of this.strokes.rows) r.segments.forEach((seg, k) => (seg.style.flexGrow = String(widths[k])));
     }
     const turning = Math.abs(sim.omega) > 0.25;
-    for (const r of this.rows) {
+    for (const r of this.strokes.rows) {
       const b = beta[r.cyl];
       const phase = b < open ? 'power' : b < SCAVENGE.open ? 'exhaust' : b < SCAVENGE.close ? 'scavenge' : b < close ? 'exhaust' : 'compression';
-      r.cursor.style.left = `${((b / 360) * 100).toFixed(1)}%`;
-      if (r.row.dataset.stroke !== phase) r.row.dataset.stroke = phase;
+      this.strokes.place(r, phase, b / 360);
       const c = sim.cyl[r.cyl];
       const recorded = c.trP[bins[r.cyl]];
       const p = turning && recorded > 0 ? recorded : c.p > 0 ? c.p : sim.amb.p;
-      const text = formatValue(p, 'pressure', units, p < 20 * BAR ? 1 : 0);
-      if (r.pressure.textContent !== text) r.pressure.textContent = text;
-      const egt = formatValue(c.egt - K, 'temperature', units);
-      if (r.egt.textContent !== egt) r.egt.textContent = egt;
-      // a unit that should be firing and is not
-      const dead = sim.running && c.fireRate < 0.3;
-      if (r.row.classList.contains('dead') !== dead) r.row.classList.toggle('dead', dead);
+      this.strokes.figures(r, units, p, c.egt - K, sim.running && c.fireRate < 0.3);
       // starting air is pushing this piston down
       const air = sim.airOn && b > START_AIR.open && b < START_AIR.close;
-      if (r.row.classList.contains('air') !== air) r.row.classList.toggle('air', air);
+      toggleClass(r.row, 'air', air);
     }
 
     const rpm = sim.rpmShown;

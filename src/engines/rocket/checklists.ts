@@ -1,4 +1,4 @@
-import { checkMemory } from '../../core/memory';
+import { checkMemory, watch } from '../../core/memory';
 import type { Checklist, EngineSim } from '../../core/types';
 import { DESIGN } from './cycle';
 import { CHILLED_C } from './spec';
@@ -18,17 +18,7 @@ const settledAt = (s: EngineSim, fraction: number) => mainstage(s) && Math.abs(o
 
 // things a step has to remember having seen; cleared when a run starts and when the bench is reset
 const memory = checkMemory(() => ({ purgeSince: -1, purged: false, settledSince: -1 }));
-
-/** True once `test` has held without a break for `seconds` of simulated time. */
-function held(sim: EngineSim, key: 'purgeSince' | 'settledSince', test: boolean, seconds: number): boolean {
-  const m = memory(sim);
-  if (!test) {
-    m[key] = -1;
-    return false;
-  }
-  if (m[key] < 0) m[key] = sim.time;
-  return sim.time - m[key] >= seconds;
-}
+const { held } = watch(memory);
 
 /** The chamber has been blown through with nitrogen for a few seconds since the stand was last made ready. */
 function purged(sim: EngineSim): boolean {

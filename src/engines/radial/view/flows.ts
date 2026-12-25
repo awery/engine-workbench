@@ -3,6 +3,7 @@ import type { FlowPath, FlowSystem } from '../../../core/FlowSystem';
 import { clamp01 } from '../../../core/mathx';
 import { v3 } from '../../../core/geom';
 import { FLOW } from '../../shared/rigkit';
+import { exhaustColor } from '../../shared/exhaustColor';
 import * as acc from '../model/accessories';
 import * as ex from '../model/exhaust';
 import * as lay from '../model/layout';
@@ -29,19 +30,8 @@ export interface FlowFrame {
 export const FLOW_COLORS = { ...FLOW, cooling: 0xa9d6ff, wash: 0xd6e9ff };
 
 const K = 273.15;
-const COOL_GAS = new THREE.Color(0x8fa6c2);
-const HOT_GAS = new THREE.Color(0xff7a3d);
-const WHITE_HOT = new THREE.Color(0xffd27a);
 const WARM_AIR = new THREE.Color(0xff9a5c);
 const COOLING = new THREE.Color(FLOW_COLORS.cooling);
-
-/** Colour of exhaust gas at a temperature in deg C. */
-function gasColor(tC: number, out: THREE.Color): THREE.Color {
-  const t = clamp01((tC - 80) / 520);
-  out.copy(COOL_GAS).lerp(HOT_GAS, t);
-  if (tC > 600) out.lerp(WHITE_HOT, clamp01((tC - 600) / 350));
-  return out;
-}
 
 /** Points round the collector ring from angle a0 to a1 (rad, polar), every few degrees. */
 function alongRing(a0: number, a1: number): THREE.Vector3[] {
@@ -323,14 +313,14 @@ export class RadialFlows {
       p.density = turning ? 0.3 + 0.7 * clamp01(c.fireRate * 0.6 + air * 0.6) : 0;
       const tC = c.Tegt - K;
       egtMean += tC / N_CYL;
-      gasColor(c.fireRate > 0.2 ? tC + 180 : tC, p.colors[0]);
-      gasColor(tC, p.colors[1]);
-      gasColor(tC * 0.8, p.colors[2]);
+      exhaustColor(c.fireRate > 0.2 ? tC + 180 : tC, p.colors[0]);
+      exhaustColor(tC, p.colors[1]);
+      exhaustColor(tC * 0.8, p.colors[2]);
     }
     this.tail.density = turning ? 0.25 + 0.75 * air : 0;
     this.tail.speed = pace * (0.3 + 1.5 * air);
-    gasColor(egtMean * 0.75, this.tail.colors[0]);
-    gasColor(egtMean * 0.55, this.tail.colors[1]);
+    exhaustColor(egtMean * 0.75, this.tail.colors[0]);
+    exhaustColor(egtMean * 0.55, this.tail.colors[1]);
 
     // ── oil ──
     const pressure = clamp01(s.oilPressure / 5.5e5);

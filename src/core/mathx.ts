@@ -16,6 +16,24 @@ export function smoothstep(e0: number, e1: number, x: number): number {
 /** Positive modulo. */
 export const wrap = (x: number, m: number): number => ((x % m) + m) % m;
 
+/** Signed shortest difference on a circle of the given size. */
+export function wrapSigned(d: number, period: number): number {
+  d %= period;
+  if (d > period / 2) d -= period;
+  else if (d < -period / 2) d += period;
+  return d;
+}
+
+/** Read a table of `ys` at evenly spaced `xs`, straight between its points and level beyond its ends. */
+export function lookup(xs: number[], ys: number[], x: number): number {
+  if (x <= xs[0]) return ys[0];
+  const last = xs.length - 1;
+  if (x >= xs[last]) return ys[last];
+  const k = Math.min(last - 1, Math.floor((x - xs[0]) / (xs[1] - xs[0])));
+  const f = (x - xs[k]) / (xs[k + 1] - xs[k]);
+  return ys[k] + (ys[k + 1] - ys[k]) * f;
+}
+
 /** First-order lag: move `current` toward `target` with time constant `tau`. */
 export function approach(current: number, target: number, dt: number, tau: number): number {
   if (tau <= 0) return target;

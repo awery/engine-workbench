@@ -5,6 +5,7 @@ import { formatValue } from '../../../core/units';
 import { BLEED_CLOSES, type MapCondition, chokeFlow, speedLinePR, staticInlet, steadyFuel, surgeFlow, surgePR } from '../cycle';
 import type { TurbojetSim } from '../sim';
 import { cssColor, gasColor } from '../../shared/gasColor';
+import { div, el } from '../../shared/hudDom';
 
 /**
  * The turbojet's overlay: what the gas is doing at each station along the
@@ -17,7 +18,6 @@ import { cssColor, gasColor } from '../../shared/gasColor';
  * the working point up toward the dashed line.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const K = 273.15;
 
 // plot area of the compressor map, in px
@@ -31,21 +31,6 @@ const sx = (w: number) => PLOT.x0 + (clamp(w, 0, FLOW_MAX) / FLOW_MAX) * (PLOT.x
 const sy = (pr: number) => PLOT.y1 - ((clamp(pr, PR_MIN, PR_MAX) - PR_MIN) / (PR_MAX - PR_MIN)) * (PLOT.y1 - PLOT.y0);
 const SPEED_LINES = [0.4, 0.6, 0.8, 1.0];
 const TRAIL = 36;
-
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
 
 const path = (pts: [number, number][]) => pts.map(([w, pr], i) => `${i ? 'L' : 'M'}${sx(w).toFixed(1)} ${sy(pr).toFixed(1)}`).join('');
 

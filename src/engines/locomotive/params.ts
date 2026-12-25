@@ -1,4 +1,5 @@
 import { DEG } from '../../core/mathx';
+import { cycleAngle, sliderTravel } from '../shared/crank';
 
 /**
  * Geometry and timing of the locomotive diesel, shared by the simulation and
@@ -118,10 +119,7 @@ export const NOTCH_RPM = [450, 450, 535, 620, 705, 790, 880, 965, 1050];
 export const NOTCH_LOAD = [0, 0.05, 0.12, 0.23, 0.35, 0.5, 0.66, 0.83, 1];
 
 /** Piston travel down from TDC for a crank angle measured from that cylinder's TDC (rad). */
-export function pistonTravel(theta: number): number {
-  const s = Math.sin(theta);
-  return CRANK_R * (1 - Math.cos(theta)) + ROD - Math.sqrt(ROD * ROD - CRANK_R * CRANK_R * s * s);
-}
+export const pistonTravel = (theta: number): number => sliderTravel(theta, CRANK_R, ROD);
 
 export function cylinderVolume(theta: number): number {
   return V_CLEAR + PISTON_AREA * pistonTravel(theta);
@@ -137,22 +135,10 @@ export function valveLift(v: ValveSpec, cycleDeg: number): number {
 }
 
 /** Cycle angle (deg, 0..720) of a cylinder for a crank angle in radians. */
-export function cycleAngleDeg(crankRad: number, cyl: number): number {
-  let a = crankRad / DEG - FIRE_ANGLE[cyl];
-  a %= 720;
-  if (a < 0) a += 720;
-  return a;
-}
+export const cycleAngleDeg = (crankRad: number, cyl: number): number => cycleAngle(crankRad, FIRE_ANGLE[cyl]);
 
 /** Direction of a crank pin for a crank angle, rad from +X about +Z. */
 export function pinAngle(pin: number, crankRad: number): number {
   return PIN_PHASE[pin] - crankRad;
 }
 
-export type Stroke = 'power' | 'exhaust' | 'intake' | 'compression';
-export function strokeOf(cycleDeg: number): Stroke {
-  if (cycleDeg < 180) return 'power';
-  if (cycleDeg < 360) return 'exhaust';
-  if (cycleDeg < 540) return 'intake';
-  return 'compression';
-}

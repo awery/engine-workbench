@@ -1,4 +1,5 @@
 import { DEG, clamp, smoothstep } from '../../core/mathx';
+import { sliderTravel } from '../shared/crank';
 
 /**
  * Geometry and timing of the low-speed marine diesel, shared by the
@@ -43,10 +44,7 @@ export const CYL_SPACING = 0.88;
 export const CYL_Z: number[] = Array.from({ length: N_CYL }, (_, i) => (2.5 - i) * CYL_SPACING);
 
 /** Piston travel down from TDC for a crank angle measured from that cylinder's TDC (rad). */
-export function pistonTravel(theta: number): number {
-  const s = Math.sin(theta);
-  return CRANK_R * (1 - Math.cos(theta)) + ROD - Math.sqrt(ROD * ROD - CRANK_R * CRANK_R * s * s);
-}
+export const pistonTravel = (theta: number): number => sliderTravel(theta, CRANK_R, ROD);
 
 export function cylinderVolume(theta: number): number {
   return V_CLEAR + PISTON_AREA * pistonTravel(theta);

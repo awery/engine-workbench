@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { checkMemory, forget } from '../src/core/memory';
+import { checkMemory, forget, watch } from '../src/core/memory';
 import { runChecklistHeadless } from '../src/core/script';
 import type { Checklist, EngineSim } from '../src/core/types';
 import { checklists as inlineFour } from '../src/engines/inline-four/checklists';
@@ -100,6 +100,30 @@ describe('the memory of a procedure', () => {
       expect(await runChecklistHeadless(sim, list)).toBe(-1);
       expect(pulls).toBe(run);
     }
+  });
+
+  test('tells how long something has held, and starts counting again when it stops', () => {
+    const { held } = watch(checkMemory(() => ({ steadySince: -1 })));
+    const sim = clock();
+    expect(held(sim, 'steadySince', true, 3)).toBe(false);
+    sim.step(2);
+    expect(held(sim, 'steadySince', true, 3)).toBe(false);
+    sim.step(1);
+    expect(held(sim, 'steadySince', true, 3)).toBe(true);
+    expect(held(sim, 'steadySince', false, 3)).toBe(false);
+    sim.step(5);
+    expect(held(sim, 'steadySince', true, 3)).toBe(false);
+  });
+
+  test('tells whether something has happened at all', () => {
+    const { once } = watch(checkMemory(() => ({ slipped: -1 })));
+    const sim = clock();
+    expect(once(sim, 'slipped', false)).toBe(false);
+    expect(once(sim, 'slipped', true)).toBe(true);
+    sim.step(9);
+    expect(once(sim, 'slipped', false)).toBe(true);
+    forget(sim);
+    expect(once(sim, 'slipped', false)).toBe(false);
   });
 });
 

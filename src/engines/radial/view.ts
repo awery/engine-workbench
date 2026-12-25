@@ -5,16 +5,18 @@ import { MaterialKit } from '../../core/materials';
 import { DEG, TAU, approach, clamp, clamp01 } from '../../core/mathx';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
 import { formatValue } from '../../core/units';
+import { div } from '../shared/hudDom';
 import { bladeTwist } from '../shared/propeller';
 import { type GasShared, burnedGasColor, makeGasShared } from '../shared/cylinderGas';
 import { FLOW, css } from '../shared/rigkit';
 import { Stroboscope } from '../shared/strobe';
+import { StrokeTable } from '../shared/strokeTable';
 import * as acc from './model/accessories';
 import * as lay from './model/layout';
 import * as mov from './model/moving';
 import * as rear from './model/rear';
 import * as stand from './model/stand';
-import { COMPRESSION_HEIGHT, CYL_ANGLE, DECK, FIRING_ORDER, N_CYL, PROP_RADIUS, camRingAngle, cycleAngleDeg, makeRodState, plugOfMagneto, rodKinematics, strokeOf, valveLift } from './params';
+import { COMPRESSION_HEIGHT, CYL_ANGLE, DECK, FIRING_ORDER, N_CYL, PROP_RADIUS, camRingAngle, cycleAngleDeg, makeRodState, plugOfMagneto, rodKinematics, valveLift } from './params';
 import { BINS, type RadialSim } from './sim';
 import { FLOW_COLORS, RadialFlows } from './view/flows';
 import { type Rig, buildRig } from './view/rig';
@@ -22,19 +24,10 @@ import { type Rig, buildRig } from './view/rig';
 const FOUR_PI = 4 * Math.PI;
 const AIR = new THREE.Color(0x3b8fe8);
 const FUEL = new THREE.Color(FLOW.fuel);
-const DEFAULT_FLOOR = -1.3;
-const STROKE_LABEL = { intake: 'Intake', compression: 'Compression', power: 'Power', exhaust: 'Exhaust' } as const;
 /** the blade angle the simulation quotes is at the 42-inch station; the blade is modelled flat at 75 % */
 const STATION_TWIST = bladeTwist(1.0668 / PROP_RADIUS);
 /** where each cylinder stands, as a clock face seen from the cockpit */
 const CLOCK = ['top', 'upper right', 'right', 'lower right', 'bottom right', 'bottom left', 'lower left', 'left', 'upper left'];
-
-interface CycleRow {
-  row: HTMLElement;
-  cursor: HTMLElement;
-  name: HTMLElement;
-  pressure: HTMLElement;
-}
 
 // the fixed points of the valve gear, in the cylinder frame
 const KINDS = ['intake', 'exhaust'] as const;
@@ -135,7 +128,7 @@ export class RadialView implements EngineView {
 
   private strobe = new Stroboscope(FOUR_PI);
   private flows: RadialFlows;
-  private rows: CycleRow[] = [];
+  private strokes!: StrokeTable;
   private hudTimer = 0;
   private bins = new Array<number>(N_CYL).fill(0);
   private live = Array.from({ length: N_CYL }, () => [false, false]);
@@ -422,7 +415,7 @@ export class RadialView implements EngineView {
     this.hudTimer -= dt;
     if (this.showCycle && (this.hudTimer <= 0 || frame.paused)) {
       this.hudTimer = 0.05;
-      this.updateHud(th, frame.units);
+      this.strokes.update(frame.units, this.sim, this.bins, (cyl) => cycleAngleDeg(th, cyl));
     }
   }
 
@@ -435,7 +428,7 @@ export class RadialView implements EngineView {
     (this.rig.propDisc.material as THREE.MeshBasicMaterial).map?.dispose();
     this.thrustText.remove();
     this.hud.remove();
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
   }
 
   // ───────────────────────────── internals ─────────────────────────────
@@ -460,65 +453,13 @@ export class RadialView implements EngineView {
   }
 
   private buildHud(): HTMLElement {
-    const el = document.createElement('div');
-    el.className = 'cycle-hud radial-hud';
-    const title = document.createElement('div');
-    title.className = 'cycle-title';
-    title.textContent = 'Four-stroke cycle, in firing order';
-    el.append(title);
-    for (const i of FIRING_ORDER) {
-      const row = document.createElement('div');
-      row.className = 'cycle-row';
-      const num = document.createElement('span');
-      num.className = 'cycle-num';
-      num.textContent = String(i + 1);
-      num.title = `Cylinder ${i + 1}, ${CLOCK[i]} seen from the cockpit`;
-      const bar = document.createElement('span');
-      bar.className = 'cycle-bar';
-      for (const st of ['intake', 'compression', 'power', 'exhaust']) {
-        const seg = document.createElement('i');
-        seg.className = `cycle-seg ${st}`;
-        bar.append(seg);
-      }
-      const cursor = document.createElement('b');
-      cursor.className = 'cycle-cursor';
-      bar.append(cursor);
-      const name = document.createElement('span');
-      name.className = 'cycle-name';
-      const pressure = document.createElement('span');
-      pressure.className = 'cycle-p';
-      row.append(num, bar, name, pressure);
-      el.append(row);
-      this.rows[i] = { row, cursor, name, pressure };
-    }
-    const legend = document.createElement('div');
-    legend.className = 'cycle-legend';
-    for (const st of ['intake', 'compression', 'power', 'exhaust'] as const) {
-      const item = document.createElement('span');
-      item.className = `cycle-key ${st}`;
-      item.textContent = STROKE_LABEL[st];
-      legend.append(item);
-    }
-    el.append(legend);
-    return el;
-  }
-
-  private updateHud(th: number, units: UnitSystem): void {
-    for (let i = 0; i < N_CYL; i++) {
-      const r = this.rows[i];
-      const ca = cycleAngleDeg(th, i);
-      const stroke = strokeOf(ca);
-      // the bar runs intake, compression, power, exhaust
-      const pos = ((ca + 360) % 720) / 720;
-      r.cursor.style.left = `${(pos * 100).toFixed(1)}%`;
-      if (r.row.dataset.stroke !== stroke) {
-        r.row.dataset.stroke = stroke;
-        r.name.textContent = STROKE_LABEL[stroke];
-      }
-      const c = this.sim.cyl[i];
-      const p = c.trP[this.bins[i]] > 0 ? c.trP[this.bins[i]] : this.sim.amb.p;
-      const text = formatValue(p, 'pressure', units, 1);
-      if (r.pressure.textContent !== text) r.pressure.textContent = text;
-    }
+    const root = div('cycle-hud radial-hud');
+    this.strokes = new StrokeTable(root, {
+      title: 'Four-stroke cycle, in firing order',
+      order: FIRING_ORDER,
+      label: (cyl) => String(cyl + 1),
+      hint: (cyl) => `Cylinder ${cyl + 1}, ${CLOCK[cyl]} seen from the cockpit`,
+    });
+    return root;
   }
 }

@@ -5,6 +5,7 @@ import { smoothstep } from '../../../core/mathx';
 import type { BenchContext, UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { RigKit, makeForceArrow } from '../../shared/rigkit';
+import { sparkTexture } from '../../shared/spark';
 import * as m from '../model';
 import { PART_TEXT } from '../partsInfo';
 import type { TurbofanSim } from '../sim';
@@ -61,22 +62,6 @@ export interface Rig {
   /** flashes at the tips of the two igniter plugs */
   sparks: THREE.Sprite[];
   thrust: ReturnType<typeof makeForceArrow>;
-}
-
-function sparkTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.2, 'rgba(215,225,255,0.9)');
-  grad.addColorStop(0.5, 'rgba(150,160,255,0.25)');
-  grad.addColorStop(1, 'rgba(120,120,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 /** A hinge round the engine axis: the outer group turns to the angle, the inner one swings about its own X axis. */
@@ -338,7 +323,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: T
   part(mesh(m.pipe(m.harnessPath(), 0.012), M('paintBlack', 'fixture', temps.ambient, { color: 0x202326, roughness: 0.7, cut: 0x202326 })), 'harness');
 
   // ───────────────────────────── effects ─────────────────────────────
-  const sparkTex = sparkTexture();
+  const sparkTex = sparkTexture('igniter');
   const sparks = m.IGNITER.angles.map((a) => {
     const mat = new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false });
     const s = new THREE.Sprite(mat);

@@ -18,7 +18,6 @@ import { GasPath } from './view/gasPath';
 import { TurbopropHud } from './view/hud';
 import { type Rig, buildRig } from './view/rig';
 
-const DEFAULT_FLOOR = -1.3;
 /** Revolutions per second of the gas generator and the power turbine at 100 %. */
 const NG_FULL = DESIGN.ngRpm / 60;
 const NPT_FULL = DESIGN.ptRpm / 60;
@@ -371,7 +370,7 @@ export class TurbopropView implements EngineView {
     (this.rig.propDisc.material as THREE.Material).dispose();
     this.thrustText.remove();
     this.hud.remove();
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
   }
 
   private updateThrust(units: UnitSystem, thrust: number): void {

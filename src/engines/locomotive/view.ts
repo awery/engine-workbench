@@ -20,7 +20,6 @@ const FOUR_PI = 4 * Math.PI;
 const AIR = new THREE.Color(0x3b8fe8);
 const COOLING_AIR = 0x9fd0ff;
 /** Where the bench's floor is for the other engines. */
-const DEFAULT_FLOOR = -1.3;
 const S = L.SCALE;
 /** a length of the engine, as the bench sees it */
 const d = (metres: number) => +(metres * S).toFixed(4);
@@ -359,7 +358,7 @@ export class LocomotiveView implements EngineView {
   }
 
   dispose(): void {
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
     this.kit.dispose();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;

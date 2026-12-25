@@ -1,13 +1,5 @@
-import { TAU } from '../../core/mathx';
+import { TAU, wrapSigned } from '../../core/mathx';
 import type { FrameInfo } from '../../core/types';
-
-/** Signed shortest difference on a circle of the given size. */
-function wrapSigned(d: number, period: number): number {
-  d %= period;
-  if (d > period / 2) d -= period;
-  else if (d < -period / 2) d += period;
-  return d;
-}
 
 /**
  * Decides which shaft angle to draw. Slow enough, the view follows the

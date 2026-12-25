@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { meshAngle } from '../../core/geom';
 import { MaterialKit } from '../../core/materials';
-import { DEG, TAU, approach, clamp, clamp01 } from '../../core/mathx';
+import { DEG, TAU, approach, clamp, clamp01, wrapSigned } from '../../core/mathx';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
 import { formatValue } from '../../core/units';
 import { type GasShared, burnedGasColor, makeGasShared } from '../shared/cylinderGas';
@@ -26,20 +26,11 @@ const AIR = new THREE.Color(0x3b8fe8);
 const FUEL = new THREE.Color(FLOW.fuel);
 const COOLING_AIR = 0x9fd0ff;
 /** Where the bench's floor is for the other engines. */
-const DEFAULT_FLOOR = -1.3;
 const TANK_LITRES = 55;
 /** top of the dynamometer's torque arm */
 const ARM_TOP = 0.02;
 /** Turbocharger speeds are far beyond what the eye can follow: shown at up to this many turns a second. */
 const TURBO_SHOWN = 3.2;
-
-/** Signed shortest difference on a circle of the given size. */
-function wrapSigned(d: number, period: number): number {
-  d %= period;
-  if (d > period / 2) d -= period;
-  else if (d < -period / 2) d += period;
-  return d;
-}
 
 export class InlineFourView implements EngineView {
   readonly root: THREE.Object3D;
@@ -399,7 +390,7 @@ export class InlineFourView implements EngineView {
   }
 
   dispose(): void {
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
     this.kit.dispose();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;

@@ -28,7 +28,6 @@ const lpCurve = (revs: number) => STROBE_LIMIT + 0.24 * Math.sqrt(clamp01((revs 
 const hpCurve = (revs: number) => STROBE_LIMIT + 0.6 * Math.sqrt(clamp01((revs - STROBE_LIMIT) / (FULL_HP - STROBE_LIMIT)));
 /** turns of the radial drive shaft per turn of the core */
 const RADIAL_RATIO = 1.2;
-const DEFAULT_FLOOR = -1.3;
 
 /** A distance along the engine, in its metres, as a section plane's offset in the world. */
 const d = (x: number) => +(x * m.SCALE).toFixed(4);
@@ -304,7 +303,7 @@ export class TurbofanView implements EngineView {
   }
 
   dispose(): void {
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
     this.gas.dispose();
     this.kit.dispose();
     this.root.traverse((o) => {

@@ -16,6 +16,7 @@ import * as stand from '../model/stand';
 import { PART_TEXT } from '../partsInfo';
 import { type GasShared, type GasUniforms, makeGasMaterial } from '../../shared/cylinderGas';
 import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
+import { sparkTexture } from '../../shared/spark';
 
 export interface ValveRig {
   kind: 'intake' | 'exhaust';
@@ -97,32 +98,6 @@ export const temps = {
   intake: (s: FlatFourSim) => s.Tman - K,
   shroud: (s: FlatFourSim) => s.amb.T + 0.3 * ((s.cyl[0].Tpipe + s.cyl[3].Tpipe) / 2 - s.amb.T) - K,
 };
-
-function sparkTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.18, 'rgba(210,220,255,0.9)');
-  grad.addColorStop(0.45, 'rgba(140,150,255,0.25)');
-  grad.addColorStop(1, 'rgba(120,120,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  // a few rays
-  g.strokeStyle = 'rgba(255,255,255,0.55)';
-  g.lineWidth = 1.2;
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    g.beginPath();
-    g.moveTo(32, 32);
-    g.lineTo(32 + Math.cos(a) * 26, 32 + Math.sin(a) * 26);
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 function discTexture(): THREE.Texture {
   const c = document.createElement('canvas');
@@ -226,7 +201,7 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
   const pushrodLength = Math.hypot(cyl.CYL.rockerSocketX - socketX0, cyl.CYL.rockerSocketY - CAM_Y);
   const pushrodGeo = crank.pushRodGeometry(pushrodLength);
   const gasGeo = cyl.gasGeometry();
-  const sparkTex = sparkTexture();
+  const sparkTex = sparkTexture('plug');
 
   const ringMat = M('darkSteel', 'internal', temps.oil);
   const pinMat = M('steel', 'internal', temps.oil);

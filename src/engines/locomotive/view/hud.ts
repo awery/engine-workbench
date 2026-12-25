@@ -2,7 +2,9 @@ import { clamp, clamp01 } from '../../../core/mathx';
 import type { UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { HudFit } from '../../shared/hudFit';
-import { FIRING_SEQUENCE, IDLE_RPM, cycleAngleDeg, cylName, strokeOf } from '../params';
+import { div, el, span } from '../../shared/hudDom';
+import { StrokeTable, recordedPressure } from '../../shared/strokeTable';
+import { FIRING_SEQUENCE, IDLE_RPM, cycleAngleDeg, cylName } from '../params';
 import type { LocomotiveSim } from '../sim';
 
 /**
@@ -18,12 +20,10 @@ import type { LocomotiveSim } from '../sim';
  * then the load.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const K = 273.15;
 const BAR = 1e5;
 const PSI = 6894.76;
 const HP = 745.7;
-const STROKE_LABEL = { intake: 'Intake', compression: 'Compression', power: 'Power', exhaust: 'Exhaust' } as const;
 
 // the chart, in px: four panels on one scale of time
 const W = 288;
@@ -87,37 +87,6 @@ const TRACES: Trace[] = [
   },
 ];
 
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
-
-function span(className: string, text?: string, parent?: Element): HTMLSpanElement {
-  const s = document.createElement('span');
-  s.className = className;
-  if (text !== undefined) s.textContent = text;
-  parent?.append(s);
-  return s;
-}
-
-interface CycleRow {
-  cyl: number;
-  row: HTMLElement;
-  cursor: HTMLElement;
-  pressure: HTMLElement;
-  egt: HTMLElement;
-}
-
 interface Meter {
   fill: HTMLElement;
   tick: HTMLElement | null;
@@ -126,7 +95,7 @@ interface Meter {
 
 export class LocomotiveHud {
   readonly element: HTMLElement;
-  private rows: CycleRow[] = [];
+  private strokes: StrokeTable;
   private meters: Meter[] = [];
   private toggle: HTMLButtonElement;
   private chartBox: HTMLElement;
@@ -154,28 +123,13 @@ export class LocomotiveHud {
   constructor(private sim: LocomotiveSim) {
     const root = (this.element = div('cycle-hud loco-hud'));
     this.fit = new HudFit(root);
-    div('cycle-title', 'Twelve cylinders, in firing order', root);
-    for (const cyl of FIRING_SEQUENCE) {
-      const row = div('cycle-row', undefined, root);
-      const name = span('cycle-num', cylName(cyl), row);
-      name.title = `Cylinder ${cylName(cyl)}: ${cylName(cyl)[0]} bank, number ${cylName(cyl)[1]} from the free end`;
-      const bar = span('cycle-bar', undefined, row);
-      for (const s of ['intake', 'compression', 'power', 'exhaust']) {
-        const seg = document.createElement('i');
-        seg.className = `cycle-seg ${s}`;
-        bar.append(seg);
-      }
-      const cursor = document.createElement('b');
-      cursor.className = 'cycle-cursor';
-      bar.append(cursor);
-      const pressure = span('cycle-p', undefined, row);
-      pressure.title = 'Pressure in the cylinder';
-      const egt = span('cycle-p', undefined, row);
-      egt.title = 'Temperature of the exhaust leaving this cylinder';
-      this.rows.push({ cyl, row, cursor, pressure, egt });
-    }
-    const legend = div('cycle-legend', undefined, root);
-    for (const s of ['intake', 'compression', 'power', 'exhaust'] as const) span(`cycle-key ${s}`, STROKE_LABEL[s], legend);
+    this.strokes = new StrokeTable(root, {
+      title: 'Twelve cylinders, in firing order',
+      order: FIRING_SEQUENCE,
+      label: cylName,
+      hint: (cyl) => `Cylinder ${cylName(cyl)}: ${cylName(cyl)[0]} bank, number ${cylName(cyl)[1]} from the free end`,
+      exhaust: 'Temperature of the exhaust leaving this cylinder',
+    });
 
     // the governor's business
     const meters = div('loco-meters', undefined, root);
@@ -346,21 +300,10 @@ export class LocomotiveHud {
   update(units: UnitSystem, viewTheta: number, bins: number[]): void {
     const sim = this.sim;
     this.fit.update(this.chartVisible);
-    for (const r of this.rows) {
-      const ca = cycleAngleDeg(viewTheta, r.cyl);
-      const stroke = strokeOf(ca);
-      // the bar runs intake, compression, power, exhaust
-      r.cursor.style.left = `${((((ca + 360) % 720) / 720) * 100).toFixed(1)}%`;
-      if (r.row.dataset.stroke !== stroke) r.row.dataset.stroke = stroke;
+    for (const r of this.strokes.rows) {
+      this.strokes.placeAt(r, cycleAngleDeg(viewTheta, r.cyl));
       const c = sim.cyl[r.cyl];
-      const p = c.trP[bins[r.cyl]] > 0 ? c.trP[bins[r.cyl]] : sim.amb.p;
-      const text = formatValue(p, 'pressure', units, p < 20 * BAR ? 1 : 0);
-      if (r.pressure.textContent !== text) r.pressure.textContent = text;
-      const egt = formatValue(c.egt - K, 'temperature', units);
-      if (r.egt.textContent !== egt) r.egt.textContent = egt;
-      // a cylinder that should be firing and is not
-      const dead = sim.running && c.fireRate < 0.3;
-      if (r.row.classList.contains('dead') !== dead) r.row.classList.toggle('dead', dead);
+      this.strokes.figures(r, units, recordedPressure(sim, r.cyl, bins), c.egt - K, sim.running && c.fireRate < 0.3);
     }
 
     const rpm = rpmOf(sim);

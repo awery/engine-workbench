@@ -28,7 +28,7 @@ export function clear(el: Element): void {
 }
 
 /** Set text only when it changed, to keep the DOM quiet in the frame loop. */
-export function setText(el: HTMLElement, text: string): void {
+export function setText(el: Element, text: string): void {
   if (el.textContent !== text) el.textContent = text;
 }
 

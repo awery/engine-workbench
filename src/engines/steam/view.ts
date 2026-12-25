@@ -27,7 +27,6 @@ import { type Rig, buildRig } from './view/rig';
  */
 const STROBE_LIMIT = 0.7;
 const shownRevs = (revs: number) => STROBE_LIMIT + 0.42 * Math.log(1 + (revs - STROBE_LIMIT) / STROBE_LIMIT);
-const DEFAULT_FLOOR = -1.3;
 /** coal lying loose, kg/m3 */
 const LOOSE = 720;
 
@@ -514,7 +513,7 @@ export class SteamView implements EngineView {
   }
 
   dispose(): void {
-    this.ctx.stage.setFloorHeight(DEFAULT_FLOOR);
+    this.ctx.stage.setFloorHeight();
     this.interior.dispose();
     this.clouds.dispose();
     this.kit.dispose();

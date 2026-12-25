@@ -4,6 +4,7 @@ import type { UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { cssColor, gasColor } from '../../shared/gasColor';
 import { HudFit } from '../../shared/hudFit';
+import { div, el } from '../../shared/hudDom';
 import { fuelSchedules, type TurbofanSim } from '../sim';
 
 /**
@@ -19,7 +20,6 @@ import { fuelSchedules, type TurbofanSim } from '../sim';
  * deceleration it runs above.
  */
 
-const SVG = 'http://www.w3.org/2000/svg';
 const K = 273.15;
 
 // plot area of the spool chart, in px
@@ -32,21 +32,6 @@ const N1_MAX = 1.1;
 const sx = (n2: number) => PLOT.x0 + ((clamp(n2, N2_MIN, N2_MAX) - N2_MIN) / (N2_MAX - N2_MIN)) * (PLOT.x1 - PLOT.x0);
 const sy = (n1: number) => PLOT.y1 - (clamp(n1, 0, N1_MAX) / N1_MAX) * (PLOT.y1 - PLOT.y0);
 const TRAIL = 48;
-
-function el<T extends keyof SVGElementTagNameMap>(tag: T, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[T] {
-  const e = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  parent?.append(e);
-  return e;
-}
-
-function div(className: string, text?: string, parent?: Element): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = className;
-  if (text !== undefined) d.textContent = text;
-  parent?.append(d);
-  return d;
-}
 
 const path = (pts: [number, number][]) => pts.map(([n2, n1], i) => `${i ? 'L' : 'M'}${sx(n2).toFixed(1)} ${sy(n1).toFixed(1)}`).join('');
 

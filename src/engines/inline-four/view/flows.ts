@@ -3,6 +3,7 @@ import type { FlowPath, FlowSystem } from '../../../core/FlowSystem';
 import { v3 } from '../../../core/geom';
 import { clamp01 } from '../../../core/mathx';
 import { FLOW as C } from '../../shared/rigkit';
+import { exhaustColor } from '../../shared/exhaustColor';
 import * as anc from '../model/ancillaries';
 import * as blk from '../model/block';
 import * as ind from '../model/induction';
@@ -26,23 +27,12 @@ export interface FlowFrame {
 }
 
 const K = 273.15;
-const COOL_GAS = new THREE.Color(0x8fa6c2);
-const HOT_GAS = new THREE.Color(0xff7a3d);
-const WHITE_HOT = new THREE.Color(0xffd27a);
 const COLD_WATER = new THREE.Color(C.coolant);
 const HOT_WATER = new THREE.Color(0xff6a4a);
 const COOL_AIR = new THREE.Color(0x9fd0ff);
 const WARM_AIR = new THREE.Color(0xff9a5c);
 const AIR = new THREE.Color(C.air);
 const HOT_AIR = new THREE.Color(0xe07a4a);
-
-/** Colour of exhaust gas at a temperature in deg C. */
-function gasColor(tC: number, out: THREE.Color): THREE.Color {
-  const t = clamp01((tC - 80) / 520);
-  out.copy(COOL_GAS).lerp(HOT_GAS, t);
-  if (tC > 600) out.lerp(WHITE_HOT, clamp01((tC - 600) / 350));
-  return out;
-}
 
 /** Colour of coolant at a temperature in deg C: blue when cold, toward red as it nears boiling. */
 function waterColor(tC: number, out: THREE.Color): THREE.Color {
@@ -366,9 +356,9 @@ export class InlineFourFlows {
         const p = this.primaries[2 * i + k];
         p.speed = pace * 2.3 * pulse;
         p.density = turning ? 0.3 + 0.7 * clamp01(c.fireRate * 0.6 + air * 0.6) : 0;
-        gasColor(own, p.colors[0]);
-        gasColor(c.fireRate > 0.2 ? egt + 60 : 0.45 * egt, p.colors[1]);
-        gasColor(egt, p.colors[2]);
+        exhaustColor(own, p.colors[0]);
+        exhaustColor(c.fireRate > 0.2 ? egt + 60 : 0.45 * egt, p.colors[1]);
+        exhaustColor(egt, p.colors[2]);
       }
     }
     // the pulses arrive at the turbine one after another, a half turn apart
@@ -379,19 +369,19 @@ export class InlineFourFlows {
     const wgShare = clamp01(s.wgFlow / exTotal);
     this.turbine.speed = pace * (0.3 + 1.4 * throughWheel + 0.8 * Math.max(-0.3, surge) * (1 - wgShare));
     this.turbine.density = turning ? (0.25 + 0.75 * throughWheel) * (1 - 0.6 * wgShare) : 0;
-    gasColor(egt, this.turbine.colors[0]);
-    gasColor(s.Tdown - K, this.turbine.colors[1]);
+    exhaustColor(egt, this.turbine.colors[0]);
+    exhaustColor(s.Tdown - K, this.turbine.colors[1]);
     this.bypass.density = turning && s.wgFlow > 1e-3 ? clamp01(0.25 + 1.4 * wgShare) : 0;
     this.bypass.speed = pace * (0.6 + 1.6 * clamp01(Math.sqrt(s.wgFlow / 0.08)));
-    gasColor(egt, this.bypass.colors[0]);
-    gasColor(egt - 30, this.bypass.colors[1]);
+    exhaustColor(egt, this.bypass.colors[0]);
+    exhaustColor(egt - 30, this.bypass.colors[1]);
     const exNorm = clamp01(Math.sqrt(exTotal / 0.18));
     this.tail.speed = pace * (0.3 + 1.2 * exNorm + 0.4 * Math.max(-0.3, surge) * 0.3);
     this.tail.density = turning ? 0.2 + 0.8 * exNorm : 0;
     const tDown = s.Tdown - K;
-    gasColor(tDown, this.tail.colors[0]);
-    gasColor(ambC + 0.85 * (tDown - ambC), this.tail.colors[1]);
-    gasColor(ambC + 0.55 * (tDown - ambC), this.tail.colors[2]);
+    exhaustColor(tDown, this.tail.colors[0]);
+    exhaustColor(ambC + 0.85 * (tDown - ambC), this.tail.colors[1]);
+    exhaustColor(ambC + 0.55 * (tDown - ambC), this.tail.colors[2]);
 
     // ── oil ──
     const oilP = clamp01(s.oilPressure / 4e5);
