@@ -1,4 +1,6 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global registerProcessor, sampleRate */
+
+import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
 
 /**
  * Sound of the Liberty ship's engine, as it is heard from the starting
@@ -14,45 +16,20 @@
  * hurry of the little engines that drive the pumps, and whatever hisses.
  */
 
-const TWO_PI = Math.PI * 2;
-
-class LibertyProcessor extends AudioWorkletProcessor {
+class LibertyProcessor extends EngineProcessor {
   constructor() {
-    super();
-    const sr = sampleRate;
-    this.queue = [];
+    super({ figures: { rpm: 0, throttle: 0, bypass: 0, drains: 0, relief: 0, safety: 0, screw: 0, air: 0, circ: 0, turning: 0, shifting: 0, boilers: 0, load: 0 }, seed: 290941, lag: 0.045, stereo: true, drive: 0.839244, keep: 0.9991 });
     this.rushes = [];
-    this.tones = [];
-    // targets from the main thread and their smoothed values
-    this.target = { rpm: 0, throttle: 0, bypass: 0, drains: 0, relief: 0, safety: 0, screw: 0, air: 0, circ: 0, turning: 0, shifting: 0, boilers: 0, load: 0, rate: 1, gain: 0 };
-    this.now = { ...this.target, gain: 0 };
-    const line = (seconds) => ({ buf: new Float32Array(Math.ceil(seconds * sr) + 1), i: 0, lp: 0 });
     // the engine room: steel walls all round, a few metres away
-    this.room = [line(0.0233), line(0.0371), line(0.0519)];
-    this.seed = 290941;
+    this.room = [this.line(0.0233), this.line(0.0371), this.line(0.0519)];
     this.heal();
-    this.stopped = false;
-    this.port.onmessage = (e) => {
-      const d = e.data;
-      if (d.stop) this.stopped = true;
-      if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
-      if (d.ev) {
-        for (const ev of d.ev) this.queue.push(ev);
-        this.queue.sort((a, b) => a[1] - b[1]);
-      }
-      if (d.flush) this.queue.length = 0;
-    };
   }
 
   /** Clear every filter and echo, after which the sound rebuilds from silence. */
   heal() {
-    for (const l of this.room) {
-      l.buf.fill(0);
-      l.lp = 0;
-    }
+    super.heal();
+    this.clear(...this.room);
     this.rushes.length = 0;
-    this.tones.length = 0;
-    this.dcL = this.dcR = 0;
     this.pipeLp = this.pipeHp = 0;
     this.jetLp = this.jetHp = this.jetLpR = this.jetHpR = 0;
     this.farLp = this.farLp2 = 0;
@@ -64,21 +41,10 @@ class LibertyProcessor extends AudioWorkletProcessor {
     this.chuffPhase = [0, 0.4, 0.7];
     this.screwPhase = 0;
     this.humPhase = 0;
-    for (const k in this.now) if (this.now[k] !== this.now[k]) this.now[k] = 0;
-  }
-
-  rand() {
-    // xorshift: cheap white noise, -1..1
-    let x = this.seed | 0;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    this.seed = x;
-    return x / 2147483648;
   }
 
   tone(offset, amp, f, decay) {
-    this.tones.push({ pos: -offset, amp, f, decay });
+    this.thumps.push({ pos: -offset, amp, f, decay });
   }
 
   start(ev, offset) {
@@ -124,26 +90,9 @@ class LibertyProcessor extends AudioWorkletProcessor {
     }
   }
 
-  process(_inputs, outputs) {
-    // the engine has left the bench: let the browser clear this away
-    if (this.stopped) return false;
-    const out = outputs[0];
-    const left = out[0];
-    const right = out[1];
-    const n = left.length;
+  render(left, right, n) {
     const sr = sampleRate;
-    const t0 = currentTime;
-    const blockEnd = t0 + n / sr;
-    while (this.queue.length && this.queue[0][1] < blockEnd) {
-      const ev = this.queue.shift();
-      this.start(ev, Math.max(0, Math.round((ev[1] - t0) * sr)));
-    }
-
-    const T = this.target;
     const S = this.now;
-    const smooth = 1 - Math.exp(-n / (0.045 * sr));
-    for (const k in S) S[k] += (T[k] - S[k]) * smooth;
-
     const rate = Math.max(0, S.rate);
     const cont = rate >= 1 ? 1 : Math.sqrt(rate); // steady sounds fade in slow motion
     const revs = (S.rpm / 60) * rate;
@@ -179,16 +128,7 @@ class LibertyProcessor extends AudioWorkletProcessor {
       }
 
       // ── thuds, knocks and the bell ──
-      let knock = 0;
-      for (let j = this.tones.length - 1; j >= 0; j--) {
-        const g = this.tones[j];
-        if (g.pos >= 0) {
-          const t = g.pos / sr;
-          knock += g.amp * Math.sin(TWO_PI * g.f * t) * Math.exp(-t / g.decay);
-          if (t > g.decay * 7) this.tones.splice(j, 1);
-        }
-        g.pos++;
-      }
+      const knock = this.playThumps(7);
 
       // ── steam in the pipe and through the throttle ──
       this.pipeLp += 0.3 * (this.rand() - this.pipeLp);
@@ -262,22 +202,9 @@ class LibertyProcessor extends AudioWorkletProcessor {
       }
 
       const mid = dry * 0.9 + fire + sea + froth + far + hum;
-      let l = mid + jetL + wetL * 0.42;
-      let r = mid + jetR + wetR * 0.42;
-      // keep the loudspeaker centred
-      this.dcL += 0.0009 * (l - this.dcL);
-      this.dcR += 0.0009 * (r - this.dcR);
-      l = (l - this.dcL) * S.gain;
-      r = (r - this.dcR) * S.gain;
-      left[k] = Math.tanh(l * 0.84);
-      right[k] = Math.tanh(r * 0.84);
+      left[k] = mid + jetL + wetL * 0.42;
+      right[k] = mid + jetR + wetR * 0.42;
     }
-    if (left[n - 1] !== left[n - 1] || right[n - 1] !== right[n - 1]) {
-      left.fill(0);
-      right.fill(0);
-      this.heal();
-    }
-    return true;
   }
 }
 

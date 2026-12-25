@@ -1,4 +1,6 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global registerProcessor, sampleRate */
+
+import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
 
 /**
  * Sound of the locomotive diesel, synthesised sample by sample on the audio
@@ -15,50 +17,25 @@
  * fans are added on top.
  */
 
-const TWO_PI = Math.PI * 2;
 const N_CYL = 12;
 
-class LocoProcessor extends AudioWorkletProcessor {
+class LocoProcessor extends EngineProcessor {
   constructor() {
-    super();
-    const sr = sampleRate;
-    this.queue = [];
-    this.pulses = [];
+    super({ figures: { rpm: 0, air: 0, load: 0, turbo: 0, starter: 0, pump: 0, fan: 0, blower: 0 }, seed: 120512, lag: 0.03, stereo: true });
     this.blows = [];
-    this.thumps = [];
-    // targets from the main thread and their smoothed values
-    this.target = { rpm: 0, air: 0, load: 0, turbo: 0, starter: 0, pump: 0, fan: 0, blower: 0, rate: 1, gain: 0 };
-    this.now = { rpm: 0, air: 0, load: 0, turbo: 0, starter: 0, pump: 0, fan: 0, blower: 0, rate: 1, gain: 0 };
-    const line = (seconds) => ({ buf: new Float32Array(Math.ceil(seconds * sr) + 1), i: 0, lp: 0 });
     // the manifold over the V, the gas space of the turbine, and the stack with its silencer
-    this.manifold = line(0.0105);
-    this.stack = line(0.0074);
-    this.drum = line(0.0031);
-    this.seed = 120512;
+    this.manifold = this.line(0.0105);
+    this.stack = this.line(0.0074);
+    this.drum = this.line(0.0031);
+    this.gas = new Float64Array(1);
     this.heal();
-    this.stopped = false;
-    this.port.onmessage = (e) => {
-      const d = e.data;
-      if (d.stop) this.stopped = true;
-      if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
-      if (d.ev) {
-        for (const ev of d.ev) this.queue.push(ev);
-        this.queue.sort((a, b) => a[1] - b[1]);
-      }
-      if (d.flush) this.queue.length = 0;
-    };
   }
 
   /** Clear every filter and echo, after which the sound rebuilds from silence. */
   heal() {
-    for (const l of [this.manifold, this.stack, this.drum]) {
-      l.buf.fill(0);
-      l.lp = 0;
-    }
-    this.pulses.length = 0;
+    super.heal();
+    this.clear(this.manifold, this.stack, this.drum);
     this.blows.length = 0;
-    this.thumps.length = 0;
-    this.dcL = this.dcPrevL = this.dcR = this.dcPrevR = 0;
     this.toneA = this.toneB = this.exEnv = this.hissLp = this.hissHp = 0;
     this.bodyA = this.bodyB = 0;
     this.firePhase = 0;
@@ -69,17 +46,6 @@ class LocoProcessor extends AudioWorkletProcessor {
     this.pumpPhase = this.pumpLp = 0;
     this.fanPhase = this.fanLp = this.fanHp = 0;
     this.blowerPhase = this.blowerLp = this.blowerHp = 0;
-    for (const k in this.now) if (this.now[k] !== this.now[k]) this.now[k] = 0;
-  }
-
-  rand() {
-    // xorshift: cheap white noise, -1..1
-    let x = this.seed | 0;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    this.seed = x;
-    return x / 2147483648;
   }
 
   start(ev, offset) {
@@ -89,7 +55,7 @@ class LocoProcessor extends AudioWorkletProcessor {
       // exhaust valves open: [0, time, cylinder, amplitude, fired]
       const load = this.now.load;
       const len = Math.round(sr * (0.004 + 0.005 * (1 - load) + (ev[4] ? 0 : 0.003)));
-      this.pulses.push({ pos: -offset, len, amp: ev[3], noise: ev[4] ? 0.25 + 0.3 * load : 0.12 });
+      this.pulses.push({ c: 0, pos: -offset, len, amp: ev[3], noise: ev[4] ? 0.25 + 0.3 * load : 0.12 });
     } else if (type === 1) {
       // the fuel lights: [1, time, cylinder, strength]. Each cylinder rings the frame at a pitch of its own.
       const c = Math.min(N_CYL - 1, Math.max(0, ev[2] | 0));
@@ -109,26 +75,9 @@ class LocoProcessor extends AudioWorkletProcessor {
     }
   }
 
-  process(_inputs, outputs) {
-    // the engine has left the bench: let the browser clear this away
-    if (this.stopped) return false;
-    const out = outputs[0];
-    const left = out[0];
-    const right = out[1];
-    const n = left.length;
+  render(left, right, n) {
     const sr = sampleRate;
-    const t0 = currentTime;
-    const blockEnd = t0 + n / sr;
-    while (this.queue.length && this.queue[0][1] < blockEnd) {
-      const ev = this.queue.shift();
-      this.start(ev, Math.max(0, Math.round((ev[1] - t0) * sr)));
-    }
-
-    const T = this.target;
     const S = this.now;
-    const smooth = 1 - Math.exp(-n / (0.03 * sr));
-    for (const k in S) S[k] += (T[k] - S[k]) * smooth;
-
     const rate = Math.max(0, S.rate);
     const slow = Math.max(rate, 0.05);
     const cont = rate >= 1 ? 1 : Math.sqrt(rate); // steady sounds fade in slow motion
@@ -155,25 +104,17 @@ class LocoProcessor extends AudioWorkletProcessor {
     const fanStep = (8 * 19 * Math.max(0.1, S.fan) * slow) / sr;
     const blowerGain = cont * 0.08 * S.blower * S.blower;
     const blowerStep = (6 * 27 * Math.max(0.1, S.blower) * slow) / sr;
-    const pulses = this.pulses;
+    const gas = this.gas;
 
     for (let k = 0; k < n; k++) {
       // ── exhaust pulses into the manifold ──
-      let puff = 0;
-      for (let j = pulses.length - 1; j >= 0; j--) {
-        const p = pulses[j];
-        if (p.pos >= 0) {
-          const x = p.pos / p.len;
-          const fall = (1 - x) * (1 - x);
-          puff += p.amp * (Math.sin(Math.PI * Math.sqrt(x)) * fall * 1.7 + p.noise * this.rand() * fall * x * 4);
-        }
-        if (++p.pos >= p.len) pulses.splice(j, 1);
-      }
+      gas[0] = 0;
+      this.playPulses(gas);
       const man = this.manifold;
       const me = man.buf[man.i];
       man.lp += 0.35 * (me - man.lp);
       // closed at one end, the turbine at the other
-      const my = puff + 0.42 * man.lp;
+      const my = gas[0] + 0.42 * man.lp;
       man.buf[man.i] = my;
       if (++man.i >= man.buf.length) man.i = 0;
       const st = this.stack;
@@ -282,39 +223,13 @@ class LocoProcessor extends AudioWorkletProcessor {
         blower = blowerGain * ((this.blowerLp - this.blowerHp) * (2 + 0.5 * Math.sin(ph)) + 0.07 * Math.sin(ph));
       }
 
-      let extra = 0;
-      for (let j = this.thumps.length - 1; j >= 0; j--) {
-        const g = this.thumps[j];
-        if (g.pos >= 0) {
-          const t = g.pos / sr;
-          extra += g.amp * Math.sin(TWO_PI * g.f * t) * Math.exp(-t / g.decay);
-          if (t > g.decay * 6) this.thumps.splice(j, 1);
-        }
-        g.pos++;
-      }
+      const extra = this.playThumps();
 
       // the stack and the turbocharger stand at the free end, the fans to one side, the resistors to the other
       const centre = 0.62 * ex + air + mech + turbo + starter + pump + extra;
-      let yl = centre + 0.5 * this.bodyA + 0.9 * fan + 0.5 * blower;
-      let yr = centre + 0.5 * this.bodyB + 0.5 * fan + 0.9 * blower;
-      // remove any steady offset, then limit softly
-      const dl = yl - this.dcPrevL + 0.9975 * this.dcL;
-      this.dcPrevL = yl;
-      this.dcL = dl;
-      const dq = yr - this.dcPrevR + 0.9975 * this.dcR;
-      this.dcPrevR = yr;
-      this.dcR = dq;
-      yl = Math.tanh(dl * S.gain * 1.1);
-      yr = Math.tanh(dq * S.gain * 1.1);
-      if (yl !== yl || yr !== yr) {
-        // a bad number must never get stuck in the filters: start them afresh
-        this.heal();
-        yl = yr = 0;
-      }
-      left[k] = yl;
-      if (right) right[k] = yr;
+      left[k] = centre + 0.5 * this.bodyA + 0.9 * fan + 0.5 * blower;
+      right[k] = centre + 0.5 * this.bodyB + 0.5 * fan + 0.9 * blower;
     }
-    return true;
   }
 }
 

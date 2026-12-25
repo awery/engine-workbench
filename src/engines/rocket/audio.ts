@@ -4,7 +4,7 @@ import type { EngineAudio, FrameInfo, SimEvent } from '../../core/types';
 import { WorkletVoice } from '../shared/worklet';
 import { SIZING } from './cycle';
 import type { RocketSim } from './sim';
-import processorUrl from './audio/rocket-processor.js?url';
+import processorUrl from './audio/rocket-processor.js?worker&url';
 
 /** The sudden events the synthesiser plays, by number. */
 const EVENT: Record<string, number> = { valve: 0, ignition: 1, ggLight: 2, flameout: 3, ggOut: 3, cutoff: 4, instability: 5, burnThrough: 5, wreck: 6 };

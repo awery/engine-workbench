@@ -3,7 +3,7 @@ import { clamp, clamp01 } from '../../core/mathx';
 import type { EngineAudio, FrameInfo, SimEvent } from '../../core/types';
 import { WorkletVoice } from '../shared/worklet';
 import { ATM, type LibertySim } from './sim';
-import processorUrl from './audio/liberty-processor.js?url';
+import processorUrl from './audio/liberty-processor.js?worker&url';
 
 /** how loud the steam of each cylinder is when it is let out, for a bar of pressure left in it */
 const RUSH = [0.16, 0.22, 0.5];

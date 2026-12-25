@@ -4,7 +4,7 @@ import type { EngineAudio, FrameInfo, SimEvent } from '../../core/types';
 import { WorkletVoice } from '../shared/worklet';
 import { DESIGN } from './cycle';
 import type { TurbojetSim } from './sim';
-import processorUrl from './audio/turbojet-processor.js?url';
+import processorUrl from './audio/turbojet-processor.js?worker&url';
 
 /**
  * Connects the simulation to the sound synthesiser on the audio thread: a

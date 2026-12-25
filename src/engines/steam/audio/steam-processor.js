@@ -1,4 +1,6 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global registerProcessor, sampleRate */
+
+import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
 
 /**
  * Sound of the steam locomotive, synthesised sample by sample on the audio
@@ -14,46 +16,21 @@
  * the rods and the rollers beneath, and the whistle.
  */
 
-const TWO_PI = Math.PI * 2;
-
-class SteamProcessor extends AudioWorkletProcessor {
+class SteamProcessor extends EngineProcessor {
   constructor() {
-    super();
-    const sr = sampleRate;
-    this.queue = [];
+    super({ figures: { rpm: 0, steam: 0, blower: 0, safety: 0, cocks: 0, injector: 0, exhaustInjector: 0, whistle: 0, draught: 0, train: 0, plug: 0, coast: 0, brake: 0 }, seed: 604472, lag: 0.035, stereo: true, drive: 0.919172, keep: 0.9991 });
     this.puffs = [];
-    this.thumps = [];
-    // targets from the main thread and their smoothed values
-    this.target = { rpm: 0, steam: 0, blower: 0, safety: 0, cocks: 0, injector: 0, exhaustInjector: 0, whistle: 0, draught: 0, train: 0, plug: 0, coast: 0, brake: 0, rate: 1, gain: 0 };
-    this.now = { ...this.target, gain: 0 };
-    const line = (seconds) => ({ buf: new Float32Array(Math.ceil(seconds * sr) + 1), i: 0, lp: 0 });
     // the way up the chimney and back, and the smokebox beneath it
-    this.chimney = line(0.0083);
-    this.box = line(0.0121);
-    this.seed = 604472;
+    this.chimney = this.line(0.0083);
+    this.box = this.line(0.0121);
     this.heal();
-    this.stopped = false;
-    this.port.onmessage = (e) => {
-      const d = e.data;
-      if (d.stop) this.stopped = true;
-      if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
-      if (d.ev) {
-        for (const ev of d.ev) this.queue.push(ev);
-        this.queue.sort((a, b) => a[1] - b[1]);
-      }
-      if (d.flush) this.queue.length = 0;
-    };
   }
 
   /** Clear every filter and echo, after which the sound rebuilds from silence. */
   heal() {
-    for (const l of [this.chimney, this.box]) {
-      l.buf.fill(0);
-      l.lp = 0;
-    }
+    super.heal();
+    this.clear(this.chimney, this.box);
     this.puffs.length = 0;
-    this.thumps.length = 0;
-    this.dcL = this.dcPrevL = this.dcR = this.dcPrevR = 0;
     this.air1 = this.air2 = this.air3 = 0;
     this.jetLp = this.jetHp = this.jetLpR = this.jetHpR = 0;
     this.blowLp = this.blowHp = 0;
@@ -67,17 +44,6 @@ class SteamProcessor extends AudioWorkletProcessor {
     this.pipe = [0, 0, 0];
     this.breathLp = this.breathBand = 0;
     this.squealPhase = 0;
-    for (const k in this.now) if (this.now[k] !== this.now[k]) this.now[k] = 0;
-  }
-
-  rand() {
-    // xorshift: cheap white noise, -1..1
-    let x = this.seed | 0;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    this.seed = x;
-    return x / 2147483648;
   }
 
   start(ev, offset) {
@@ -103,26 +69,9 @@ class SteamProcessor extends AudioWorkletProcessor {
     }
   }
 
-  process(_inputs, outputs) {
-    // the engine has left the bench: let the browser clear this away
-    if (this.stopped) return false;
-    const out = outputs[0];
-    const left = out[0];
-    const right = out[1];
-    const n = left.length;
+  render(left, right, n) {
     const sr = sampleRate;
-    const t0 = currentTime;
-    const blockEnd = t0 + n / sr;
-    while (this.queue.length && this.queue[0][1] < blockEnd) {
-      const ev = this.queue.shift();
-      this.start(ev, Math.max(0, Math.round((ev[1] - t0) * sr)));
-    }
-
-    const T = this.target;
     const S = this.now;
-    const smooth = 1 - Math.exp(-n / (0.035 * sr));
-    for (const k in S) S[k] += (T[k] - S[k]) * smooth;
-
     const rate = Math.max(0, S.rate);
     const cont = rate >= 1 ? 1 : Math.sqrt(rate); // steady sounds fade in slow motion
     const revs = (S.rpm / 60) * rate;
@@ -249,16 +198,7 @@ class SteamProcessor extends AudioWorkletProcessor {
           this.thumps.push({ pos: 0, amp: a * 0.2, f: 2210 + 130 * which, decay: 0.012 });
         }
       }
-      let thump = 0;
-      for (let j = this.thumps.length - 1; j >= 0; j--) {
-        const g = this.thumps[j];
-        if (g.pos >= 0) {
-          const t = g.pos / sr;
-          thump += g.amp * Math.sin(TWO_PI * g.f * t) * Math.exp(-t / g.decay);
-          if (t > g.decay * 7) this.thumps.splice(j, 1);
-        }
-        g.pos++;
-      }
+      const thump = this.playThumps(7);
 
       // ── whistle: a bell with a ring of steam blown across its edge ──
       let whistle = 0;
@@ -286,22 +226,9 @@ class SteamProcessor extends AudioWorkletProcessor {
       }
 
       const mid = exhaust + blow + fire + roll + whistle + inject * 0.8;
-      let l = mid + jetL + cock * 1.05 + thump * 0.92 + squeal;
-      let r = mid + jetR + cock * 0.8 + thump * 1.05 + squeal * 0.8;
-      // keep the loudspeaker centred
-      this.dcL += 0.0009 * (l - this.dcL);
-      this.dcR += 0.0009 * (r - this.dcR);
-      l = (l - this.dcL) * S.gain;
-      r = (r - this.dcR) * S.gain;
-      left[k] = Math.tanh(l * 0.92);
-      right[k] = Math.tanh(r * 0.92);
+      left[k] = mid + jetL + cock * 1.05 + thump * 0.92 + squeal;
+      right[k] = mid + jetR + cock * 0.8 + thump * 1.05 + squeal * 0.8;
     }
-    if (left[n - 1] !== left[n - 1] || right[n - 1] !== right[n - 1]) {
-      left.fill(0);
-      right.fill(0);
-      this.heal();
-    }
-    return true;
   }
 }
 

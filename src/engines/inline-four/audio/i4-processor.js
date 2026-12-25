@@ -1,4 +1,6 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global registerProcessor, sampleRate */
+
+import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
 
 /**
  * Sound of the turbocharged inline four, synthesised sample by sample on the
@@ -23,61 +25,34 @@
  * clutch.
  */
 
-const TWO_PI = Math.PI * 2;
 const N_CYL = 4;
 
-class InlineFourProcessor extends AudioWorkletProcessor {
+class InlineFourProcessor extends EngineProcessor {
   constructor() {
-    super();
-    const sr = sampleRate;
-    this.queue = [];
-    this.pulses = [];
+    super({ figures: { rpm: 0, air: 0, load: 0, starter: 0, pump: 0, fan: 0, turbo: 0, cflow: 0, pr: 1, recirc: 0, wg: 0, tflow: 0, rail: 0, running: 0 }, seed: 41414, lag: 0.03, stereo: true });
     this.rings = [];
-    this.thumps = [];
-    this.bursts = [];
+    this.puffs = [];
     this.grinds = [];
-    // targets from the main thread and their smoothed values
-    const zero = () => ({ rpm: 0, air: 0, load: 0, starter: 0, pump: 0, fan: 0, turbo: 0, cflow: 0, pr: 1, recirc: 0, wg: 0, tflow: 0, rail: 0, running: 0, rate: 1, gain: 0 });
-    this.target = zero();
-    this.now = zero();
-    const line = (seconds) => ({ buf: new Float32Array(Math.ceil(seconds * sr) + 1), i: 0, lp: 0 });
     // the four branches of the header are nearly alike: a tuned four-into-one
-    this.branches = [0.0023, 0.0021, 0.0022, 0.0024].map(line);
-    this.downpipe = line(0.0041);
-    this.box = line(0.0057);
-    this.tail = line(0.0033);
+    this.branches = [0.0023, 0.0021, 0.0022, 0.0024].map((seconds) => this.line(seconds));
+    this.downpipe = this.line(0.0041);
+    this.box = this.line(0.0057);
+    this.tail = this.line(0.0033);
     this.cylIn = new Float32Array(N_CYL);
-    this.seed = 41414;
     this.heal();
-    this.stopped = false;
-    this.port.onmessage = (e) => {
-      const d = e.data;
-      if (d.stop) this.stopped = true;
-      if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
-      if (d.ev) {
-        for (const ev of d.ev) this.queue.push(ev);
-        this.queue.sort((a, b) => a[1] - b[1]);
-      }
-      if (d.flush) this.queue.length = 0;
-    };
   }
 
   /** Clear every filter and echo, after which the sound rebuilds from silence. */
   heal() {
-    for (const l of [...this.branches, this.downpipe, this.box, this.tail]) {
-      l.buf.fill(0);
-      l.lp = 0;
-    }
-    this.pulses.length = 0;
+    super.heal();
+    this.clear(...this.branches, this.downpipe, this.box, this.tail);
     this.rings.length = 0;
-    this.thumps.length = 0;
-    this.bursts.length = 0;
+    this.puffs.length = 0;
     this.grinds.length = 0;
     this.turbA = this.turbB = 0;
     this.toneA = this.toneB = this.env = this.hissLp = this.hissHp = 0;
     this.whooshLp = this.whooshHp = 0;
     this.gateLp = this.gateHp = 0;
-    this.dcL = this.dcPrevL = this.dcR = this.dcPrevR = 0;
     this.firePhase = 0;
     this.intakeLp = this.intakeHp = 0;
     this.tickHp = this.tickPrev = 0;
@@ -86,17 +61,6 @@ class InlineFourProcessor extends AudioWorkletProcessor {
     this.starterPhase = this.starterLp = 0;
     this.pumpPhase = this.pumpLp = 0;
     this.fanPhase = this.fanLp = this.fanHp = 0;
-    for (const k in this.now) if (!Number.isFinite(this.now[k])) this.now[k] = 0;
-  }
-
-  rand() {
-    // xorshift: cheap white noise, -1..1
-    let x = this.seed | 0;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    this.seed = x;
-    return x / 2147483648;
   }
 
   start(ev, offset) {
@@ -126,7 +90,7 @@ class InlineFourProcessor extends AudioWorkletProcessor {
       // one beat of compressor surge: [5, time, level]. The charge pushes back out
       // through the wheel with a chuff, and the shaft stumbles
       const level = Math.min(1, Math.max(0, Number(ev[2]) || 0));
-      this.bursts.push({ pos: -offset, amp: 0.25 + 0.45 * level, decay: 0.022, lp: 0, hp: 0 });
+      this.puffs.push({ pos: -offset, amp: 0.25 + 0.45 * level, decay: 0.022, lp: 0, hp: 0 });
       this.thumps.push({ pos: -offset, amp: 0.18 + 0.25 * level, f: 135, decay: 0.03 });
     } else if (type === 6) {
       // a gear crunched in while the clutch still drives: the dog teeth skate over each other
@@ -134,26 +98,9 @@ class InlineFourProcessor extends AudioWorkletProcessor {
     }
   }
 
-  process(_inputs, outputs) {
-    // the engine has left the bench: let the browser clear this away
-    if (this.stopped) return false;
-    const out = outputs[0];
-    const left = out[0];
-    const right = out[1];
-    const n = left.length;
+  render(left, right, n) {
     const sr = sampleRate;
-    const t0 = currentTime;
-    const blockEnd = t0 + n / sr;
-    while (this.queue.length && this.queue[0][1] < blockEnd) {
-      const ev = this.queue.shift();
-      this.start(ev, Math.max(0, Math.round((ev[1] - t0) * sr)));
-    }
-
-    const T = this.target;
     const S = this.now;
-    const smooth = 1 - Math.exp(-n / (0.03 * sr));
-    for (const k in S) S[k] += (T[k] - S[k]) * smooth;
-
     const rate = Math.max(0, S.rate);
     const pitch = Math.max(0.05, Math.min(rate, 1)); // rotating parts sound slower in slow motion
     const revs = (Math.max(0, S.rpm) / 60) * rate; // rev/s as heard
@@ -202,21 +149,12 @@ class InlineFourProcessor extends AudioWorkletProcessor {
     const fanGain = cont * 0.1 * S.fan * S.fan;
     const fanStep = (7 * 40 * Math.max(0.1, S.fan) * Math.max(rate, 0.05)) / sr;
     const grindStep = (Math.max(8, S.rpm / 60) * 21 * pitch) / sr;
-    const pulses = this.pulses;
     const cylIn = this.cylIn;
 
     for (let k = 0; k < n; k++) {
       // ── exhaust pulses into their branches ──
       cylIn.fill(0);
-      for (let j = pulses.length - 1; j >= 0; j--) {
-        const p = pulses[j];
-        if (p.pos >= 0) {
-          const x = p.pos / p.len;
-          const fall = (1 - x) * (1 - x);
-          cylIn[p.c] += p.amp * (Math.sin(Math.PI * Math.sqrt(x)) * fall * 1.7 + p.noise * this.rand() * fall * x * 4);
-        }
-        if (++p.pos >= p.len) pulses.splice(j, 1);
-      }
+      this.playPulses(cylIn);
       let collector = 0;
       for (let c = 0; c < N_CYL; c++) {
         const br = this.branches[c];
@@ -350,15 +288,15 @@ class InlineFourProcessor extends AudioWorkletProcessor {
         }
         g.pos++;
       }
-      for (let j = this.bursts.length - 1; j >= 0; j--) {
-        const b = this.bursts[j];
+      for (let j = this.puffs.length - 1; j >= 0; j--) {
+        const b = this.puffs[j];
         if (b.pos >= 0) {
           const t = b.pos / sr;
           b.lp += 0.3 * (this.rand() - b.lp);
           b.hp += 0.06 * (b.lp - b.hp);
           const env = Math.min(1, t / 0.002) * Math.exp(-t / b.decay);
           extra += b.amp * (b.lp - b.hp) * 2.2 * env;
-          if (t > b.decay * 6) this.bursts.splice(j, 1);
+          if (t > b.decay * 6) this.puffs.splice(j, 1);
         }
         b.pos++;
       }
@@ -376,39 +314,14 @@ class InlineFourProcessor extends AudioWorkletProcessor {
         }
         if (++g.pos >= g.len) this.grinds.splice(j, 1);
       }
-      for (let j = this.thumps.length - 1; j >= 0; j--) {
-        const g = this.thumps[j];
-        if (g.pos >= 0) {
-          const t = g.pos / sr;
-          extra += g.amp * Math.sin(TWO_PI * g.f * t) * Math.exp(-t / g.decay);
-          if (t > g.decay * 6) this.thumps.splice(j, 1);
-        }
-        g.pos++;
-      }
+      extra += this.playThumps();
 
       // one tailpipe, heard in the middle; the turbocharger and the intake a little to the left of it
       const centre = ex * 0.9 + tick + starter + pump + fan + extra;
       const side = intake + whistle + vent;
-      let yl = centre + 0.62 * side;
-      let yr = centre + 0.42 * side;
-      // remove any steady offset, then limit softly
-      const dl = yl - this.dcPrevL + 0.9975 * this.dcL;
-      this.dcPrevL = yl;
-      this.dcL = dl;
-      const dr = yr - this.dcPrevR + 0.9975 * this.dcR;
-      this.dcPrevR = yr;
-      this.dcR = dr;
-      yl = Math.tanh(dl * S.gain * 1.1);
-      yr = Math.tanh(dr * S.gain * 1.1);
-      if (yl !== yl || yr !== yr) {
-        // a bad number must never get stuck in the filters: start them afresh
-        this.heal();
-        yl = yr = 0;
-      }
-      left[k] = yl;
-      if (right) right[k] = yr;
+      left[k] = centre + 0.62 * side;
+      right[k] = centre + 0.42 * side;
     }
-    return true;
   }
 }
 

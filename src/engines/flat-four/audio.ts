@@ -2,7 +2,7 @@ import type { AudioBus } from '../../core/AudioBus';
 import type { EngineAudio, FrameInfo, SimEvent } from '../../core/types';
 import { WorkletVoice } from '../shared/worklet';
 import type { FlatFourSim } from './sim';
-import processorUrl from './audio/engine-processor.js?url';
+import processorUrl from './audio/engine-processor.js?worker&url';
 
 /**
  * Connects the simulation to the sound synthesiser on the audio thread:

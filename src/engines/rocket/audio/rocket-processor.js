@@ -1,4 +1,6 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global registerProcessor, sampleRate */
+
+import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
 
 /**
  * Sound of the rocket engine, synthesised sample by sample on the audio thread.
@@ -13,37 +15,18 @@
  * of oxygen; a chamber in trouble chugs, or screams.
  */
 
-const TWO_PI = Math.PI * 2;
 /** turbopump revolutions per second at 100 % */
 const FULL_SPEED = 500;
 
-class RocketProcessor extends AudioWorkletProcessor {
+class RocketProcessor extends EngineProcessor {
   constructor() {
-    super();
-    this.queue = [];
-    this.thumps = [];
-    this.bursts = [];
-    // targets from the main thread and their smoothed values
-    const zero = { jet: 0, air: 1, n: 0, gg: 0, pour: 0, chug: 0, scream: 0, sep: 0, helium: 0, chill: 0, fire: 0, rate: 1, gain: 0 };
-    this.target = { ...zero };
-    this.now = { ...zero };
-    this.seed = 90210;
+    super({ figures: { jet: 0, air: 1, n: 0, gg: 0, pour: 0, chug: 0, scream: 0, sep: 0, helium: 0, chill: 0, fire: 0 }, seed: 90210, lag: 0.035 });
     this.heal();
-    this.stopped = false;
-    this.port.onmessage = (e) => {
-      const d = e.data;
-      if (d.stop) this.stopped = true;
-      if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
-      if (d.ev) {
-        for (const ev of d.ev) this.queue.push(ev);
-        this.queue.sort((a, b) => a[1] - b[1]);
-      }
-      if (d.flush) this.queue.length = 0;
-    };
   }
 
   /** Clear every filter, after which the sound rebuilds from silence. */
   heal() {
+    super.heal();
     this.ph1 = this.ph2 = this.ph3 = this.phChug = this.phScream = 0;
     this.drift = 0;
     this.r1 = this.r2 = this.r3 = this.sub = 0;
@@ -56,20 +39,6 @@ class RocketProcessor extends AudioWorkletProcessor {
     this.p1 = this.p2 = 0;
     this.f1 = this.f2 = 0;
     this.wag = 0;
-    this.dc = this.dcPrev = 0;
-    this.thumps.length = 0;
-    this.bursts.length = 0;
-    for (const k in this.now) if (this.now[k] !== this.now[k]) this.now[k] = 0;
-  }
-
-  rand() {
-    // xorshift: cheap white noise, -1..1
-    let x = this.seed | 0;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    this.seed = x;
-    return x / 2147483648;
   }
 
   start(ev, offset) {
@@ -105,26 +74,9 @@ class RocketProcessor extends AudioWorkletProcessor {
     }
   }
 
-  process(_inputs, outputs) {
-    // the engine has left the bench: let the browser clear this away
-    if (this.stopped) return false;
-    const out = outputs[0];
-    const left = out[0];
-    const right = out[1];
-    const n = left.length;
+  render(left, _right, n) {
     const sr = sampleRate;
-    const t0 = currentTime;
-    const blockEnd = t0 + n / sr;
-    while (this.queue.length && this.queue[0][1] < blockEnd) {
-      const ev = this.queue.shift();
-      this.start(ev, Math.max(0, Math.round((ev[1] - t0) * sr)));
-    }
-
-    const T = this.target;
     const S = this.now;
-    const smooth = 1 - Math.exp(-n / (0.035 * sr));
-    for (const k in S) S[k] += (T[k] - S[k]) * smooth;
-
     const rate = Math.min(4, Math.max(0, S.rate));
     const cont = rate >= 1 ? 1 : Math.sqrt(rate); // steady sounds fade in slow motion
     const clip = (x, hi = 1) => Math.min(hi, Math.max(0, x));
@@ -231,43 +183,10 @@ class RocketProcessor extends AudioWorkletProcessor {
       const fire = this.f1 * 3 * fireGain * (1 + 3 * Math.abs(this.f2));
 
       // one-off events
-      let extra = 0;
-      for (let j = this.thumps.length - 1; j >= 0; j--) {
-        const g = this.thumps[j];
-        if (g.pos >= 0) {
-          const t = g.pos / sr;
-          extra += g.amp * Math.sin(TWO_PI * g.f * t) * Math.exp(-t / g.decay);
-          if (t > g.decay * 6) this.thumps.splice(j, 1);
-        }
-        g.pos++;
-      }
-      for (let j = this.bursts.length - 1; j >= 0; j--) {
-        const g = this.bursts[j];
-        if (g.pos >= 0) {
-          const t = g.pos / sr;
-          const env = Math.min(1, t / g.attack) * Math.exp(-t / g.decay);
-          g.lp += g.tone * (this.rand() - g.lp);
-          extra += g.amp * env * g.lp * 3;
-          if (t > g.decay * 6) this.bursts.splice(j, 1);
-        }
-        g.pos++;
-      }
+      const extra = this.playThumps() + this.playBursts();
 
-      let y = roar + pour + ggRasp + whine + hiss + boil + scr + fire + extra;
-      // remove any steady offset, then limit softly
-      const dc = y - this.dcPrev + 0.9975 * this.dc;
-      this.dcPrev = y;
-      this.dc = dc;
-      y = Math.tanh(dc * S.gain * 1.1);
-      if (y !== y) {
-        // a bad number must never get stuck in the filters: start them afresh
-        this.heal();
-        y = 0;
-      }
-      left[k] = y;
-      if (right) right[k] = y;
+      left[k] = roar + pour + ggRasp + whine + hiss + boil + scr + fire + extra;
     }
-    return true;
   }
 }
 

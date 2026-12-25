@@ -3,7 +3,7 @@ import { clamp, clamp01 } from '../../core/mathx';
 import type { EngineAudio, FrameInfo, SimEvent } from '../../core/types';
 import { WorkletVoice } from '../shared/worklet';
 import { ATM, type SteamSim } from './sim';
-import processorUrl from './audio/steam-processor.js?url';
+import processorUrl from './audio/steam-processor.js?worker&url';
 
 /**
  * Connects the simulation to the sound synthesiser on the audio thread:

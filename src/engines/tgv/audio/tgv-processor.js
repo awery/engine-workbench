@@ -1,4 +1,6 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global registerProcessor, sampleRate */
+
+import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
 
 /**
  * Sound of the TGV's power car, synthesised sample by sample on the audio
@@ -13,33 +15,16 @@
  * everything, wheels and wind.
  */
 
-const TWO_PI = Math.PI * 2;
-
-class TgvProcessor extends AudioWorkletProcessor {
+class TgvProcessor extends EngineProcessor {
   constructor() {
-    super();
-    this.queue = [];
+    super({ figures: { hum: 0, load: 0, angle: 1, limp: 0, chop: 0, duty: 0, revs: 0, speed: 0, strain: 0, blower: 0, discs: 0, compressor: 0, horn: 0, hornLow: 0, leak: 0, sparks: 0 }, seed: 380226, lag: 0.04, stereo: true, drive: 1.25 });
     this.hits = [];
-    // targets from the main thread and their smoothed values
-    this.target = { hum: 0, load: 0, angle: 1, limp: 0, chop: 0, duty: 0, revs: 0, speed: 0, strain: 0, blower: 0, discs: 0, compressor: 0, horn: 0, hornLow: 0, leak: 0, sparks: 0, rate: 1, gain: 0 };
-    this.now = { ...this.target, gain: 0 };
-    this.seed = 380226;
     this.heal();
-    this.stopped = false;
-    this.port.onmessage = (e) => {
-      const d = e.data;
-      if (d.stop) this.stopped = true;
-      if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
-      if (d.ev) {
-        for (const ev of d.ev) this.queue.push(ev);
-        this.queue.sort((a, b) => a[1] - b[1]);
-      }
-      if (d.flush) this.queue.length = 0;
-    };
   }
 
   /** Clear every filter, after which the sound rebuilds from silence. */
   heal() {
+    super.heal();
     this.hits.length = 0;
     this.wave = 0;
     this.shock = 0;
@@ -59,18 +44,6 @@ class TgvProcessor extends AudioWorkletProcessor {
     this.pipes = [0, 0, 0, 0, 0, 0];
     this.leakLp = 0;
     this.crackle = 0;
-    this.dcL = this.dcPrevL = this.dcR = this.dcPrevR = 0;
-    for (const k in this.now) if (this.now[k] !== this.now[k]) this.now[k] = 0;
-  }
-
-  rand() {
-    // xorshift: cheap white noise, -1..1
-    let x = this.seed | 0;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    this.seed = x;
-    return x / 2147483648;
   }
 
   start(ev, offset) {
@@ -100,29 +73,13 @@ class TgvProcessor extends AudioWorkletProcessor {
     while (this.hits.length > 28) this.hits.shift();
   }
 
-  process(_inputs, outputs) {
-    // the engine has left the bench: let the browser clear this away
-    if (this.stopped) return false;
-    const out = outputs[0];
-    const left = out[0];
-    const right = out[1] || out[0];
-    const n = left.length;
+  render(left, right, n) {
     const sr = sampleRate;
-    const t0 = currentTime;
-    const blockEnd = t0 + n / sr;
-    while (this.queue.length && this.queue[0][1] < blockEnd) {
-      const ev = this.queue.shift();
-      this.start(ev, Math.max(0, Math.round((ev[1] - t0) * sr)));
-    }
-
-    const T = this.target;
     const S = this.now;
-    const smooth = 1 - Math.exp(-n / (0.04 * sr));
-    for (const k in S) S[k] += (T[k] - S[k]) * smooth;
-    if (S.gain < 1e-4 && T.gain === 0) {
+    if (S.gain < 1e-4 && this.target.gain === 0) {
       left.fill(0);
       right.fill(0);
-      return true;
+      return;
     }
     // slow motion lowers every pitch, as with a record turned slowly
     const rate = Math.max(0.01, S.rate);
@@ -271,22 +228,9 @@ class TgvProcessor extends AudioWorkletProcessor {
         } else c += h.amp * e * Math.sin(TWO_PI * h.f * Math.max(0.2, rate) * t);
       }
 
-      const l = (c + wl + side) * S.gain;
-      const r = (c + wr + 0.6 * side) * S.gain;
-      // take out any steady offset, then round off the loudest peaks
-      this.dcL = l - this.dcPrevL + 0.9975 * this.dcL;
-      this.dcPrevL = l;
-      this.dcR = r - this.dcPrevR + 0.9975 * this.dcR;
-      this.dcPrevR = r;
-      left[i] = Math.tanh(1.25 * this.dcL);
-      right[i] = Math.tanh(1.25 * this.dcR);
+      left[i] = c + wl + side;
+      right[i] = c + wr + 0.6 * side;
     }
-    if (left[n - 1] !== left[n - 1] || right[n - 1] !== right[n - 1]) {
-      this.heal();
-      left.fill(0);
-      right.fill(0);
-    }
-    return true;
   }
 }
 

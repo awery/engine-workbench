@@ -3,7 +3,7 @@ import { clamp01 } from '../../core/mathx';
 import type { EngineAudio, FrameInfo, SimEvent } from '../../core/types';
 import { WorkletVoice } from '../shared/worklet';
 import type { RadialSim } from './sim';
-import processorUrl from './audio/radial-processor.js?url';
+import processorUrl from './audio/radial-processor.js?worker&url';
 
 /**
  * Connects the simulation to the sound synthesiser on the audio thread:

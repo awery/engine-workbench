@@ -1,4 +1,6 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global registerProcessor, sampleRate */
+
+import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
 
 /**
  * Sound of the low-speed marine diesel, synthesised sample by sample on the
@@ -14,50 +16,25 @@
  * another. Blowers, pumps and the air compressor hum along.
  */
 
-const TWO_PI = Math.PI * 2;
 const N_CYL = 6;
 
-class MarineProcessor extends AudioWorkletProcessor {
+class MarineProcessor extends EngineProcessor {
   constructor() {
-    super();
-    const sr = sampleRate;
-    this.queue = [];
-    this.pulses = [];
+    super({ figures: { rpm: 0, air: 0, load: 0, turbo: 0, startAir: 0, blower: 0, pump: 0, comp: 0 }, seed: 600127, lag: 0.03, stereo: true });
     this.blows = [];
-    this.thumps = [];
-    // targets from the main thread and their smoothed values
-    this.target = { rpm: 0, air: 0, load: 0, turbo: 0, startAir: 0, blower: 0, pump: 0, comp: 0, rate: 1, gain: 0 };
-    this.now = { rpm: 0, air: 0, load: 0, turbo: 0, startAir: 0, blower: 0, pump: 0, comp: 0, rate: 1, gain: 0 };
-    const line = (seconds) => ({ buf: new Float32Array(Math.ceil(seconds * sr) + 1), i: 0, lp: 0 });
     // the exhaust receiver, the gas space of the turbine with the uptake, and the silencer
-    this.receiver = line(0.021);
-    this.uptake = line(0.0153);
-    this.drum = line(0.0061);
-    this.seed = 600127;
+    this.receiver = this.line(0.021);
+    this.uptake = this.line(0.0153);
+    this.drum = this.line(0.0061);
+    this.gas = new Float64Array(1);
     this.heal();
-    this.stopped = false;
-    this.port.onmessage = (e) => {
-      const d = e.data;
-      if (d.stop) this.stopped = true;
-      if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
-      if (d.ev) {
-        for (const ev of d.ev) this.queue.push(ev);
-        this.queue.sort((a, b) => a[1] - b[1]);
-      }
-      if (d.flush) this.queue.length = 0;
-    };
   }
 
   /** Clear every filter and echo, after which the sound rebuilds from silence. */
   heal() {
-    for (const l of [this.receiver, this.uptake, this.drum]) {
-      l.buf.fill(0);
-      l.lp = 0;
-    }
-    this.pulses.length = 0;
+    super.heal();
+    this.clear(this.receiver, this.uptake, this.drum);
     this.blows.length = 0;
-    this.thumps.length = 0;
-    this.dcL = this.dcPrevL = this.dcR = this.dcPrevR = 0;
     this.toneA = this.toneB = this.exEnv = this.hissLp = this.hissHp = 0;
     this.bodyA = this.bodyB = 0;
     this.firePhase = 0;
@@ -68,17 +45,6 @@ class MarineProcessor extends AudioWorkletProcessor {
     this.blowerPhase = this.blowerLp = this.blowerHp = 0;
     this.pumpPhase = this.pumpLp = 0;
     this.compPhase = this.compTone = this.compLp = 0;
-    for (const k in this.now) if (this.now[k] !== this.now[k]) this.now[k] = 0;
-  }
-
-  rand() {
-    // xorshift: cheap white noise, -1..1
-    let x = this.seed | 0;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    this.seed = x;
-    return x / 2147483648;
   }
 
   start(ev, offset) {
@@ -89,7 +55,7 @@ class MarineProcessor extends AudioWorkletProcessor {
       // an exhaust valve opens: [0, time, cylinder, amplitude, fired]
       const load = this.now.load;
       const len = Math.round(sr * (0.011 + 0.012 * (1 - load) + (ev[4] ? 0 : 0.006)));
-      this.pulses.push({ pos: -offset, len, amp: ev[3], noise: ev[4] ? 0.2 + 0.3 * load : 0.1 });
+      this.pulses.push({ c: 0, pos: -offset, len, amp: ev[3], noise: ev[4] ? 0.2 + 0.3 * load : 0.1 });
     } else if (type === 1) {
       // the fuel lights: [1, time, cylinder, strength]. Each unit rings the structure at a pitch of its own.
       const a = Math.min(1.4, ev[3]);
@@ -115,26 +81,9 @@ class MarineProcessor extends AudioWorkletProcessor {
     }
   }
 
-  process(_inputs, outputs) {
-    // the engine has left the bench: let the browser clear this away
-    if (this.stopped) return false;
-    const out = outputs[0];
-    const left = out[0];
-    const right = out[1];
-    const n = left.length;
+  render(left, right, n) {
     const sr = sampleRate;
-    const t0 = currentTime;
-    const blockEnd = t0 + n / sr;
-    while (this.queue.length && this.queue[0][1] < blockEnd) {
-      const ev = this.queue.shift();
-      this.start(ev, Math.max(0, Math.round((ev[1] - t0) * sr)));
-    }
-
-    const T = this.target;
     const S = this.now;
-    const smooth = 1 - Math.exp(-n / (0.03 * sr));
-    for (const k in S) S[k] += (T[k] - S[k]) * smooth;
-
     const rate = Math.max(0, S.rate);
     const slow = Math.max(rate, 0.05);
     const cont = rate >= 1 ? 1 : Math.sqrt(rate); // steady sounds fade in slow motion
@@ -163,25 +112,17 @@ class MarineProcessor extends AudioWorkletProcessor {
     const pumpStep = (294 * slow) / sr;
     const compGain = S.comp * 0.05 * cont;
     const compStep = (12.5 * slow) / sr;
-    const pulses = this.pulses;
+    const gas = this.gas;
 
     for (let k = 0; k < n; k++) {
       // ── exhaust: each valve blows down into the receiver ──
-      let puff = 0;
-      for (let j = pulses.length - 1; j >= 0; j--) {
-        const p = pulses[j];
-        if (p.pos >= 0) {
-          const x = p.pos / p.len;
-          const fall = (1 - x) * (1 - x);
-          puff += p.amp * (Math.sin(Math.PI * Math.sqrt(x)) * fall * 1.7 + p.noise * this.rand() * fall * x * 4);
-        }
-        if (++p.pos >= p.len) pulses.splice(j, 1);
-      }
+      gas[0] = 0;
+      this.playPulses(gas);
       const rc = this.receiver;
       const re = rc.buf[rc.i];
       rc.lp += 0.22 * (re - rc.lp);
       // closed at the forward end, the turbine at the other
-      const ry = puff + 0.5 * rc.lp;
+      const ry = gas[0] + 0.5 * rc.lp;
       rc.buf[rc.i] = ry;
       if (++rc.i >= rc.buf.length) rc.i = 0;
       const up = this.uptake;
@@ -292,39 +233,13 @@ class MarineProcessor extends AudioWorkletProcessor {
         comp = compGain * stroke * stroke * (Math.sin(this.compTone * TWO_PI) + 1.6 * this.compLp);
       }
 
-      let extra = 0;
-      for (let j = this.thumps.length - 1; j >= 0; j--) {
-        const g = this.thumps[j];
-        if (g.pos >= 0) {
-          const t = g.pos / sr;
-          extra += g.amp * Math.sin(TWO_PI * g.f * t) * Math.exp(-t / g.decay);
-          if (t > g.decay * 6) this.thumps.splice(j, 1);
-        }
-        g.pos++;
-      }
+      const extra = this.playThumps();
 
       // the turbocharger and the funnel stand aft (right), the air bottles forward (left)
       const centre = air + rumble + pump + extra;
-      let yl = centre + 0.5 * ex + 0.55 * this.bodyA + 0.7 * turbo + 0.75 * blower + blast + comp;
-      let yr = centre + 0.7 * ex + 0.55 * this.bodyB + turbo + blower + 0.7 * blast + 0.6 * comp;
-      // remove any steady offset, then limit softly
-      const dl = yl - this.dcPrevL + 0.9975 * this.dcL;
-      this.dcPrevL = yl;
-      this.dcL = dl;
-      const dq = yr - this.dcPrevR + 0.9975 * this.dcR;
-      this.dcPrevR = yr;
-      this.dcR = dq;
-      yl = Math.tanh(dl * S.gain * 1.1);
-      yr = Math.tanh(dq * S.gain * 1.1);
-      if (yl !== yl || yr !== yr) {
-        // a bad number must never get stuck in the filters: start them afresh
-        this.heal();
-        yl = yr = 0;
-      }
-      left[k] = yl;
-      if (right) right[k] = yr;
+      left[k] = centre + 0.5 * ex + 0.55 * this.bodyA + 0.7 * turbo + 0.75 * blower + blast + comp;
+      right[k] = centre + 0.7 * ex + 0.55 * this.bodyB + turbo + blower + 0.7 * blast + 0.6 * comp;
     }
-    return true;
   }
 }
 

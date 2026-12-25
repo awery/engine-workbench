@@ -2,7 +2,7 @@ import type { AudioBus } from '../../core/AudioBus';
 import { clamp01 } from '../../core/mathx';
 import type { EngineAudio, FrameInfo, SimEvent } from '../../core/types';
 import { WorkletVoice } from '../shared/worklet';
-import processorUrl from './audio/olympus-processor.js?url';
+import processorUrl from './audio/olympus-processor.js?worker&url';
 import { BUCKET, DESIGN } from './cycle';
 import type { OlympusSim } from './sim';
 

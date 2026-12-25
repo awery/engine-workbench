@@ -1,4 +1,6 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global registerProcessor, sampleRate */
+
+import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
 
 /**
  * Sound of the radial, synthesised sample by sample on the audio thread.
@@ -21,7 +23,6 @@
  * induction, valve gear, the starter, the booster coil's buzz and detonation.
  */
 
-const TWO_PI = Math.PI * 2;
 const N_CYL = 9;
 /** speed of sound in the exhaust gas, m/s */
 const C_GAS = 560;
@@ -36,17 +37,11 @@ const BLADES = 2;
 /** impeller turns ten times crank speed and has sixteen vanes */
 const BLOWER = 10 * 16;
 
-class RadialProcessor extends AudioWorkletProcessor {
+class RadialProcessor extends EngineProcessor {
   constructor() {
-    super();
+    super({ figures: { rpm: 0, air: 0, load: 0, thrust: 0, stall: 0, starter: 0, booster: 0 }, seed: 98598, lag: 0.03 });
     const sr = sampleRate;
-    this.queue = [];
-    this.pulses = [];
     this.rings = [];
-    this.thumps = [];
-    // targets from the main thread and their smoothed values
-    this.target = { rpm: 0, air: 0, load: 0, thrust: 0, stall: 0, starter: 0, booster: 0, rate: 1, gain: 0 };
-    this.now = { rpm: 0, air: 0, load: 0, thrust: 0, stall: 0, starter: 0, booster: 0, rate: 1, gain: 0 };
     // each cylinder's two ways round the ring to the outlet at the bottom, in samples, and how much survives each
     this.taps = [];
     let longest = 0;
@@ -62,53 +57,25 @@ class RadialProcessor extends AudioWorkletProcessor {
     this.ring = Array.from({ length: N_CYL }, () => new Float32Array(this.ringLen));
     this.ringI = 0;
     // a short echo in each stack, longer for the cylinders whose stacks reach further
-    this.stacks = Array.from({ length: N_CYL }, (_, c) => ({ buf: new Float32Array(Math.ceil((0.0004 + 0.00008 * Math.abs(4 - c)) * sr) + 1), i: 0, lp: 0 }));
-    this.tail = { buf: new Float32Array(Math.ceil(((2 * TAIL) / C_GAS) * sr) + 1), i: 0, lp: 0 };
+    this.stacks = Array.from({ length: N_CYL }, (_, c) => this.line(0.0004 + 0.00008 * Math.abs(4 - c)));
+    this.tail = this.line((2 * TAIL) / C_GAS);
     this.cylIn = new Float32Array(N_CYL);
-    this.seed = 98598;
     this.heal();
-    this.stopped = false;
-    this.port.onmessage = (e) => {
-      const d = e.data;
-      if (d.stop) this.stopped = true;
-      if (d.p) for (const k in d.p) if (Number.isFinite(d.p[k])) this.target[k] = d.p[k];
-      if (d.ev) {
-        for (const ev of d.ev) this.queue.push(ev);
-        this.queue.sort((a, b) => a[1] - b[1]);
-      }
-      if (d.flush) this.queue.length = 0;
-    };
   }
 
   /** Clear every filter and echo, after which the sound rebuilds from silence. */
   heal() {
+    super.heal();
     for (const r of this.ring) r.fill(0);
-    for (const l of [...this.stacks, this.tail]) {
-      l.buf.fill(0);
-      l.lp = 0;
-    }
-    this.pulses.length = 0;
+    this.clear(...this.stacks, this.tail);
     this.rings.length = 0;
-    this.thumps.length = 0;
     this.lp1 = this.lp2 = this.env = this.hissLp = this.hissHp = 0;
-    this.dc = this.dcPrev = 0;
     this.propPhase = this.propNoise = this.raspLp1 = this.raspLp2 = 0;
     this.firePhase = this.intakeLp = this.intakeHp = 0;
     this.mechHp = this.mechPrev = 0;
     this.blowerPhase = this.blowerWobble = 0;
     this.starterPhase = this.starterLp = 0;
     this.buzzPhase = this.buzzLp = 0;
-    for (const k in this.now) if (this.now[k] !== this.now[k]) this.now[k] = 0;
-  }
-
-  rand() {
-    // xorshift: cheap white noise, -1..1
-    let x = this.seed | 0;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    this.seed = x;
-    return x / 2147483648;
   }
 
   start(ev, offset) {
@@ -140,26 +107,9 @@ class RadialProcessor extends AudioWorkletProcessor {
     }
   }
 
-  process(_inputs, outputs) {
-    // the engine has left the bench: let the browser clear this away
-    if (this.stopped) return false;
-    const out = outputs[0];
-    const left = out[0];
-    const right = out[1];
-    const n = left.length;
+  render(left, _right, n) {
     const sr = sampleRate;
-    const t0 = currentTime;
-    const blockEnd = t0 + n / sr;
-    while (this.queue.length && this.queue[0][1] < blockEnd) {
-      const ev = this.queue.shift();
-      this.start(ev, Math.max(0, Math.round((ev[1] - t0) * sr)));
-    }
-
-    const T = this.target;
     const S = this.now;
-    const smooth = 1 - Math.exp(-n / (0.03 * sr));
-    for (const k in S) S[k] += (T[k] - S[k]) * smooth;
-
     const rate = Math.max(0, S.rate);
     const revs = (S.rpm / 60) * rate; // rev/s as heard
     const cont = rate >= 1 ? 1 : Math.sqrt(rate); // steady sounds fade in slow motion
@@ -190,22 +140,13 @@ class RadialProcessor extends AudioWorkletProcessor {
     const buzzGain = S.booster * 0.045 * cont;
     const buzzStep = (172 * Math.max(rate, 0.05)) / sr;
 
-    const pulses = this.pulses;
     const cylIn = this.cylIn;
     const ringLen = this.ringLen;
 
     for (let k = 0; k < n; k++) {
       // ── exhaust pulses into their stacks ──
       cylIn.fill(0);
-      for (let j = pulses.length - 1; j >= 0; j--) {
-        const p = pulses[j];
-        if (p.pos >= 0) {
-          const x = p.pos / p.len;
-          const fall = (1 - x) * (1 - x);
-          cylIn[p.c] += p.amp * (Math.sin(Math.PI * Math.sqrt(x)) * fall * 1.7 + p.noise * this.rand() * fall * x * 4);
-        }
-        if (++p.pos >= p.len) pulses.splice(j, 1);
-      }
+      this.playPulses(cylIn);
       // ── down each stack, both ways round the ring, to the outlet ──
       const wi = this.ringI;
       let outlet = 0;
@@ -316,31 +257,10 @@ class RadialProcessor extends AudioWorkletProcessor {
         }
         g.pos++;
       }
-      for (let j = this.thumps.length - 1; j >= 0; j--) {
-        const g = this.thumps[j];
-        if (g.pos >= 0) {
-          const t = g.pos / sr;
-          extra += g.amp * Math.sin(TWO_PI * g.f * t) * Math.exp(-t / g.decay);
-          if (t > g.decay * 6) this.thumps.splice(j, 1);
-        }
-        g.pos++;
-      }
+      extra += this.playThumps();
 
-      let y = exhaust * 0.6 + prop + intake + mech + blower + starter + buzz + extra;
-      // remove any steady offset, then limit softly
-      const dc = y - this.dcPrev + 0.9975 * this.dc;
-      this.dcPrev = y;
-      this.dc = dc;
-      y = Math.tanh(dc * S.gain * 1.1);
-      if (y !== y) {
-        // a bad number must never get stuck in the filters: start them afresh
-        this.heal();
-        y = 0;
-      }
-      left[k] = y;
-      if (right) right[k] = y;
+      left[k] = exhaust * 0.6 + prop + intake + mech + blower + starter + buzz + extra;
     }
-    return true;
   }
 }
 

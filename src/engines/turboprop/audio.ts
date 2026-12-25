@@ -5,7 +5,7 @@ import { WorkletVoice } from '../shared/worklet';
 import { DESIGN } from './cycle';
 import type { TurbopropSim } from './sim';
 import { PITCH, TORQUE_LIMIT } from './spec';
-import processorUrl from './audio/turboprop-processor.js?url';
+import processorUrl from './audio/turboprop-processor.js?worker&url';
 
 /**
  * Connects the simulation to the sound synthesiser on the audio thread: the

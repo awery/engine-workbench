@@ -2,7 +2,7 @@ import type { AudioBus } from '../../core/AudioBus';
 import { clamp01 } from '../../core/mathx';
 import type { EngineAudio, FrameInfo, SimEvent } from '../../core/types';
 import { WorkletVoice } from '../shared/worklet';
-import processorUrl from './audio/tgv-processor.js?url';
+import processorUrl from './audio/tgv-processor.js?worker&url';
 import { P_MAX, WHEEL_R } from './params';
 import type { TgvSim } from './sim';
 

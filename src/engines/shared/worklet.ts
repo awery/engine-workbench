@@ -19,7 +19,7 @@ export class WorkletVoice {
   private anchorRate = 0;
 
   /**
-   * @param moduleUrl address of the processor script
+   * @param moduleUrl address of the processor script, imported with `?worker&url`
    * @param processor the name it registers itself under
    */
   constructor(
