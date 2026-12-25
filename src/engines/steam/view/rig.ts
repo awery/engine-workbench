@@ -525,7 +525,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
     g.fillText('4472', w / 2, h * 0.52, w * 0.95);
   });
   const decal = (tex: THREE.Texture, p: { x: number; y: number; z: number; w: number; h: number }, s: number, see: boolean): THREE.Mesh => {
-    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: see, roughness: 0.45, metalness: 0.1, side: THREE.FrontSide });
+    const mat = materials.own(new THREE.MeshStandardMaterial({ map: tex, transparent: see, roughness: 0.45, metalness: 0.1, side: THREE.FrontSide }));
     ctx.cutaway.register(mat, 'casing');
     const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), mat);
     m.position.set(s * p.x, p.y, p.z);
@@ -533,6 +533,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
     model.add(m);
     return m;
   };
+  for (const picture of [brassPlate, number]) materials.own(picture);
   for (const s of [1, -1]) {
     part(decal(brassPlate, f.NAMEPLATE, s, false), 'nameplate');
     decal(number, f.CAB_NUMBER, s, true);

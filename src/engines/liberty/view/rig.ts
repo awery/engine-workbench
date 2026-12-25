@@ -505,7 +505,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: L
   const handle = group(0, 0, 0, stand);
   part(mesh(tl.handle, bright, handle), 'telegraph', 'telegraph', tLive);
   const face = (tex: THREE.Texture, radius: number, parent: THREE.Object3D, x: number, y: number, z: number): THREE.Mesh => {
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0 });
+    const mat = materials.own(new THREE.MeshStandardMaterial({ map: materials.own(tex), roughness: 0.55, metalness: 0 }));
     ctx.cutaway.register(mat, 'casing');
     const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40), mat);
     m.position.set(x, y, z);

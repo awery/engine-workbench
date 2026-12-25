@@ -147,7 +147,8 @@ async function assemble() {
     parts: { add: (o: THREE.Object3D, info: { id: string }) => names.set(o, info.id), addLabel: nothing },
     stage: { ink: new Color() },
   } as unknown as BenchContext;
-  const rig = await buildRig(ctx, new MaterialKit(cutaway), sim);
+  const kit = new MaterialKit(cutaway);
+  const rig = await buildRig(ctx, kit, sim);
   vi.unstubAllGlobals();
   const meshes: { part: string; mesh: THREE.Mesh; bvh: MeshBVH; box: Box3 }[] = [];
   rig.model.traverse((o) => {
@@ -161,7 +162,7 @@ async function assemble() {
     (mesh.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH }).boundsTree = bvh;
     meshes.push({ part: owner ? names.get(owner)! : '', mesh, bvh, box: new Box3() });
   });
-  return { sim, rig, meshes };
+  return { sim, rig, kit, meshes };
 }
 let assembled: ReturnType<typeof assemble> | undefined;
 
@@ -208,6 +209,20 @@ describe('mechanism', () => {
           }
       }
     expect([...hits]).toEqual([]);
+  });
+
+  test('the pictures on the plates and dials are released with the materials', async () => {
+    const { rig, kit } = await (assembled ??= assemble());
+    const pictures = new Set<THREE.Texture>();
+    rig.root.traverse((o) => {
+      const map = ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map;
+      if (map) pictures.add(map);
+    });
+    expect(pictures.size, 'the telegraph and five gauges').toBe(6);
+    const released = new Set<THREE.Texture>();
+    for (const t of pictures) t.addEventListener('dispose', () => released.add(t));
+    kit.dispose();
+    expect(released.size).toBe(6);
   });
 
   test('the pistons come close to the covers and never touch them', () => {

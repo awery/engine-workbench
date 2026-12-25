@@ -80,7 +80,7 @@ const HATCH_CHUNK = /* glsl */ `
 `;
 
 export class MaterialKit {
-  private made: THREE.Material[] = [];
+  private made: { dispose(): void }[] = [];
 
   constructor(private cutaway: Cutaway) {}
 
@@ -134,6 +134,12 @@ export class MaterialKit {
         .replace('#include <clipping_planes_fragment>', HATCH_CHUNK);
     };
     mat.customProgramCacheKey = () => 'cutfill';
+  }
+
+  /** Take charge of something made elsewhere, such as the picture on a plate: it is released together with the materials. */
+  own<T extends { dispose(): void }>(thing: T): T {
+    this.made.push(thing);
+    return thing;
   }
 
   dispose(): void {
