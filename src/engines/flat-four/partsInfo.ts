@@ -1,12 +1,9 @@
+import type { PartText } from '../shared/rigkit';
+
 /**
  * What the operator is told about each part of the flat-four when pointing at
  * it. Kept apart from the 3D code so the text can be read and edited as text.
  */
-export interface PartText {
-  name: string;
-  system: string;
-  description: string;
-}
 
 const S = {
   power: 'Power section',

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { FlowPath, FlowSystem } from '../../../core/FlowSystem';
 import { clamp01 } from '../../../core/mathx';
 import { v3 } from '../../../core/geom';
+import { FLOW } from '../../shared/rigkit';
 import { CAM_Y, CYL_Z, EXHAUST, INTAKE, ROOF, SIDE } from '../params';
 import type { FlatFourSim } from '../sim';
 import * as acc from '../model/accessories';
@@ -11,8 +12,10 @@ import * as ex from '../model/exhaust';
 import * as ind from '../model/induction';
 import * as prop from '../model/propeller';
 import * as stand from '../model/stand';
-import { FLOW_COLORS as C } from './colors';
 import type { Rig } from './rig';
+
+export const FLOW_COLORS = { ...FLOW, cooling: 0xa9d6ff, wash: 0xd6e9ff };
+const C = FLOW_COLORS;
 
 /** What the flows need to know about the current frame. */
 export interface FlowFrame {

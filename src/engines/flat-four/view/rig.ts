@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import type { MaterialKit, MatParams, PresetName } from '../../../core/materials';
-import type { CutKind } from '../../../core/Cutaway';
-import type { BenchContext, UnitSystem } from '../../../core/types';
+import type { MaterialKit } from '../../../core/materials';
+import type { BenchContext } from '../../../core/types';
 import { box, latheX, merge, sweepPipe, sweepRod, v3 } from '../../../core/geom';
 import { formatValue } from '../../../core/units';
 import { CAM_Y, CYL_Z, EXHAUST, INTAKE, PROP_RADIUS, ROOF, SIDE, plugOfMagneto, type ValveSpec } from '../params';
@@ -15,20 +14,8 @@ import * as ind from '../model/induction';
 import * as prop from '../model/propeller';
 import * as stand from '../model/stand';
 import { PART_TEXT } from '../partsInfo';
-import { FLOW_COLORS } from './colors';
 import { type GasShared, type GasUniforms, makeGasMaterial } from '../../shared/cylinderGas';
-
-/** Temperature of a part in deg C, read from the simulation. */
-export type TempFn = (s: FlatFourSim) => number;
-
-export interface ThermalBinding {
-  mat: THREE.MeshPhysicalMaterial;
-  temp: TempFn;
-  metalness: number;
-  roughness: number;
-  /** glows when hot in the normal view too */
-  glows: boolean;
-}
+import { FLOW, RigKit, makeForceArrow } from '../../shared/rigkit';
 
 export interface ValveRig {
   kind: 'intake' | 'exhaust';
@@ -61,6 +48,7 @@ export interface CylinderRig {
 
 export interface Rig {
   root: THREE.Group;
+  kit: RigKit<FlatFourSim>;
   cylinders: CylinderRig[];
   /** everything bolted to the crankshaft: turns with the crank angle */
   rotor: THREE.Group;
@@ -81,8 +69,7 @@ export interface Rig {
   pinion: THREE.Group;
   /** layers of carburettor ice, thinnest first */
   ice: THREE.Mesh[];
-  thrust: { group: THREE.Group; shaft: THREE.Mesh; head: THREE.Mesh; material: THREE.MeshBasicMaterial };
-  thermal: ThermalBinding[];
+  thrust: ReturnType<typeof makeForceArrow>;
   /** centre lines of the eight ignition leads: [cylinder][plug] */
   leadPaths: THREE.Vector3[][][];
   /** engine coordinates of a point given in a cylinder's frame */
@@ -90,6 +77,8 @@ export interface Rig {
 }
 
 const K = 273.15;
+
+/** Temperatures of the parts in deg C, for the thermal view and for the glow of hot metal. */
 export const temps = {
   ambient: (s: FlatFourSim) => s.amb.T - K,
   oil: (s: FlatFourSim) => s.Toil - K,
@@ -156,26 +145,9 @@ function discTexture(): THREE.Texture {
 export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFourSim, shared: GasShared): Promise<Rig> {
   const root = new THREE.Group();
   root.name = 'flat-four';
-  const thermal: ThermalBinding[] = [];
   const { parts } = ctx;
-
-  const M = (preset: PresetName, kind: CutKind = 'casing', temp: TempFn = temps.ambient, overrides: Partial<MatParams> = {}, glows = false): THREE.MeshPhysicalMaterial => {
-    const mat = kit.make(preset, kind, overrides);
-    thermal.push({ mat, temp, metalness: mat.metalness, roughness: mat.roughness, glows });
-    return mat;
-  };
-  const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D = root, shadow = true): THREE.Mesh => {
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = shadow;
-    m.receiveShadow = shadow;
-    parent.add(m);
-    return m;
-  };
-  const part = (object: THREE.Object3D, key: string, id: string = key, extra: { name?: string; live?: (u: UnitSystem) => string } = {}): void => {
-    const text = PART_TEXT[key];
-    parts.add(object, { id, name: extra.name ?? text.name, system: text.system, description: text.description, live: extra.live });
-  };
-  const liveTemp = (label: string, fn: TempFn) => (u: UnitSystem) => `${label} ${formatValue(fn(sim), 'temperature', u)}`;
+  const rk = new RigKit<FlatFourSim>(ctx, kit, sim, root, PART_TEXT, temps.ambient);
+  const { M, mesh, part, tag, liveTemp } = rk;
 
   // ───────────────────────────── crankcase and sump ─────────────────────────────
   await ctx.progress('Casting the crankcase');
@@ -362,7 +334,7 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
   part(mesh(ind.carbBodyGeometry(), carbMat), 'carburettor', 'carburettor', { live: liveTemp('Venturi', temps.carb) });
   part(mesh(ind.riserGeometry(), carbMat), 'carburettor');
   part(mesh(ind.floatBowlGeometry(), M('castAluminium', 'casing', temps.carb, { color: 0xa3a9af, roughness: 0.5 })), 'floatBowl');
-  const fuelMat = kit.custom({ color: FLOW_COLORS.fuel, metalness: 0, roughness: 0.1, opacity: 0.7, cut: FLOW_COLORS.fuel }, 'fluid');
+  const fuelMat = kit.custom({ color: FLOW.fuel, metalness: 0, roughness: 0.1, opacity: 0.7, cut: FLOW.fuel }, 'fluid');
   const bowlFuel = mesh(ind.bowlFuelGeometry(), fuelMat, root, false);
   bowlFuel.position.y = ind.BOWL_FUEL.floor;
   part(bowlFuel, 'fuel');
@@ -539,15 +511,9 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
   root.add(propDisc);
 
   // thrust arrow in front of the spinner
-  const thrustMat = new THREE.MeshBasicMaterial({ color: 0xefefef, transparent: true, opacity: 0.92, depthTest: false });
-  const thrustGroup = new THREE.Group();
-  thrustGroup.position.set(0, 0, prop.HUB.spinnerEnd + 0.03);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 16).rotateX(Math.PI / 2).translate(0, 0, 0.5), thrustMat);
-  const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.09, 20).rotateX(Math.PI / 2).translate(0, 0, 0.045), thrustMat);
-  shaft.renderOrder = arrowHead.renderOrder = 6;
-  thrustGroup.add(shaft, arrowHead);
-  thrustGroup.visible = false;
-  root.add(thrustGroup);
+  const thrust = makeForceArrow();
+  thrust.group.position.set(0, 0, prop.HUB.spinnerEnd + 0.03);
+  root.add(thrust.group);
 
   // ───────────────────────────── test stand ─────────────────────────────
   await ctx.progress('Rolling in the test stand');
@@ -561,7 +527,7 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
     live: (u) => `${formatValue(Math.max(0, sim.tank), 'volume', u, 1)} of fuel`,
   });
   part(mesh(tank.cap, M('paintRed', 'fixture')), 'tank');
-  const tankFuel = mesh(stand.tankFuelGeometry(), kit.custom({ color: FLOW_COLORS.fuel, metalness: 0, roughness: 0.1, opacity: 0.7, cut: FLOW_COLORS.fuel }, 'fixture'), root, false);
+  const tankFuel = mesh(stand.tankFuelGeometry(), kit.custom({ color: FLOW.fuel, metalness: 0, roughness: 0.1, opacity: 0.7, cut: FLOW.fuel }, 'fixture'), root, false);
   tankFuel.position.y = stand.TANK_FUEL.floor;
   part(tankFuel, 'fuel');
   const fv = stand.fuelValveGeometry();
@@ -595,7 +561,6 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
   for (const p of stand.starterCablePaths()) part(mesh(stand.cableGeometry(p), cableMat), 'starterCable');
 
   // name tags for the main parts
-  const tag = (pos: THREE.Vector3, key: string, id: string = key, text?: string) => parts.addLabel(root, pos, text ?? PART_TEXT[key].name, id);
   tag(v3(0, 0.2, 0.06), 'crankcase');
   tag(v3(0, -0.2, 0.14), 'sump');
   tag(toEngine(1, v3(0.3, 0.13, 0)), 'head', 'head2', 'Cylinder head');
@@ -622,6 +587,7 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
 
   return {
     root,
+    kit: rk,
     cylinders,
     rotor,
     camPivot,
@@ -640,8 +606,7 @@ export async function buildRig(ctx: BenchContext, kit: MaterialKit, sim: FlatFou
     primerKnob,
     pinion,
     ice,
-    thrust: { group: thrustGroup, shaft, head: arrowHead, material: thrustMat },
-    thermal,
+    thrust,
     leadPaths,
     toEngine,
   };

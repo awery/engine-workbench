@@ -3,7 +3,6 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { meshAngle } from '../../core/geom';
 import { MaterialKit } from '../../core/materials';
 import { DEG, TAU, approach, clamp, clamp01 } from '../../core/mathx';
-import { incandescence, thermalColor, thermalPosition } from '../../core/thermal';
 import type { BenchContext, CutPreset, EngineView, FlowGroupSpec, FrameInfo, UnitSystem, ViewOption } from '../../core/types';
 import { formatValue } from '../../core/units';
 import * as acc from './model/accessories';
@@ -14,24 +13,16 @@ import * as ind from './model/induction';
 import * as stand from './model/stand';
 import { CAM_Y, CRANK_R, DECK, PIN_PHASE, ROCKER_RATIO, ROD, ROOF, SIDE, cycleAngleDeg, pistonTravel, plugOfMagneto, strokeOf, valveLift } from './params';
 import { BINS, type FlatFourSim } from './sim';
-import { FLOW_COLORS, css } from './view/colors';
-import { FlatFourFlows } from './view/flows';
-import { burnedGasColor, makeGasShared } from '../shared/cylinderGas';
+import { FLOW_COLORS, FlatFourFlows } from './view/flows';
+import { type GasShared, burnedGasColor, makeGasShared } from '../shared/cylinderGas';
+import { css } from '../shared/rigkit';
+import { Stroboscope } from '../shared/strobe';
 import { type Rig, buildRig } from './view/rig';
 
 const FOUR_PI = 4 * Math.PI;
 const AIR = new THREE.Color(0x3b8fe8);
 const FUEL = new THREE.Color(FLOW_COLORS.fuel);
-const tmp = new THREE.Color();
 const STROKE_LABEL = { intake: 'Intake', compression: 'Compression', power: 'Power', exhaust: 'Exhaust' } as const;
-
-/** Signed shortest difference a - b on a circle of the given size. */
-function wrapSigned(d: number, period: number): number {
-  d %= period;
-  if (d > period / 2) d -= period;
-  else if (d < -period / 2) d += period;
-  return d;
-}
 
 interface CycleRow {
   row: HTMLElement;
@@ -105,19 +96,10 @@ export class FlatFourView implements EngineView {
   readonly hud: HTMLElement;
   readonly options: ViewOption[];
 
-  /** crank angle being shown, rad, 0..4pi */
-  viewTheta = 0;
-  /** slow the motion shown when the engine turns too fast for the eye */
-  stroboscope = true;
   showThrust = true;
   showCycle = true;
 
-  private strobing = false;
-  /** while easing back onto the true angle: how far the drawing still is from it, rad */
-  private viewLag: number | null = null;
-  private shownRevPerSec = 0;
-  private thermalOn = false;
-  private gasShared = makeGasShared();
+  private strobe = new Stroboscope(FOUR_PI);
   private flows: FlatFourFlows;
   private rows: CycleRow[] = [];
   private hudTimer = 0;
@@ -159,9 +141,8 @@ export class FlatFourView implements EngineView {
     private sim: FlatFourSim,
     private kit: MaterialKit,
     private rig: Rig,
-    shared: ReturnType<typeof makeGasShared>,
+    private gasShared: GasShared,
   ) {
-    this.gasShared = shared;
     this.root = rig.root;
     this.flows = new FlatFourFlows(ctx.flows, rig, sim);
     this.socketX0 = crank.CAM.baseR + crank.TAPPET.length - 0.006;
@@ -180,8 +161,8 @@ export class FlatFourView implements EngineView {
         id: 'strobe',
         label: 'Stroboscope',
         hint: 'At speed, show the motion slowed down so the four strokes can be followed. Off: the parts move at their true speed.',
-        get: () => this.stroboscope,
-        set: (on) => (this.stroboscope = on),
+        get: () => this.strobe.enabled,
+        set: (on) => (this.strobe.enabled = on),
       },
       {
         id: 'cycle',
@@ -201,30 +182,16 @@ export class FlatFourView implements EngineView {
         set: (on) => (this.showThrust = on),
       },
     ];
-    this.viewTheta = sim.theta;
+    this.strobe.angle = sim.theta;
     this.update({ dtReal: 0, timeScale: 1, paused: true, units: 'metric' });
   }
 
   statusText(): string {
-    if (!this.strobing) return '';
-    const real = Math.abs(this.sim.omega) * 9.5493;
-    const shown = Math.abs(this.shownRevPerSec) * 60;
-    return `Stroboscope: ${Math.round(real / 10) * 10} rpm shown at ${Math.round(shown / 10) * 10} rpm`;
+    return this.strobe.statusText(this.sim.omega);
   }
 
   setThermalView(on: boolean): void {
-    if (this.thermalOn === on) return;
-    this.thermalOn = on;
-    if (!on) {
-      for (const b of this.rig.thermal) {
-        const m = b.mat;
-        m.color.copy(m.userData.baseColor as THREE.Color);
-        m.emissive.copy(m.userData.baseEmissive as THREE.Color);
-        m.emissiveIntensity = m.userData.baseEmissiveIntensity as number;
-        m.metalness = b.metalness;
-        m.roughness = b.roughness;
-      }
-    }
+    this.rig.kit.setThermalView(on);
   }
 
   update(frame: FrameInfo): void {
@@ -233,8 +200,7 @@ export class FlatFourView implements EngineView {
     const dt = frame.dtReal;
     const live = frame.paused ? 0 : 1;
 
-    this.advanceViewAngle(frame);
-    const th = this.viewTheta;
+    const th = this.strobe.advance(sim.theta, sim.omega, frame);
 
     // ── rotating parts ──
     rig.rotor.rotation.z = th;
@@ -404,24 +370,7 @@ export class FlatFourView implements EngineView {
     (rig.propDisc.material as THREE.MeshBasicMaterial).color.copy(this.ctx.stage.ink);
     this.updateThrust(frame.units);
 
-    // ── temperatures ──
-    if (this.thermalOn) {
-      const [lo, hi] = this.thermalRange;
-      for (const b of rig.thermal) {
-        thermalColor(thermalPosition(b.temp(sim), lo, hi), tmp);
-        b.mat.color.copy(tmp);
-        b.mat.emissive.copy(tmp).multiplyScalar(0.5);
-        b.mat.emissiveIntensity = 1;
-        b.mat.metalness = 0;
-        b.mat.roughness = 0.9;
-      }
-    } else {
-      for (const b of rig.thermal) {
-        if (!b.glows) continue;
-        incandescence(b.temp(sim), b.mat.emissive);
-        b.mat.emissiveIntensity = 1.6;
-      }
-    }
+    rig.kit.updateThermal(this.thermalRange);
 
     // ── flows ──
     const ts = frame.timeScale;
@@ -430,7 +379,7 @@ export class FlatFourView implements EngineView {
     this.hudTimer -= dt;
     if (this.showCycle && (this.hudTimer <= 0 || frame.paused)) {
       this.hudTimer = 0.05;
-      this.updateHud(frame.units);
+      this.updateHud(th, frame.units);
     }
   }
 
@@ -445,41 +394,6 @@ export class FlatFourView implements EngineView {
   }
 
   // ───────────────────────────── internals ─────────────────────────────
-
-  /**
-   * Decide which crank angle to draw. Slow enough, the view follows the
-   * simulation exactly. Too fast for the eye (and for a 60 Hz screen), it
-   * free-runs at a comfortable speed instead, like a stroboscope, and each
-   * cylinder shows what the simulation recorded at that angle on its last cycle.
-   */
-  private advanceViewAngle(frame: FrameInfo): void {
-    const sim = this.sim;
-    const ts = frame.paused ? 0 : frame.timeScale;
-    const revs = (sim.omega / TAU) * ts; // rev/s as it would appear on screen
-    const limit = this.stroboscope ? 1.6 : Infinity;
-    if (Math.abs(revs) <= limit) {
-      // the difference is carried from frame to frame: measured afresh it would include the crank's own motion, and never die away
-      let err = this.strobing ? (this.viewLag ?? wrapSigned(this.viewTheta - sim.theta, FOUR_PI)) : 0;
-      if (this.strobing && Math.abs(err) > 0.03 && frame.dtReal > 0) {
-        // ease back onto the true angle
-        err *= Math.exp(-frame.dtReal / 0.1);
-        this.viewLag = err;
-      } else {
-        err = 0;
-        this.strobing = false;
-        this.viewLag = null;
-      }
-      this.viewTheta = (((sim.theta + err) % FOUR_PI) + FOUR_PI) % FOUR_PI;
-      this.shownRevPerSec = revs;
-    } else {
-      this.strobing = true;
-      this.viewLag = null;
-      const a = Math.abs(revs);
-      const shown = (limit + 0.9 * Math.log(1 + (a - limit) / limit)) * Math.sign(revs);
-      this.shownRevPerSec = shown;
-      this.viewTheta = (((this.viewTheta + shown * TAU * frame.dtReal) % FOUR_PI) + FOUR_PI) % FOUR_PI;
-    }
-  }
 
   private updateThrust(units: UnitSystem): void {
     const t = this.rig.thrust;
@@ -544,10 +458,10 @@ export class FlatFourView implements EngineView {
     return el;
   }
 
-  private updateHud(units: UnitSystem): void {
+  private updateHud(th: number, units: UnitSystem): void {
     for (let i = 0; i < 4; i++) {
       const r = this.rows[i];
-      const ca = cycleAngleDeg(this.viewTheta, i);
+      const ca = cycleAngleDeg(th, i);
       const stroke = strokeOf(ca);
       // the bar runs intake, compression, power, exhaust
       const pos = ((ca + 360) % 720) / 720;
