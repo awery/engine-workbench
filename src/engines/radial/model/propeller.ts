@@ -19,10 +19,15 @@ import { NOSE } from './layout';
 
 export const HUB = { z0: NOSE.noseZ1 + 0.02, z1: 0.495, r: 0.078, cylinderR: 0.086, cylinderZ1: 0.6 };
 export const BLADE_Z = 0.425;
+/**
+ * The outline is the standard one. The simulation widens its blades by a
+ * quarter to match the published thrust; drawn that wide they look like
+ * paddles, and these blades were not.
+ */
 const BLADE: BladeShape = {
   radius: PROP_RADIUS,
   camber: 0.04,
-  chord: (x) => chordFraction(Math.max(x, 0.25)) * PROP_RADIUS * (x > 0.25 ? chordFraction(x) / chordFraction(0.25) : 1),
+  chord: (x) => chordFraction(Math.max(x, 0.25)) * PROP_RADIUS,
   thickness: (x) => 0.17 - 0.11 * x,
   shank: { width: 0.088, thickness: 0.98, from: 0.11, to: 0.25 },
   axis: { at: 0.38, shank: 0.12 },

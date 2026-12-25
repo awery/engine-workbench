@@ -10,7 +10,8 @@ import * as mov from '../src/engines/radial/model/moving';
 import * as prop from '../src/engines/radial/model/propeller';
 import * as rear from '../src/engines/radial/model/rear';
 import * as stand from '../src/engines/radial/model/stand';
-import { CYL_ANGLE, DECK, EXHAUST, INTAKE, N_CYL, V_CLEAR, camRingAngle, cycleAngleDeg, valveLift } from '../src/engines/radial/params';
+import { CYL_ANGLE, DECK, EXHAUST, INTAKE, N_CYL, PROP_RADIUS, V_CLEAR, camRingAngle, cycleAngleDeg, valveLift } from '../src/engines/radial/params';
+import { chordFraction } from '../src/engines/shared/propeller';
 
 vi.setConfig({ testTimeout: 120_000 });
 const verbose = !!(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.MODEL_VERBOSE;
@@ -142,6 +143,19 @@ describe('radial model geometry', () => {
     check('harness ring', acc.harnessRingGeometry);
     check('leads', acc.leadsGeometry);
     check('magneto leads', acc.magnetoLeadsGeometry);
+  });
+
+  it('gives the propeller blade the standard outline', () => {
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    for (const x of [0.3, 0.45, 0.6, 0.75, 0.9, 0.97]) {
+      // the section at this station: the points that lie at the start of a piece of blade
+      const pos = prop.bladeGeometry(x, x + 0.01, 1).attributes.position;
+      const ring = Array.from({ length: pos.count }, (_, i) => i).filter((i) => Math.abs(pos.getY(i) - x * PROP_RADIUS) < 1e-6);
+      let chord = 0;
+      for (const i of ring) for (const j of ring) chord = Math.max(chord, a.fromBufferAttribute(pos, i).distanceTo(b.fromBufferAttribute(pos, j)));
+      expect(chord / PROP_RADIUS, `at ${x} of the radius`).toBeCloseTo(chordFraction(x), 2);
+    }
   });
 
   it('builds the exhaust, the propeller and the stand', () => {
