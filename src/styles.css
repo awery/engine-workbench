@@ -705,10 +705,16 @@ p {
 }
 
 /* engine page */
+.engine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
 .engine-name {
   font-size: 16px;
   font-weight: 650;
-  margin-bottom: 6px;
 }
 .specs {
   display: grid;
@@ -726,7 +732,6 @@ p {
 .engine-list {
   display: grid;
   gap: 8px;
-  margin-top: 10px;
 }
 .engine-category {
   margin-top: 8px;
@@ -843,8 +848,8 @@ p {
 .hud-slot {
   justify-self: start;
 }
-/* the button that folds it away stands over it on a small screen only (see below) */
-.hud-fold {
+/* the button that folds something away is there on a small screen only (see below): over the engine's display, and beside the engine's name in the settings */
+.fold-button {
   display: none;
 }
 .cycle-hud {
@@ -2894,6 +2899,11 @@ p {
     gap: 12px 14px;
   }
 
+  /* the engine on the bench gives its name, and the list of engines comes right under it */
+  .details-folded .engine-details {
+    display: none;
+  }
+
   /* over the view: the engine's display, and under it the warning lights */
   .top-strip {
     left: 8px;
@@ -2908,8 +2918,9 @@ p {
   .hud-slot {
     max-width: 100%;
   }
-  .hud-fold {
+  .fold-button {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 6px;
     height: 34px;
@@ -2921,13 +2932,13 @@ p {
     font-size: 11.5px;
     cursor: pointer;
   }
-  .hud-fold .icon {
+  .fold-button .icon {
     transform: rotate(-90deg);
   }
-  .hud-fold[aria-expanded='true'] {
+  .fold-button[aria-expanded='true'] {
     color: var(--text);
   }
-  .hud-fold[aria-expanded='true'] .icon {
+  .fold-button[aria-expanded='true'] .icon {
     transform: none;
   }
   /* no display to fold: the engine has none, or it was switched off in the settings */

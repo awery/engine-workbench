@@ -53,7 +53,7 @@ export class App {
   private controls: ControlsPanel;
 
   private hudSlot = h('div', { class: 'hud-body' });
-  private hudFold = h('button', { class: 'hud-fold', attrs: { type: 'button' }, on: { click: () => this.foldHud(!this.hudFolded) } }, h('span', { text: 'Engine display' }), icon(ICONS.chevron, 14));
+  private hudFold = h('button', { class: 'fold-button hud-fold', attrs: { type: 'button' }, on: { click: () => this.foldHud(!this.hudFolded) } }, h('span', { text: 'Engine display' }), icon(ICONS.chevron, 14));
   /** on a small screen the engine's own display waits folded until it is asked for; elsewhere it is always open */
   private hudFolded = true;
   private status = h('div', { class: 'status-text' });

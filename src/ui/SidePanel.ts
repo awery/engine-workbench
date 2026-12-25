@@ -99,6 +99,9 @@ export class SidePanel {
 
   // engine page
   private enginePage = h('div', { class: 'panel-page' });
+  /** folds the description and figures of the engine on the bench, so that a small screen shows the list of engines under them */
+  private detailsFold = h('button', { class: 'fold-button', attrs: { type: 'button', 'aria-controls': 'engine-details' }, on: { click: () => this.foldDetails(!this.detailsFolded) } }, h('span', { text: 'Details' }), icon(ICONS.chevron, 14));
+  private detailsFolded = true;
 
   constructor(
     private bench: Workbench,
@@ -215,6 +218,7 @@ export class SidePanel {
     }
     this.el = h('aside', { class: 'side', attrs: { 'aria-label': 'Workbench settings' } }, tablist, body);
     this.showTab('view');
+    this.foldDetails(true);
     this.buildEnginePage(null);
   }
 
@@ -455,13 +459,26 @@ export class SidePanel {
     this.onHighlight(visible && current >= 0 ? (list.steps[current].controls ?? []) : []);
   }
 
+  /** Fold or unfold what is written about the engine on the bench. It only shows on a small screen (see styles.css). */
+  private foldDetails(folded: boolean): void {
+    this.detailsFolded = folded;
+    toggleClass(this.enginePage, 'details-folded', folded);
+    this.detailsFold.setAttribute('aria-expanded', String(!folded));
+  }
+
   private buildEnginePage(current: EngineDefinition | null): void {
     const page = this.enginePage;
     page.replaceChildren();
     if (current) {
       const specs = h('dl', { class: 'specs' });
       for (const s of current.specs) specs.append(h('dt', { text: s.label }), h('dd', { text: s.value }));
-      page.append(section('On the bench', h('h2', { class: 'engine-name', text: current.name }), h('p', { class: 'note', text: current.summary }), specs));
+      page.append(
+        section(
+          'On the bench',
+          h('div', { class: 'engine-head' }, h('h2', { class: 'engine-name', text: current.name }), this.detailsFold),
+          h('div', { class: 'engine-details', attrs: { id: 'engine-details' } }, h('p', { class: 'note', text: current.summary }), specs),
+        ),
+      );
     }
     const groups = new Map<EngineCategory, EngineDefinition[]>();
     for (const e of this.engines) {
@@ -487,6 +504,6 @@ export class SidePanel {
         list.append(card);
       }
     }
-    page.append(section('Engines', h('p', { class: 'note', text: 'The bench is built to take any kind of engine. These are the ones it is laid out for.' }), list));
+    page.append(section('Engines', list));
   }
 }
