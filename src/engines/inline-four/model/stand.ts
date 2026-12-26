@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { box, circleHole, cylinder, extrude, gear, hollow, latheX, merge, placed, rodBetween, sweepPipe, sweepRod, v3 } from '../../../core/geom';
+import { box, circleHole, cylinder, extrude, gear, latheX, merge, placed, rodBetween, sweepPipe, sweepRod, v3 } from '../../../core/geom';
+import * as cell from '../../shared/testCell';
 import { BOTTLE, RADIATOR, STARTER } from './ancillaries';
 import { BLOCK } from './block';
 import { HP_PUMP, INTERCOOLER } from './induction';
@@ -23,45 +24,22 @@ export const MOUNTS: [number, number, number][] = [
   [-BLOCK.skirtX, 0.0, -0.03],
 ];
 
-export function bedGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const b = BED;
-  const yc = b.top - b.w / 2;
-  const len = b.z1 - b.z0;
-  const zc = (b.z0 + b.z1) / 2;
-  for (const s of [1, -1]) {
-    parts.push(placed(box(b.w, b.w, len), [s * b.x, yc, zc]));
-    for (const z of [b.z0 + 0.08, -0.62, 0.05, b.z1 - 0.08]) {
-      parts.push(placed(box(b.w, b.top - b.w - FLOOR_Y, b.w), [s * b.x, (b.top - b.w + FLOOR_Y) / 2, z]));
-      parts.push(placed(cylinder(0.05, 0.014, 'y', 16), [s * b.x, FLOOR_Y + 0.007, z]));
-    }
-  }
-  // cross members: under the engine feet, the dynamometer, the radiator and the intercooler
-  for (const z of [0.19, -0.03, -0.75, -1.07, RADIATOR.z, INTERCOOLER.z, b.z0 + 0.08]) parts.push(placed(box(2 * b.x - b.w, b.w, b.w), [0, yc, z]));
-  // posts for the radiator, standing on the intercooler's brackets, and the bracket of the expansion bottle
-  for (const s of [1, -1]) {
-    parts.push(placed(box(0.026, RADIATOR.y0 - b.top, 0.026), [s * 0.25, (RADIATOR.y0 + b.top) / 2, RADIATOR.z]));
-    parts.push(placed(box(0.026, INTERCOOLER.y0 - b.top, 0.026), [s * 0.2, (INTERCOOLER.y0 + b.top) / 2, INTERCOOLER.z]));
-  }
-  parts.push(rodBetween(v3(RADIATOR.x + 0.03, BOTTLE.y0 - 0.004, RADIATOR.z - 0.02), v3(BOTTLE.x, BOTTLE.y0 - 0.004, BOTTLE.z), 0.007, 6));
-  return merge(parts);
-}
+export const bedGeometry = (): THREE.BufferGeometry =>
+  cell.bedGeometry(BED, FLOOR_Y, {
+    // under the engine feet, the dynamometer, the radiator and the intercooler
+    cross: [0.19, -0.03, -0.75, -1.07, RADIATOR.z, INTERCOOLER.z, BED.z0 + 0.08],
+    // posts for the radiator, standing on the intercooler's brackets, and the bracket of the expansion bottle
+    posts: [
+      { x: 0.25, z: RADIATOR.z, top: RADIATOR.y0 },
+      { x: 0.2, z: INTERCOOLER.z, top: INTERCOOLER.y0 },
+    ],
+    legs: [BED.z0 + 0.08, -0.62, 0.05, BED.z1 - 0.08],
+    bottle: BOTTLE,
+    radiator: RADIATOR,
+  });
 
 /** The four engine feet: a strut from the bed to each side of the block, on a rubber block. */
-export function mountGeometry(): { struts: THREE.BufferGeometry; rubbers: THREE.BufferGeometry } {
-  const struts: THREE.BufferGeometry[] = [];
-  const rubbers: THREE.BufferGeometry[] = [];
-  for (const [x, y, z] of MOUNTS) {
-    const s = Math.sign(x);
-    const foot = v3(s * 0.3, BED.top, z);
-    const head = v3(x + s * 0.038, y, z);
-    struts.push(rodBetween(foot, head, 0.015, 10));
-    struts.push(placed(box(0.09, 0.012, 0.08), [s * 0.3, BED.top + 0.006, z]));
-    struts.push(placed(box(0.012, 0.06, 0.06), [x + s * 0.006, y, z]));
-    rubbers.push(placed(cylinder(0.024, 0.028, 'x', 16), [x + s * 0.025, y, z]));
-  }
-  return { struts: merge(struts), rubbers: merge(rubbers) };
-}
+export const mountGeometry = () => cell.mountGeometry(MOUNTS, BED);
 
 // ───────────────────────────── clutch release ─────────────────────────────
 
@@ -158,41 +136,14 @@ export function driveShaftGeometry(): { shaft: THREE.BufferGeometry; couplings: 
 }
 
 /** Hoop over the spinning shaft. */
-export function shaftGuardGeometry(): THREE.BufferGeometry {
-  const zc = (FRAME.z1 + DYNO.z1) / 2 - 0.02;
-  const pts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 16; i++) {
-    const a = Math.PI * (i / 16);
-    pts.push(v3(0.12 * Math.cos(a), 0.12 * Math.sin(a), zc));
-  }
-  const hoop = [v3(0.12, BED.top, zc), ...pts, v3(-0.12, BED.top, zc)];
-  return merge([-0.09, 0.09].map((dz) => sweepRod(hoop.map((p) => v3(p.x, p.y, p.z + dz)), 0.006, 60, 8)));
-}
+export const shaftGuardGeometry = (): THREE.BufferGeometry => cell.shaftGuardGeometry((FRAME.z1 + DYNO.z1) / 2 - 0.02, BED);
 
 // ───────────────────────────── fuel, battery, control unit ─────────────────────────────
 
 export const TANK = { x: 0.66, y: -0.22, z: -0.42, w: 0.3, h: 0.34, d: 0.46, wall: 0.004 };
-export const TANK_FUEL = { floor: TANK.y - TANK.h / 2 + TANK.wall, fullHeight: TANK.h - 2 * TANK.wall - 0.02 };
-
-export function tankGeometry(): { shell: THREE.BufferGeometry; cap: THREE.BufferGeometry; pump: THREE.BufferGeometry; frame: THREE.BufferGeometry } {
-  const t = TANK;
-  const outer = placed(box(t.w, t.h, t.d), [t.x, t.y, t.z]);
-  const inner = placed(box(t.w - 2 * t.wall, t.h - 2 * t.wall, t.d - 2 * t.wall), [t.x, t.y, t.z]);
-  const top = t.y + t.h / 2;
-  const cap = placed(cylinder(0.03, 0.018, 'y', 20), [t.x + 0.06, top + 0.009, t.z + 0.14]);
-  // the electric lift pump stands in the fuel, which keeps it cool
-  const pump = merge([placed(cylinder(0.022, 0.2, 'y', 18), [t.x - 0.05, t.y - 0.05, t.z - 0.12]), placed(cylinder(0.04, 0.01, 'y', 20), [t.x - 0.05, top + 0.005, t.z - 0.12]), placed(cylinder(0.03, 0.02, 'y', 16), [t.x - 0.05, TANK_FUEL.floor + 0.012, t.z - 0.12])]);
-  const legs: THREE.BufferGeometry[] = [placed(box(t.w + 0.02, 0.01, t.d + 0.02), [t.x, t.y - t.h / 2 - 0.005, t.z])];
-  const bottom = t.y - t.h / 2 - 0.01;
-  for (const sx of [1, -1]) for (const sz of [1, -1]) legs.push(placed(box(0.03, bottom - FLOOR_Y, 0.03), [t.x + sx * (t.w / 2 - 0.015), (bottom + FLOOR_Y) / 2, t.z + sz * (t.d / 2 - 0.015)]));
-  return { shell: hollow(outer, inner), cap, pump, frame: merge(legs) };
-}
-
-/** Fuel in the tank: a unit-height block to be scaled to the level. */
-export function tankFuelGeometry(): THREE.BufferGeometry {
-  const t = TANK;
-  return box(t.w - 2 * t.wall - 0.002, 1, t.d - 2 * t.wall - 0.002).translate(t.x, 0.5, t.z);
-}
+export const TANK_FUEL = cell.tankFuelLevel(TANK);
+export const tankGeometry = () => cell.tankGeometry(TANK, FLOOR_Y);
+export const tankFuelGeometry = () => cell.tankFuelGeometry(TANK);
 
 /** Centre line of the low-pressure line from the pump in the tank to the high-pressure pump on the back of the head. */
 export function fuelLinePath(): THREE.Vector3[] {
@@ -209,17 +160,7 @@ export function fuelLineGeometry(): THREE.BufferGeometry {
 
 export const BATTERY = { x: -0.48, y: BED.top + 0.01 + 0.095, z: 0.3, w: 0.17, h: 0.19, d: 0.26 };
 
-export function batteryGeometry(): { case: THREE.BufferGeometry; posts: THREE.BufferGeometry; tray: THREE.BufferGeometry } {
-  const b = BATTERY;
-  const body = placed(box(b.w, b.h, b.d), [b.x, b.y, b.z]);
-  const lid = placed(box(b.w + 0.006, 0.02, b.d + 0.006), [b.x, b.y + b.h / 2 - 0.012, b.z]);
-  const posts = merge([-1, 1].map((s) => placed(cylinder(0.009, 0.02, 'y', 12), [b.x + 0.04, b.y + b.h / 2 + 0.01, b.z + s * 0.09])));
-  // a tray hung off the bed's rail, with a leg at the outer corners
-  const bottom = b.y - b.h / 2;
-  const tray: THREE.BufferGeometry[] = [placed(box(b.w + 0.03, 0.01, b.d + 0.02), [b.x - 0.005, bottom - 0.005, b.z])];
-  for (const s of [1, -1]) tray.push(placed(box(0.025, bottom - 0.01 - FLOOR_Y, 0.025), [b.x - b.w / 2 - 0.0075, (bottom - 0.01 + FLOOR_Y) / 2, b.z + s * (b.d / 2 - 0.0025)]));
-  return { case: merge([body, lid]), posts, tray: merge(tray) };
-}
+export const batteryGeometry = () => cell.batteryGeometry(BATTERY, FLOOR_Y);
 
 /** Heavy cables: battery positive under the engine to the starter's solenoid, and the earth strap to the block. */
 export function cablePaths(): { positive: THREE.Vector3[]; earth: THREE.Vector3[] } {
@@ -234,15 +175,7 @@ export function cablePaths(): { positive: THREE.Vector3[]; earth: THREE.Vector3[
 
 export const ECU = { x: 0.5, y: 0.05, z: 0.08, w: 0.05, h: 0.16, d: 0.2 };
 
-export function ecuGeometry(): { box: THREE.BufferGeometry; post: THREE.BufferGeometry } {
-  const e = ECU;
-  const body = placed(box(e.w, e.h, e.d), [e.x, e.y, e.z]);
-  const ribs = Array.from({ length: 7 }, (_, k) => placed(box(0.008, e.h - 0.02, 0.006), [e.x + e.w / 2 + 0.004, e.y, e.z - e.d / 2 + 0.025 + k * 0.025]));
-  const plug = placed(box(0.02, 0.05, 0.09), [e.x - e.w / 2 - 0.01, e.y + 0.02, e.z]);
-  const post = placed(box(0.03, e.y - e.h / 2 - BED.top, 0.03), [BED.x, (e.y - e.h / 2 + BED.top) / 2, e.z]);
-  const shelf = placed(box(0.11, 0.008, e.d), [e.x - 0.03, e.y - e.h / 2 - 0.004, e.z]);
-  return { box: merge([body, ...ribs, plug]), post: merge([post, shelf]) };
-}
+export const ecuGeometry = () => cell.ecuGeometry(ECU, BED);
 
 /** The wiring loom from the control unit up to the top of the engine, where it fans out to coils, injectors and sensors. */
 export function loomPath(): THREE.Vector3[] {

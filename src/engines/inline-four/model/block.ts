@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, circleHole, cylinder, extrude, hollow, latheX, merge, placed, rodBetween, subtract, sweepPipe, sweepRod, v3 } from '../../../core/geom';
+import { hullOfCircles } from '../../shared/loop';
 import { BORE_SPACING, CYL_Z, DECK, EXHAUST, INTAKE, N_CYL, type ValveSpec } from '../params';
 import {
   BUCKET,
@@ -324,25 +325,6 @@ function coverOutline(grow: number): THREE.Shape {
   pts.forEach(([x, y], i) => (i === 0 ? s.moveTo(x, y) : s.lineTo(x, y)));
   s.closePath();
   return s;
-}
-
-/** The convex outline wrapped round a set of circles, anticlockwise. */
-export function hullOfCircles(circles: { x: number; y: number; r: number }[], perCircle = 96): [number, number][] {
-  const pts: [number, number][] = [];
-  for (const c of circles) for (let i = 0; i < perCircle; i++) pts.push([c.x + c.r * Math.cos((i / perCircle) * Math.PI * 2), c.y + c.r * Math.sin((i / perCircle) * Math.PI * 2)]);
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower: [number, number][] = [];
-  for (const p of pts) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
-    lower.push(p);
-  }
-  const upper: [number, number][] = [];
-  for (const p of pts.slice().reverse()) {
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
-    upper.push(p);
-  }
-  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
 }
 
 /** The cover over the timing chain, on the front of the block and the head. */

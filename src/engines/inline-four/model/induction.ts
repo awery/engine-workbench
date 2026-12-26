@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { box, cylinder, extrude, hollow, merge, placed, rodBetween, roundedRect, subtract, sweepPipe, sweepRod, union, v3 } from '../../../core/geom';
+import { box, cylinder, extrude, merge, placed, rodBetween, roundedRect, subtract, sweepPipe, sweepRod, union, v3 } from '../../../core/geom';
+import * as cell from '../../shared/testCell';
 import { CYL_Z, INTAKE, N_CYL } from '../params';
 import { CAM_AXIS, INJECTOR, PAIR, PORT_FLANGE, RAIL } from './layout';
 import { COVER } from './block';
@@ -90,45 +91,14 @@ export function inletHoseGeometry(): { hose: THREE.BufferGeometry; meter: THREE.
   return { hose, meter };
 }
 
-/** Air box with the filter element inside and a snorkel that takes its air from the front. */
-export function airBoxGeometry(): { shell: THREE.BufferGeometry; element: THREE.BufferGeometry } {
-  const b = AIRBOX;
-  const cx = (b.x0 + b.x1) / 2;
-  const cy = (b.y0 + b.y1) / 2;
-  const cz = (b.z0 + b.z1) / 2;
-  const w = b.x1 - b.x0;
-  const h = b.y1 - b.y0;
-  const d = b.z1 - b.z0;
-  const outer = placed(box(w, h, d), [cx, cy, cz]);
-  const inner = placed(box(w - 0.008, h - 0.008, d - 0.008), [cx, cy, cz]);
-  const snorkel = sweepPipe([v3(cx - 0.03, cy, b.z1 - 0.002), v3(cx - 0.03, cy, b.z1 + 0.08)], 0.035, 0.031, 1, 24);
-  const outlet = sweepPipe([v3(cx, b.y0 + 0.002, 0.2), v3(cx, b.y0 - 0.012, 0.2)], 0.037, 0.033, 1, 24);
-  // a pleated paper panel lying across the box: the air comes in above it and leaves below
-  const pleats: THREE.BufferGeometry[] = [];
-  const n = 14;
-  for (let i = 0; i < n; i++) pleats.push(placed(box(w - 0.02, 0.03, (d - 0.02) / n - 0.002), [cx, cy - 0.005, b.z0 + 0.01 + ((i + 0.5) * (d - 0.02)) / n]));
-  return { shell: merge([hollow(outer, inner), snorkel, outlet]), element: merge(pleats) };
-}
+export const airBoxGeometry = () => cell.airBoxGeometry({ ...AIRBOX, outZ: 0.2 });
 
 /** Where the air enters: in front of the snorkel. */
-export function snorkelMouth(): THREE.Vector3 {
-  const b = AIRBOX;
-  return v3((b.x0 + b.x1) / 2 - 0.03, (b.y0 + b.y1) / 2, b.z1 + 0.08);
-}
+export const snorkelMouth = () => cell.snorkelMouth(AIRBOX);
 
 export const INTERCOOLER = { z: 0.72, t: 0.05, x: 0.27, y0: -0.2, y1: -0.05, tank: 0.04 };
 
-/** The intercooler in front: a core of flat tubes and fins between two end tanks. */
-export function intercoolerGeometry(): { core: THREE.BufferGeometry; tanks: THREE.BufferGeometry } {
-  const c = INTERCOOLER;
-  const h = c.y1 - c.y0;
-  const yc = (c.y0 + c.y1) / 2;
-  const fins: THREE.BufferGeometry[] = [placed(box(2 * c.x, h, c.t * 0.7), [0, yc, c.z])];
-  const n = 12;
-  for (let i = 0; i < n; i++) fins.push(placed(box(2 * c.x, 0.006, c.t), [0, c.y0 + ((i + 0.5) * h) / n, c.z]));
-  const tanks = [1, -1].map((s) => placed(box(c.tank, h + 0.02, c.t + 0.012), [s * (c.x + c.tank / 2), yc, c.z]));
-  return { core: merge(fins), tanks: merge(tanks) };
-}
+export const intercoolerGeometry = () => cell.intercoolerGeometry(INTERCOOLER);
 
 /** The hot pipe, from the compressor's outlet down and forward to the intercooler's left tank. */
 export function hotPipePath(): THREE.Vector3[] {

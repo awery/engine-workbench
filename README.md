@@ -437,6 +437,8 @@ src/
                    (worklet.ts on the page, processor.js on the audio thread),
                    simBase.ts (messages and signals of a simulation), forceArrow.ts,
                    for the petrol engines petrolCharge.ts (the burning charge) and dynamometer.ts,
+                   testCell.ts (radiator, fan, tank, battery and the like), turboModel.ts (a car's
+                   turbocharger) and loop.ts (belts and chains), charts.ts (the charts that fold open),
                    for the propeller engines propeller.ts and propellerModel.ts,
                    for the two diesels diesel.ts (a compression-ignition cylinder),
                    turbo.ts (a turbocharger, also the inline four's), for the four gas turbines
@@ -444,7 +446,8 @@ src/
                    (compressor maps and turbines, for the two with twin spools), for the two steam
                    engines steamTable.ts (water and steam), steamSpace.ts (a space that steam passes
                    through) and clouds.ts, for the two ships screw.ts and screwModel.ts (the
-                   propeller and the hull), and solids.ts (simple bodies)
+                   propeller and the hull), recordChart.ts (the last forty seconds as a chart),
+                   and solids.ts (simple bodies)
     flat-four/     the first engine
       sim.ts         the simulation
       model/         geometry of every part, built in code

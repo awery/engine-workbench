@@ -20,8 +20,14 @@ export interface ChargeTrace {
   trKnock: ArrayLike<number>;
 }
 
+/** What it sets of a cylinder's gas, or of whatever else a charge is drawn with. */
+export type ChargeLook = Pick<GasUniforms, 'uFresh' | 'uBurned' | 'uResidual' | 'uFlameR' | 'uGlow' | 'uKnock' | 'uAlpha'>;
+
 interface ChargeSpec {
+  /** cylinders, or chambers of a rotary engine */
   cylinders: number;
+  /** length of the working cycle, deg of crank angle: 720 unless told otherwise */
+  cycle?: number;
   /** how far the flame has spread from a plug by the time it has crossed the cylinder, m: lit by one plug, and by both */
   reach: [one: number, both?: number];
   /** size of a spark, m: at its faintest, and what it is larger by when it has just jumped */
@@ -63,9 +69,9 @@ export class PetrolCharge {
    * @param sprites the sparks, one for each plug
    * @param passed is told every trace bin passed since the last frame
    */
-  draw(i: number, cycleDeg: number, trace: ChargeTrace, amb: { p: number; T: number }, u: GasUniforms, sprites: THREE.Sprite[], dt: number, passed?: (bin: number) => void): void {
+  draw(i: number, cycleDeg: number, trace: ChargeTrace, amb: { p: number; T: number }, u: ChargeLook, sprites: THREE.Sprite[], dt: number, passed?: (bin: number) => void): void {
     const n = trace.trP.length;
-    const bin = Math.min(n - 1, Math.floor(cycleDeg / (720 / n)));
+    const bin = Math.min(n - 1, Math.floor(cycleDeg / ((this.spec.cycle ?? 720) / n)));
     this.bins[i] = bin;
     let p = trace.trP[bin];
     let T = trace.trT[bin];

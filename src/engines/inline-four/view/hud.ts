@@ -4,7 +4,8 @@ import type { UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { setText } from '../../../ui/dom';
 import { HudFit } from '../../shared/hudFit';
-import { div, el, span } from '../../shared/hudDom';
+import { CHART_W as W, Folding, Tip, key, pathOf, probeOn } from '../../shared/charts';
+import { div, el } from '../../shared/hudDom';
 import { StrokeTable } from '../../shared/strokeTable';
 import { LOAD_MAX, MAP_RPM_MAX, PR_LIMIT, boostMap, camMap, sparkMap } from '../ecu';
 import { EXHAUST, FIRE_ANGLE, FIRING_ORDER, N_CYL, cycleAngleDeg } from '../params';
@@ -36,8 +37,6 @@ const PSI = 6894.76;
 const ATM = 101325;
 const KG_S_TO_LB_MIN = 60 / 0.453592;
 
-/** Width of every chart, px. */
-const W = 298;
 
 // ── compressor map ──
 const CM = { x0: 34, x1: W - 8, y0: 8, y1: 146 };
@@ -83,102 +82,10 @@ const epx = (deg: number) => EP.x0 + (clamp(deg, 0, 720) / 720) * (EP.x1 - EP.x0
 const SCALE_METRIC = [150e3, 200e3, 300e3, 400e3, 500e3, 700e3];
 const SCALE_IMPERIAL = [20, 30, 40, 60, 80, 100].map((v) => v * PSI);
 
-/** An SVG path through points, breaking wherever a point is missing. */
-function pathOf(pts: ([number, number] | null)[]): string {
-  let d = '';
-  let pen = false;
-  for (const p of pts) {
-    if (!p) {
-      pen = false;
-      continue;
-    }
-    d += `${pen ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-    pen = true;
-  }
-  return d;
-}
-
-/** A legend entry: a key mark drawn by its class, and a name. */
-function key(parent: Element, cls: string, text: string): HTMLSpanElement {
-  return span(`map-key ${cls}`, text, parent);
-}
-
-/** A read-out under the pointer: a heading, then a row for each line at that place. */
-class Tip {
-  readonly element: HTMLElement;
-  readonly head: HTMLElement;
-  private values: HTMLElement[] = [];
-
-  constructor(parent: Element, cls: string, rows: { key?: string; name: string }[]) {
-    this.element = div(`map-tip ${cls}`, undefined, parent);
-    this.element.hidden = true;
-    this.head = div('map-tip-head', undefined, this.element);
-    for (const r of rows) {
-      const row = div('map-tip-row', undefined, this.element);
-      if (r.key !== undefined) {
-        const stroke = document.createElement('i');
-        stroke.className = r.key;
-        row.append(stroke);
-      }
-      const value = document.createElement('b');
-      const label = document.createElement('span');
-      label.textContent = r.name;
-      row.append(value, label);
-      this.values.push(value);
-    }
-  }
-
-  set(i: number, text: string): void {
-    setText(this.values[i], text);
-  }
-
-  /** Beside the crosshair at x, on whichever side has room. */
-  place(x: number): void {
-    const left = x > W * 0.56;
-    this.element.style.left = left ? '' : `${x + 10}px`;
-    this.element.style.right = left ? `${W - x + 10}px` : '';
-  }
-}
-
-/**
- * Pointer and keyboard handling shared by the charts: reports where along the
- * horizontal axis the crosshair should stand, as a fraction of the plot, or -1.
- */
-function probeOn(svg: SVGSVGElement, x0: number, x1: number, current: () => number, step: number, set: (f: number) => void): void {
-  let shown = -1;
-  const to = (f: number) => {
-    shown = f;
-    set(f);
-  };
-  svg.addEventListener('pointermove', (e) => {
-    const box = svg.getBoundingClientRect();
-    const x = ((e.clientX - box.left) / box.width) * W;
-    to((clamp(x, x0, x1) - x0) / (x1 - x0));
-  });
-  svg.addEventListener('pointerleave', () => {
-    if (document.activeElement !== svg) to(-1);
-  });
-  svg.addEventListener('focus', () => {
-    if (shown < 0) to(clamp(current(), 0, 1));
-  });
-  svg.addEventListener('blur', () => to(-1));
-  svg.addEventListener('keydown', (e) => {
-    const s = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
-    if (!s) return;
-    e.preventDefault();
-    to(clamp((shown < 0 ? current() : shown) + s, 0, 1));
-  });
-}
-
-interface Section {
-  toggle: HTMLButtonElement;
-  box: HTMLElement;
-}
-
 export class InlineFourHud {
   readonly element: HTMLElement;
   private strokes: StrokeTable;
-  private sections: Section[] = [];
+  private charts: Folding;
   private fit: HudFit;
   private units: UnitSystem | null = null;
   private lastTime = -1;
@@ -237,19 +144,10 @@ export class InlineFourHud {
     });
 
     // ── the three charts, each folding away; opening one closes the others ──
-    const section = (label: string, hint: string): HTMLElement => {
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'gas-toggle';
-      toggle.textContent = label;
-      toggle.title = hint;
-      const index = this.sections.length;
-      toggle.addEventListener('click', () => this.open(this.sections[index].box.hidden ? index : -1));
-      root.append(toggle);
-      const box = div('gas-map', undefined, root);
-      this.sections.push({ toggle, box });
-      return box;
-    };
+    const charts = (this.charts = new Folding(root, (index) => {
+      if (index === 0) this.cmHistory.length = 0;
+    }));
+    const section = (label: string, hint: string): HTMLElement => charts.add(label, hint);
 
     // compressor map
     {
@@ -437,20 +335,7 @@ export class InlineFourHud {
     }
 
     // the compressor map opens from the start only where the window leaves room for it beside the engine
-    this.open(window.innerWidth >= 1800 && window.innerHeight >= 900 ? 0 : -1);
-  }
-
-  /** Unfold one chart, folding the others; -1 folds them all. */
-  private open(index: number): void {
-    this.sections.forEach((s, i) => {
-      s.box.hidden = i !== index;
-      s.toggle.setAttribute('aria-expanded', String(i === index));
-    });
-    if (index === 0) this.cmHistory.length = 0;
-  }
-
-  private get anyOpen(): boolean {
-    return this.sections.some((s) => !s.box.hidden);
+    charts.open(window.innerWidth >= 1800 && window.innerHeight >= 900 ? 0 : -1);
   }
 
   update(units: UnitSystem, viewTheta: number, bins: number[]): void {
@@ -468,10 +353,10 @@ export class InlineFourHud {
     this.shownAngle = deg;
 
     this.trackCompressor(dt);
-    if (!this.sections[0].box.hidden) this.updateCompressor(units, dt);
-    if (!this.sections[1].box.hidden) this.updateEcu(units);
-    if (!this.sections[2].box.hidden) this.updatePulses(units, deg);
-    this.fit.update(this.anyOpen);
+    if (this.charts.isOpen(0)) this.updateCompressor(units, dt);
+    if (this.charts.isOpen(1)) this.updateEcu(units);
+    if (this.charts.isOpen(2)) this.updatePulses(units, deg);
+    this.fit.update(this.charts.anyOpen);
   }
 
   // ───────────────────────────── compressor map ─────────────────────────────

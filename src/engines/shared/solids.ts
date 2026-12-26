@@ -27,9 +27,16 @@ export const plateY = (shape: THREE.Shape, y0: number, y1: number, bevel = 0): T
     .rotateX(-Math.PI / 2)
     .translate(0, y0, 0);
 
+/** A closed outline through some points. It always runs anticlockwise: only then does extruding turn the walls of its holes the right way round. */
 export function polygon(points: [number, number][]): THREE.Shape {
   const s = new THREE.Shape();
-  points.forEach(([a, b], i) => (i ? s.lineTo(a, b) : s.moveTo(a, b)));
+  let area = 0;
+  points.forEach(([a, b], i) => {
+    const [c, d] = points[(i + 1) % points.length];
+    area += a * d - c * b;
+  });
+  const round = area < 0 ? [...points].reverse() : points;
+  round.forEach(([a, b], i) => (i ? s.lineTo(a, b) : s.moveTo(a, b)));
   s.closePath();
   return s;
 }

@@ -30,6 +30,8 @@ interface StrokeTableSpec {
   hint: (cyl: number) => string;
   /** left out: a four-stroke engine */
   strokes?: Strokes;
+  /** tooltip of the pressure */
+  pressure?: string;
   /** tooltip of a column with the temperature of the exhaust; it takes the place of the name of the stroke */
   exhaust?: string;
 }
@@ -87,7 +89,7 @@ export class StrokeTable {
       const cursor = piece('b', 'cycle-cursor');
       const name = spec.exhaust ? null : span('cycle-name', undefined, row);
       const pressure = span('cycle-p', undefined, row);
-      pressure.title = 'Pressure in the cylinder';
+      pressure.title = spec.pressure ?? 'Pressure in the cylinder';
       const egt = spec.exhaust ? span('cycle-p', undefined, row) : null;
       if (egt) egt.title = spec.exhaust!;
       return { cyl, row, num, segments, cursor, name, pressure, egt };

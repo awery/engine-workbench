@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, circleHole, coilSpring, cylinder, extrude, gear, latheX, merge, placed, sweepPipe, v3 } from '../../../core/geom';
+import { ChainLoop, linkGeometry } from '../../shared/loop';
 import { DEG } from '../../../core/mathx';
 import { BORE_SPACING, COMPRESSION_HEIGHT, CRANK_R, CYL_Z, EXHAUST, FIRE_ANGLE, INTAKE, N_CYL, PIN_PHASE, ROD, type ValveSpec, valveLift } from '../params';
 import { BUCKET, CAM, CAM_AXIS, PAIR, RB, VALVE, stemDir, valveHead } from './layout';
@@ -376,68 +377,15 @@ export const CHAIN = (() => {
     { x: CAM_AXIS.intake.x, y: CAM_AXIS.intake.y, r: SPROCKET.camR },
     { x: CAM_AXIS.exhaust.x, y: CAM_AXIS.exhaust.y, r: SPROCKET.camR },
   ];
-  const ccw = hull(circles, 720);
-  // clockwise, starting at the bottom of the crank sprocket
-  const cw = ccw.slice().reverse();
-  let start = 0;
-  for (let i = 1; i < cw.length; i++) if (cw[i][1] < cw[start][1]) start = i;
-  const pts = [...cw.slice(start), ...cw.slice(0, start)];
-  const cum: number[] = [0];
-  for (let i = 1; i <= pts.length; i++) {
-    const a = pts[i - 1];
-    const b = pts[i % pts.length];
-    cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
-  }
-  const length = cum[pts.length];
-  return { z: 0.2195, width: 0.0075, pts, cum, length, links: Math.round(length / CHAIN_PITCH) };
+  const loop = new ChainLoop(circles, CHAIN_PITCH);
+  return { z: 0.2195, width: 0.0075, loop, length: loop.length, links: loop.links };
 })();
 
-function hull(circles: { x: number; y: number; r: number }[], perCircle: number): [number, number][] {
-  const pts: [number, number][] = [];
-  for (const c of circles) for (let i = 0; i < perCircle; i++) pts.push([c.x + c.r * Math.cos((i / perCircle) * Math.PI * 2), c.y + c.r * Math.sin((i / perCircle) * Math.PI * 2)]);
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower: [number, number][] = [];
-  for (const p of pts) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
-    lower.push(p);
-  }
-  const upper: [number, number][] = [];
-  for (const p of pts.slice().reverse()) {
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
-    upper.push(p);
-  }
-  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
-}
-
 /** A point on the chain's path, a distance s along it in the direction it runs: x, y and the direction of travel. */
-export function chainPoint(s: number, out: { x: number; y: number; a: number }): void {
-  const { pts, cum, length } = CHAIN;
-  s = ((s % length) + length) % length;
-  // binary search for the segment
-  let lo = 0;
-  let hi = pts.length;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (cum[mid] <= s) lo = mid;
-    else hi = mid;
-  }
-  const a = pts[lo];
-  const b = pts[(lo + 1) % pts.length];
-  const seg = cum[lo + 1] - cum[lo];
-  const k = seg > 0 ? (s - cum[lo]) / seg : 0;
-  out.x = a[0] + k * (b[0] - a[0]);
-  out.y = a[1] + k * (b[1] - a[1]);
-  out.a = Math.atan2(b[1] - a[1], b[0] - a[0]);
-}
+export const chainPoint = (s: number, out: { x: number; y: number; a: number }): void => CHAIN.loop.point(s, out);
 
 /** One link of the chain, lying along +X, centred on the origin. */
-export function chainLinkGeometry(): THREE.BufferGeometry {
-  const p = CHAIN.length / CHAIN.links;
-  const plate = (z: number) => placed(box(p * 1.05, 0.0046, 0.001), [0, 0, z]);
-  const pin = (x: number) => placed(cylinder(0.0017, CHAIN.width, 'z', 8), [x, 0, 0]);
-  return merge([plate(CHAIN.width / 2 - 0.0005), plate(-CHAIN.width / 2 + 0.0005), pin(-p / 2 + 0.0004), pin(p / 2 - 0.0004)]);
-}
+export const chainLinkGeometry = (): THREE.BufferGeometry => linkGeometry(CHAIN.loop, CHAIN.width);
 
 function sprocketGeometry(teeth: number, radius: number, bore: number, hubR: number): THREE.BufferGeometry {
   const w = CHAIN.width - 0.003;
@@ -499,7 +447,7 @@ export function chainGuidesGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
     // the straight run on this side: the longest edge of the path there
-    const pts = CHAIN.pts;
+    const pts = CHAIN.loop.pts;
     let a = pts[0];
     let b = pts[1];
     let best = 0;
