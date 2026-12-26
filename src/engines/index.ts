@@ -13,6 +13,7 @@ import { turbofan } from './turbofan';
 import { turbojet } from './turbojet';
 import { turboprop } from './turboprop';
 import { v8 } from './v8';
+import { wankel } from './wankel';
 
 /**
  * Every engine the workbench knows about.
@@ -39,6 +40,7 @@ export const ENGINES: EngineDefinition[] = [
   radial,
   v8,
   inlineFour,
+  wankel,
   locomotive,
   steam,
   tgv,

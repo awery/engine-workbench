@@ -113,7 +113,7 @@ describe('every synthesiser', () => {
   });
   afterAll(() => vi.unstubAllGlobals());
 
-  test('is found', () => expect(Object.keys(files)).toHaveLength(14));
+  test('is found', () => expect(Object.keys(files)).toHaveLength(15));
 
   describe.each(Object.entries(files).map(([path, load]) => [path.split('/').pop()!, load] as const))('%s', (_, load) => {
     let processor: Processor;

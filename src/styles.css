@@ -1319,6 +1319,112 @@ p {
 }
 /* ── end inline four ── */
 
+/* ── rotary engine: six chambers, pressure with port timing, compression and seals (built by its view) ── */
+.rotary-hud {
+  position: relative;
+  /* one colour for each rotor in every chart: categorical slots 1 and 2 for a dark surface */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --grid: #303030;
+  --axis: #474747;
+}
+.rotary-hud .cycle-row {
+  grid-template-columns: 26px 112px 82px 54px;
+}
+.rotary-hud .gas-map .cycle-legend {
+  max-width: 298px;
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.rotary-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rotary-line.r0 {
+  stroke: var(--series-1);
+}
+.rotary-line.r1 {
+  stroke: var(--series-2);
+}
+.rotary-dot {
+  stroke: #191919;
+  stroke-width: 1.5;
+}
+.rotary-dot.r0,
+.rotary-bar.r0 {
+  fill: var(--series-1);
+}
+.rotary-dot.r1,
+.rotary-bar.r1 {
+  fill: var(--series-2);
+}
+/* below what will do: only the outline is left of the bar */
+.rotary-bar.low {
+  fill-opacity: 0.25;
+  stroke-width: 1.5;
+}
+.rotary-bar.low.r0 {
+  stroke: var(--series-1);
+}
+.rotary-bar.low.r1 {
+  stroke: var(--series-2);
+}
+.rotary-port.intake {
+  fill: var(--intake);
+}
+.rotary-port.exhaust {
+  fill: var(--exhaust);
+}
+.map-key.rotary-r0::before,
+.map-key.rotary-r1::before {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--series-1);
+}
+.map-key.rotary-r1::before {
+  background: var(--series-2);
+}
+.map-key.rotary-in::before,
+.map-key.rotary-ex::before {
+  width: 12px;
+  height: 4px;
+  background: var(--intake);
+}
+.map-key.rotary-ex::before {
+  background: var(--exhaust);
+}
+.rotary-hud .map-tip-row i.r1 {
+  border-top-color: var(--series-2);
+}
+.rotary-seals {
+  display: grid;
+  grid-template-columns: 72px repeat(3, 44px) 1fr;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rotary-seal {
+  text-align: center;
+  color: var(--text);
+}
+.rotary-film {
+  text-align: right;
+}
+.rotary-seal.bad,
+.rotary-film.bad {
+  color: var(--serious);
+}
+.rotary-hud .cycle-row.dead .cycle-num,
+.rotary-hud .cycle-row.dead .cycle-p {
+  color: var(--warning);
+}
+/* ── end rotary engine ── */
+
 /* cylinders, governor and the last forty seconds (built by the locomotive's view) */
 .loco-hud {
   position: relative;

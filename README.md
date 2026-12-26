@@ -4,12 +4,13 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Fourteen engines can be put on the bench:
+Fifteen engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
 - a **cross-plane V8** car engine with fuel injection, a control unit and liquid cooling, on a test bed with a dynamometer;
 - a **turbocharged inline four** of the kind most cars now carry: two litres, direct injection, a camshaft that shifts its own timing, and a clutch to a dynamometer that can also play the part of the car;
+- a **two-rotor Wankel engine** in the pattern of the Mazda RX-7's: no pistons and no valves, two three-sided rotors that roll round inside their housings, with a turbocharger, two plugs to each rotor and a taste for oil;
 - a **locomotive diesel**: a turbocharged four-stroke V12 driving a traction alternator, worked by notches from idle to full power;
 - the **Flying Scotsman**: a whole steam locomotive on rollers, coal fire, boiler, superheater, three cylinders and all the rods, worked with regulator and cut-off;
 - the **TGV Sud-Est**, the orange train of 1981: a whole power car on rollers, 25,000 volts from the wire, a transformer, bridges of thyristors and direct-current motors that turn into generators when it brakes;
@@ -43,7 +44,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=locomotive-diesel`, `?engine=steam-locomotive`, `?engine=tgv-sud-est`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=wankel-rotary`, `?engine=locomotive-diesel`, `?engine=steam-locomotive`, `?engine=tgv-sud-est`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -103,6 +104,19 @@ Two litres in four cylinders: a turbocharger blows the cylinders full, so that t
 - **Procedures** include a warm-up, a power run, turbo lag, the cam timing experiment and pulling away through the gears.
 - **Cutaways**: a quarter cut, a cross section through cylinder 1 and its valves, a long section through crankshaft, clutch and dynamometer, the turbocharger sawn through, and the timing chain with the cam phaser.
 - **Faults**: a wastegate stuck shut, a split charge-air hose, a failed diverter valve, a stuck cam phaser, a dead coil, low-octane fuel, a worn clutch, a thermostat stuck open, oil loss, a flat battery.
+
+### The two-rotor Wankel
+
+A rotary engine does in one turning movement what a piston engine does by going up and down. The rotor has three flanks, and each of them shuts in a chamber between itself and the housing. As the rotor rolls round, every chamber grows, shrinks, grows and shrinks again: the four strokes, always in the same places, all three chambers at once. The rotor turns at a third of the speed of the shaft, so each of the two rotors gives one power stroke for every turn. The engine stands on the test bed of the V8, with the same dynamometer.
+
+- **Start** it with the key and leave it running: started cold and switched off at once, it floods. Raw petrol lies in the housings, washes the oil off the seals and wets the plugs, and the next start fails. Then hold the pedal on the floor and crank: the control unit injects nothing, and the rotors sweep the petrol out.
+- **Look at the rotor.** The bench opens with the front housing off. Slow it down and follow one chamber, the way the overlay does with all six: in at the upper left, squeezed at the plugs on the right, out at the lower left. **Rotor gear** shows the two gears that keep the rotor in step, **Side intake port** the port that the rotor's own flank opens and shuts.
+- **Two plugs.** The chamber is long and thin, and one flame would not reach its ends in time. "Spark plugs" under **Calibration** switches off the leading or the trailing ones, to see what each is worth.
+- **Compression test.** Six chambers, six pressures, and the pattern names the culprit: an apex seal parts two chambers, so when one is worn, two of the three on that rotor read low. Fold open **Compression and seals** in the overlay for the figures, and **Pressure and ports** for the pressure through the three turns of a cycle.
+- **Hot and cold.** With "Temperature colours" on, one side of the housing glows and the other stays cool: the fire always passes the same place.
+- **Procedures** include the start, a warm-up, a power run, the rev limiter and its buzzer, the two plugs, boost and knock, the compression test, clearing a flooded engine, and a shutdown that spares both the seals and the turbocharger.
+- **Cutaways**: the rotor with the front housing taken off, a cross section, a quarter cut, a long section, the side intake port, the rotor gear, and the turbocharger.
+- **Faults**: a worn apex seal, a flooded engine, a failed oil metering pump, a leaking coolant seal, a dead leading plug, a wastegate stuck shut, a split charge-air hose, low-octane fuel, a blocked oil cooler, a flat battery.
 
 ### The locomotive diesel
 
@@ -287,6 +301,19 @@ Reference figures at sea level, 15 °C: 179 kW (240 hp) at 6,000 rpm, 395 N·m a
 
 Known simplifications: the four cylinders share one intake manifold state; the gearbox is its ratios alone, with no shift time or driveline wind-up.
 
+### Two-rotor Wankel
+
+- **Chambers**: all six integrated by shaft angle, over the three turns a cycle takes, with the volume the rotor leaves them and the ports it uncovers: side intake ports opened and shut by the flanks, peripheral exhaust ports by the corners. The shapes that are drawn are the ones that are calculated with: housing, flanks and ports all follow from the rotor's radius and eccentricity.
+- **Seals**: neighbouring chambers leak into one another past the apex seal between them, the more the slower the engine turns, the drier the seal and the more worn it is. The film of oil on the seals is fed by a metering pump, burned, and washed off by petrol.
+- **Combustion**: a flame lit by two plugs that is slow to cross a long, thin, moving chamber, a share of the charge that never burns, much old gas left at idle (hence the uneven beat), and an autoignition integral for detonation, which in the end breaks a seal.
+- **Turbocharger**: the shared turbine and compressor, a wastegate the control unit works, an air-to-air intercooler and a charge hose that can split.
+- **Control unit**: air-flow metering, enrichment under boost, closed loop at light load, two spark maps, idle control, knock retard that takes boost away as well, over-run, rev-limit and overboost cuts, and no fuel at all when cranked with the pedal on the floor.
+- **Heat**: a hot and a cool side of each housing, rotors cooled by the oil inside them, coolant, an oil cooler that has some two fifths of the heat to get rid of, and the turbocharger.
+
+Reference figures at sea level, 15 °C: 149 kW (200 hp) at 6,500 rpm, 277 N·m at 4,000 rpm with 0.6 bar of boost, 370 g of petrol for each kilowatt-hour at full power, a quarter of a litre of oil an hour, 8 bar on the compression tester, a 750 rpm warm idle.
+
+Known simplifications: each chamber is one zone of gas, though a real one is almost cut in two by the waist of the housing near top dead centre; leakage past the side and corner seals is not told apart from that past the apex seals; the smaller Mazda parts, such as the two-stage turbine inlet and the air pump, are left out.
+
 ### Locomotive diesel
 
 - **Cylinders**: all twelve integrated by crank angle, with compression ignition: the fuel is injected by a cam-driven pump, waits out an ignition delay that depends on the pressure and temperature it meets, then burns partly at once and partly as it mixes. Too little air for the fuel and the rest leaves as smoke.
@@ -441,7 +468,7 @@ src/
                    turbocharger) and loop.ts (belts and chains), charts.ts (the charts that fold open),
                    for the propeller engines propeller.ts and propellerModel.ts,
                    for the two diesels diesel.ts (a compression-ignition cylinder),
-                   turbo.ts (a turbocharger, also the inline four's), for the four gas turbines
+                   turbo.ts (a turbocharger, also the inline four's and the rotary's), for the four gas turbines
                    gasTurbine.ts (the thermodynamics), blading.ts and gasColor.ts, and components.ts
                    (compressor maps and turbines, for the two with twin spools), for the two steam
                    engines steamTable.ts (water and steam), steamSpace.ts (a space that steam passes
@@ -461,6 +488,8 @@ src/
     v8/            the same layout; its view adds the firing-order and exhaust-pulse overlay
     inline-four/   the same layout, with ecu.ts (the control unit's maps); its overlay adds
                    the compressor map, and its test bed a clutch and a car in six gears
+    wankel/        the same layout; params.ts works out the housing, the flanks and the ports, and
+                   its overlay follows the six chambers and reads the compression of each
     turbojet/      the same layout, with cycle.ts (the gas-turbine cycle and compressor map)
                    and a gas-path overlay in place of the stroke display
     turbofan/      the same layout as the turbojet; its cycle carries two shafts and two streams,
@@ -501,7 +530,7 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 
 Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive and the TGV a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` and `EngineProcessor` for a sound synthesiser, the one on the page and the other on the audio thread, `StrokeTable` (the rows at the top of a piston engine's display, one for each cylinder) and the helpers the displays are drawn with, the slider-crank and the four-stroke cycle, sparks, the colour of exhaust gas, `ForceArrow` for showing a force where it acts, with its figures, the gas shaders for piston engines, `PetrolCharge`, which plays the recorded combustion in the cylinders of the four petrol engines, `Dynamometer`, the test bed of the V8 and the inline four, `BladeElementPropeller`, which all three propeller engines turn, with the blades and the blur they are drawn with, `DieselCylinder`, on which both diesels are built, `Turbocharger`, which they share with the inline four, the steam table and steam spaces of the two steam engines, the `Screw` that drives both ships, and the thermodynamics, blade rows and gas colours the four gas turbines share.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` and `EngineProcessor` for a sound synthesiser, the one on the page and the other on the audio thread, `StrokeTable` (the rows at the top of a piston engine's display, one for each cylinder) and the helpers the displays are drawn with, the slider-crank and the four-stroke cycle, `RecordChart`, a record of the last forty seconds drawn as small charts one above the other, which the locomotive shows, sparks, the colour of exhaust gas, `ForceArrow` for showing a force where it acts, with its figures, the gas shaders for piston engines, `PetrolCharge`, which plays the recorded combustion in the cylinders of the four petrol engines with pistons, `Dynamometer`, the test bed of the V8, the inline four and the rotary, the turbocharger as it is drawn and what stands round it on the bed, which the last two share, `BladeElementPropeller`, which all three propeller engines turn, with the blades and the blur they are drawn with, `DieselCylinder`, on which all three diesels are built, `Turbocharger`, which they share with the inline four and the rotary, the steam table and steam spaces of the two steam engines, the `Screw` that drives both ships, and the thermodynamics, blade rows and gas colours the four gas turbines share.
 
 Things worth copying from the existing engines:
 
