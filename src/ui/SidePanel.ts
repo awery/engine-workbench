@@ -369,7 +369,9 @@ export class SidePanel {
     const lo = Number(this.cutSlider.min);
     const hi = Number(this.cutSlider.max);
     this.cutSlider.style.setProperty('--fill', `${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%`);
-    const mm = Math.round((v - preset.planes[0].offset) * 1000);
+    // the slider moves in steps: where the preset's own place falls between two of them, the nearer one is that place
+    const moved = v - preset.planes[0].offset;
+    const mm = Math.abs(moved) > Number(this.cutSlider.step) * 0.51 ? Math.round(moved * 1000) : 0;
     setText(this.cutValue, `${mm > 0 ? '+' : mm < 0 ? '−' : ''}${Math.abs(mm)} mm`);
   }
 
