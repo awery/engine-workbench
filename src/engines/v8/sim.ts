@@ -817,7 +817,8 @@ export class V8Sim extends SimBase implements EngineSim {
             this.knockLevel = Math.min(4, this.knockLevel + 0.4 * intensity + 0.08);
             // the knock sensor on the block hears it, and the control unit takes spark advance away
             if (this.ecuOn) this.knockRetard = Math.min(12, this.knockRetard + 0.6 + 2.2 * intensity);
-            c.trKnock[Math.min(BINS - 1, Math.floor(caDeg / 2))] = 1;
+            // in the bin before this one, as for a spark: a new bin is wiped at the end of this step
+            c.trKnock[Math.max(0, c.lastBin)] = 1;
             this.signal('knock', { cyl: i, intensity });
           }
         }

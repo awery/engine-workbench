@@ -677,7 +677,8 @@ export class FlatFourSim extends SimBase implements EngineSim {
             c.knockHeat = Math.min(3, c.knockHeat + 2 * intensity + 0.4);
             c.damage += 0.0012 * intensity * (1 + this.knockLevel);
             this.knockLevel = Math.min(4, this.knockLevel + 0.5 * intensity + 0.1);
-            c.trKnock[Math.min(BINS - 1, Math.floor(caDeg / 2))] = 1;
+            // in the bin before this one, as for a spark: a new bin is wiped at the end of this step
+            c.trKnock[Math.max(0, c.lastBin)] = 1;
             this.signal('knock', { cyl: i, intensity });
           }
         }

@@ -104,9 +104,13 @@ export class PetrolCharge {
     // sparks and detonation: look at every trace bin passed since the last frame
     const level = this.sparks[i];
     const prev = this.seen[i];
-    let steps = prev < 0 ? 1 : (bin - prev + n) % n;
-    if (steps > n / 2) steps = 1; // turning backwards
-    if (steps > 60) steps = 60;
+    let steps = 1;
+    if (prev >= 0) {
+      steps = (bin - prev + n) % n;
+      if (steps > n / 2) steps = 1; // turning backwards
+      // the bin it was in is looked at once more: in slow motion most marks are made while the drawing stands in it
+      else if (steps > 0) steps = Math.min(60, steps + 1);
+    }
     for (let k = 0; k < steps; k++) {
       const b = (bin - k + n) % n;
       const bits = trace.trSpark[b];

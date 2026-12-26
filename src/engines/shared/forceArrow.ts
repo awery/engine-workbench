@@ -1,18 +1,46 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { CSS2DObject, type CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { CutKind } from '../../core/Cutaway';
+import { clamp01 } from '../../core/mathx';
 import type { BenchContext } from '../../core/types';
 import { setText } from '../../ui/dom';
 
-/** Figures standing in the view, at a point of `parent`. `center` says which point of the text stands there: 0.5, 1 is the middle of its lower edge. */
+const at = new THREE.Vector3();
+
+/** px kept free between figures and the side of the view */
+const MARGIN = 6;
+
+/**
+ * Figures standing in the view, at a point of `parent`. `center` says which
+ * point of the text stands there: 0.5, 1 is the middle of its lower edge. Near
+ * a side of the view they move over so as to stay whole, and when the point
+ * itself is out of sight they are not shown.
+ */
 export class Figures {
   readonly object: CSS2DObject;
+  private length = -1;
+  private width = 0;
 
   constructor(parent: THREE.Object3D, center: [number, number]) {
     const text = document.createElement('div');
     text.className = 'thrust-label';
     this.object = new CSS2DObject(text);
     this.object.center.set(...center);
+    this.object.onBeforeRender = (renderer, _, camera) => {
+      const room = (renderer as unknown as CSS2DRenderer).getSize().width;
+      // the digits are all as wide as each other: it is measured again when there are more or fewer of them
+      const length = text.textContent.length;
+      if (length !== this.length) {
+        this.width = text.offsetWidth;
+        if (this.width > 0) this.length = length;
+      }
+      if (!(this.width > 0)) return;
+      const x = ((at.setFromMatrixPosition(this.object.matrixWorld).project(camera).x + 1) / 2) * room;
+      text.style.visibility = x < 0 || x > room ? 'hidden' : '';
+      const right = 1 - (room - MARGIN - x) / this.width;
+      const left = (x - MARGIN) / this.width;
+      this.object.center.x = clamp01(Math.min(Math.max(center[0], right), Math.max(left, 0)));
+    };
     parent.add(this.object);
   }
 
@@ -36,8 +64,6 @@ interface ArrowState {
   figuresAt: [number, number, number];
   text: () => string;
 }
-
-const at = new THREE.Vector3();
 
 /**
  * An arrow with figures riding on it, for showing a force at the point where

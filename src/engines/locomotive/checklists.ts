@@ -25,11 +25,20 @@ async function warm(api: ScriptApi, target = 72): Promise<void> {
   await api.set('warmup', before);
 }
 
+const tripped = (s: EngineSim): boolean => o(s).tripOverspeed + o(s).tripOil > 0.5;
+
+/** A trip is reset at the engine, and not while it still turns fast. */
+async function clearTrips(api: ScriptApi): Promise<void> {
+  if (!tripped(api.sim)) return;
+  await api.until(() => o(api.sim).rpm < 5, 60);
+  api.trigger('resetTrips');
+}
+
 /** Start the engine if it is not running, the short way. */
 async function ensureRunning(api: ScriptApi): Promise<void> {
   const s = api.sim;
   if (running(s)) return;
-  if (o(s).tripOverspeed > 0.5 || o(s).tripOil > 0.5) api.trigger('resetTrips');
+  await clearTrips(api);
   await api.set('throttle', 0);
   await api.set('genField', 0);
   await api.set('battery', 1);
@@ -68,12 +77,12 @@ const start: Checklist = {
       },
     },
     {
-      text: 'Battery switch CLOSED, control and fuel pump ON',
-      detail: 'The electric pump brings fuel from the tank to the twelve injection pumps. Watch the fuel pressure come up to about 2.8 bar.',
-      controls: ['battery', 'fuelPump'],
-      done: (s) => i(s).battery >= 0.5 && i(s).fuelPump >= 0.5 && (o(s).fuelPressure > 2.2e5 || running(s)),
+      text: 'Battery switch CLOSED, control and fuel pump ON, no trip set',
+      detail: 'If a trip has stopped the engine, let it come to rest and press "Reset trips". The electric pump brings fuel from the tank to the twelve injection pumps. Watch the fuel pressure come up to about 2.8 bar.',
+      controls: ['battery', 'fuelPump', 'resetTrips'],
+      done: (s) => i(s).battery >= 0.5 && i(s).fuelPump >= 0.5 && !tripped(s) && (o(s).fuelPressure > 2.2e5 || running(s)),
       auto: async (api) => {
-        if (o(api.sim).tripOverspeed > 0.5 || o(api.sim).tripOil > 0.5) api.trigger('resetTrips');
+        await clearTrips(api);
         await api.set('battery', 1);
         await api.set('fuelPump', 1);
         await api.until(() => o(api.sim).fuelPressure > 2.2e5, 8);

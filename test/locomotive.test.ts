@@ -198,6 +198,27 @@ describe('procedures', () => {
     expect(sim.faults.rack).toBe(false);
   });
 
+  test('start gets it going again after a trip', async () => {
+    // no oil pressure
+    const dry = warmEngine((s) => s.setFault('oilLoss', true));
+    run(dry, 90);
+    expect(dry.outputs.tripOil).toBe(1);
+    dry.setFault('oilLoss', false);
+    expect(await runChecklistHeadless(dry, list('start')), 'low oil').toBe(-1);
+    // too fast, and the start asked for at once, while it still turns
+    const fast = warmEngine();
+    fast.setInput('throttle', 8);
+    run(fast, 50);
+    fast.setFault('rack', true);
+    run(fast, 4);
+    fast.setInput('genField', 0);
+    for (let t = 0; t < 10 && fast.outputs.tripOverspeed < 0.5; t += 0.1) run(fast, 0.1);
+    expect(fast.outputs.tripOverspeed).toBe(1);
+    fast.setFault('rack', false);
+    expect(await runChecklistHeadless(fast, list('start')), 'overspeed').toBe(-1);
+    expect(fast.outputs.running).toBe(1);
+  });
+
   test('the dead cylinder is found', async () => {
     const sim = fresh();
     expect(await runChecklistHeadless(sim, list('misfire')), 'misfire').toBe(-1);
