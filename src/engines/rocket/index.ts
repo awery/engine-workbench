@@ -6,6 +6,7 @@ export const rocket: EngineDefinition = {
   id: 'liquid-rocket',
   name: 'Liquid-propellant rocket engine',
   category: 'rocket',
+  fuel: 'kerosene-oxygen',
   summary: 'Kerosene and liquid oxygen, pumped into the chamber at a hundred bar by a turbopump that a small gas generator drives; fired downwards on a vertical test stand.',
   specs: [
     { label: 'Cycle', value: 'Gas generator: one turbopump, its turbine driven by a fuel-rich burner whose gas is dumped overboard' },

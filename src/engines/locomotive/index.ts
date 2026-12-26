@@ -6,6 +6,7 @@ export const locomotive: EngineDefinition = {
   id: 'locomotive-diesel',
   name: 'Locomotive diesel',
   category: 'rail',
+  fuel: 'diesel',
   summary:
     'A heavy medium-speed diesel that never touches the wheels: it turns an alternator, and electric motors on the axles do the pulling. The driver picks one of eight power notches; a governor holds the speed that goes with it and a load regulator gives the engine as much work as it can carry.',
   specs: [

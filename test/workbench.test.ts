@@ -63,7 +63,7 @@ function engine(id: string, made: Made[] = [], create?: EngineDefinition['create
       },
     };
   };
-  return { id, name: id, category: 'automotive', summary: '', specs: [], status: 'available', create: create ?? build };
+  return { id, name: id, category: 'automotive', fuel: 'petrol', summary: '', specs: [], status: 'available', create: create ?? build };
 }
 
 describe('the workbench', () => {

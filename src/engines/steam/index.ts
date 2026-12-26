@@ -6,6 +6,7 @@ export const steam: EngineDefinition = {
   id: 'steam-locomotive',
   name: 'Flying Scotsman',
   category: 'rail',
+  fuel: 'coal',
   summary:
     'Gresley’s three-cylinder express engine of the LNER, class A3: a coal fire, 7,700 litres of boiling water and a superheater, on wheels as tall as a door. It draws its own fire with its own exhaust, so the harder it works the more steam it makes.',
   specs: [

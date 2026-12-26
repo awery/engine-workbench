@@ -1,8 +1,9 @@
 import { forget } from '../core/memory';
 import type { Workbench } from '../core/Workbench';
-import { CATEGORY_LABELS, type Checklist, type EngineCategory, type EngineDefinition, type EngineInstance, type EngineSim, type UnitSystem } from '../core/types';
+import { CATEGORY_LABELS, FUEL_LABELS, type Checklist, type EngineCategory, type EngineDefinition, type EngineInstance, type EngineSim, type UnitSystem } from '../core/types';
 import { ControlsPanel } from './Controls';
 import { h, icon, ICONS, setText, toggleClass } from './dom';
+import { CATEGORY_ICONS, FUEL_ICONS } from './engineIcons';
 
 export type TabId = 'view' | 'procedures' | 'conditions' | 'engine';
 
@@ -490,13 +491,20 @@ export class SidePanel {
     }
     const list = h('div', { class: 'engine-list' });
     for (const [category, defs] of groups) {
-      list.append(h('h4', { class: 'engine-category', text: CATEGORY_LABELS[category] }));
+      list.append(h('h4', { class: 'engine-category' }, icon(CATEGORY_ICONS[category], 20), CATEGORY_LABELS[category]));
       // the ones that can be put on the bench first, each lot in the order of the registry
       const ordered = [...defs.filter((d) => d.status !== 'planned'), ...defs.filter((d) => d.status === 'planned')];
       for (const def of ordered) {
         const isCurrent = def.id === current?.id;
-        const badge = isCurrent ? 'On the bench' : def.status === 'planned' ? 'Planned' : 'Available';
-        const card = h('div', { class: `engine-card ${def.status}${isCurrent ? ' current' : ''}` }, h('div', { class: 'engine-card-head' }, h('span', { class: 'engine-card-name', text: def.name }), h('span', { class: 'badge', text: badge })), h('p', { class: 'note', text: def.summary }));
+        const badge = isCurrent ? 'On the bench' : def.status === 'planned' ? 'Planned' : '';
+        const fuel = FUEL_ICONS[def.fuel];
+        const card = h(
+          'div',
+          { class: `engine-card ${def.status}${isCurrent ? ' current' : ''}` },
+          h('div', { class: 'engine-card-head' }, h('span', { class: 'engine-card-name', text: def.name }), badge ? h('span', { class: 'badge', text: badge }) : null),
+          h('div', { class: 'engine-fuel', title: 'What it runs on' }, h('span', { class: 'engine-fuel-icon', style: { color: fuel.color } }, icon(fuel.path, 15)), FUEL_LABELS[def.fuel]),
+          h('p', { class: 'note', text: def.summary }),
+        );
         if (def.status === 'planned') {
           const explore = def.specs.find((s) => s.label === 'To explore');
           if (explore) card.append(h('p', { class: 'note explore' }, h('b', { text: 'To explore: ' }), explore.value));

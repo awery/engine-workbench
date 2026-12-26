@@ -6,6 +6,7 @@ export const turbofan: EngineDefinition = {
   id: 'turbofan',
   name: 'Two-spool turbofan',
   category: 'gas-turbine',
+  fuel: 'kerosene',
   summary: 'A core engine driving a large fan through a second shaft: most of the thrust comes from air that never burns. In the pattern of the airliner engines of the 1980s.',
   specs: [
     { label: 'Layout', value: 'Two spools: fan, 3-stage booster and 4-stage turbine on one; 9-stage compressor and 1-stage turbine on the other' },

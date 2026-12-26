@@ -6,6 +6,7 @@ export const radial: EngineDefinition = {
   id: 'radial-nine',
   name: 'Nine-cylinder radial',
   category: 'aircraft-piston',
+  fuel: 'avgas',
   summary:
     'Air-cooled, nine cylinders in a star round a single crank throw, with a master rod, a gear-driven supercharger and a counterweight propeller, in the pattern of the 450 hp radials of bush planes and trainers.',
   specs: [

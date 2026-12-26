@@ -6,6 +6,7 @@ export const inlineFour: EngineDefinition = {
   id: 'inline-four-car',
   name: 'Turbocharged inline four',
   category: 'automotive',
+  fuel: 'petrol',
   summary:
     'The engine of most cars today: two litres in four cylinders, a turbocharger to make it pull like a much larger one, fuel sprayed straight into the cylinders and a camshaft that shifts its own timing. A clutch joins it to a dynamometer that can also play the part of the car.',
   specs: [

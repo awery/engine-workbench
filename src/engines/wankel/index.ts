@@ -6,6 +6,7 @@ export const wankel: EngineDefinition = {
   id: 'wankel-rotary',
   name: 'Two-rotor Wankel',
   category: 'automotive',
+  fuel: 'petrol',
   summary:
     'An engine without pistons or valves, in the pattern of the one in Mazda’s RX-7. Two three-sided rotors roll round inside housings shaped like a fat figure of eight, each doing the work of three pistons, and the shaft turns three times for every turn of a rotor. Small, light and as smooth as an electric motor, but thirsty, hard on its seals, and easily flooded.',
   specs: [

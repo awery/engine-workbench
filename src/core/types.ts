@@ -318,6 +318,9 @@ export interface EngineInstance {
 
 export type EngineCategory = 'aircraft-piston' | 'automotive' | 'rail' | 'gas-turbine' | 'marine' | 'rocket';
 
+/** What the engine runs on, as far as the engine list tells them apart. */
+export type EngineFuel = 'avgas' | 'petrol' | 'diesel' | 'fuel-oil' | 'kerosene' | 'kerosene-oxygen' | 'coal' | 'electricity';
+
 export interface EngineSpecLine {
   label: string;
   value: string;
@@ -327,6 +330,7 @@ export interface EngineDefinition {
   id: string;
   name: string;
   category: EngineCategory;
+  fuel: EngineFuel;
   /** one or two sentences for the engine picker */
   summary: string;
   specs: EngineSpecLine[];
@@ -362,4 +366,15 @@ export const CATEGORY_LABELS: Record<EngineCategory, string> = {
   'gas-turbine': 'Gas turbines',
   marine: 'Marine engines',
   rocket: 'Rocket engines',
+};
+
+export const FUEL_LABELS: Record<EngineFuel, string> = {
+  avgas: 'Avgas',
+  petrol: 'Petrol',
+  diesel: 'Diesel',
+  'fuel-oil': 'Heavy fuel oil',
+  kerosene: 'Kerosene',
+  'kerosene-oxygen': 'Kerosene and oxygen',
+  coal: 'Coal',
+  electricity: 'Electricity',
 };

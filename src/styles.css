@@ -734,6 +734,9 @@ p {
   gap: 8px;
 }
 .engine-category {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin-top: 8px;
   font-size: 12px;
   font-weight: 600;
@@ -761,6 +764,15 @@ p {
 }
 .engine-card-name {
   font-weight: 600;
+}
+.engine-fuel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.engine-fuel-icon {
+  display: flex;
 }
 .badge {
   flex: none;

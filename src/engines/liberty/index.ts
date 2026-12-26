@@ -6,6 +6,7 @@ export const liberty: EngineDefinition = {
   id: 'triple-expansion',
   name: 'Liberty Ship Triple-Expansion',
   category: 'marine',
+  fuel: 'fuel-oil',
   summary:
     'The 2,500 horsepower steam engine of the Liberty ships, over 2,700 of which were built in the Second World War. The same steam works three times, in three cylinders each wider than the last, and ends in a condenser as water for the boilers. Everything is done by hand.',
   specs: [

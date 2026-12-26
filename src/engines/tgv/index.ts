@@ -6,6 +6,7 @@ export const tgv: EngineDefinition = {
   id: 'tgv-sud-est',
   name: 'TGV Sud-Est',
   category: 'rail',
+  fuel: 'electricity',
   summary:
     'The first TGV in service, orange, between Paris and Lyon in 1981: 25,000 volts from a wire, a transformer, bridges of thyristors and twelve direct-current motors that hang from the bodies of the cars instead of the bogies. When it brakes, the motors turn into generators.',
   specs: [

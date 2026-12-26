@@ -6,6 +6,7 @@ export const olympus: EngineDefinition = {
   id: 'olympus',
   name: 'Concorde’s Olympus 593',
   category: 'gas-turbine',
+  fuel: 'kerosene',
   summary: 'The Rolls-Royce/Snecma turbojet with reheat that took Concorde to Mach 2, between the intake that does half its compressing and the nozzle that finishes its work.',
   specs: [
     { label: 'Layout', value: 'Two-spool turbojet: 7 low-pressure and 7 high-pressure compressor stages, one turbine stage each' },

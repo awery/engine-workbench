@@ -6,6 +6,7 @@ export const turbojet: EngineDefinition = {
   id: 'turbojet',
   name: 'Single-spool turbojet',
   category: 'gas-turbine',
+  fuel: 'kerosene',
   summary: 'Compressor, combustion chamber, turbine and nozzle on one shaft: continuous combustion instead of strokes. In the pattern of the small jet engines of the late 1950s.',
   specs: [
     { label: 'Layout', value: 'One shaft: 8-stage axial compressor, annular combustion chamber, single-stage turbine' },

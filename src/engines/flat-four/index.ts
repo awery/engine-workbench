@@ -6,6 +6,7 @@ export const flatFour: EngineDefinition = {
   id: 'flat-four',
   name: 'Flat-four aircraft engine',
   category: 'aircraft-piston',
+  fuel: 'avgas',
   summary:
     'Air-cooled, horizontally opposed four-cylinder with a carburettor, twin magnetos and a constant-speed propeller, in the pattern of the engines that power most light aircraft.',
   specs: [

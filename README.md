@@ -554,7 +554,7 @@ There are no model or image files: every part is generated from dimensions in co
 
 An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)): a description in data, and a factory that builds three objects.
 
-1. **Describe it.** Name, category, specs, and lists of `controls`, `gauges`, `annunciators`, `faults` and `checklists`. The whole user interface is generated from these, so a new engine needs no UI code.
+1. **Describe it.** Name, category, fuel, specs, and lists of `controls`, `gauges`, `annunciators`, `faults` and `checklists`. The whole user interface is generated from these, so a new engine needs no UI code. Only a category or a fuel that is not in the list yet needs a label in `core/types.ts` and a symbol in `ui/engineIcons.ts`.
 2. **Simulate it.** Implement `EngineSim`: named `inputs` the controls write to, `outputs` in SI units the gauges read, `faults`, and `step(dt)`. Extending `SimBase` gives it messages for the operator, held back so that they do not repeat, and timed signals for sound and effects.
 3. **Draw it.** Implement `EngineView`: build meshes under `root`, registering each material with the cutaway (`casing`, `internal`, `fluid` or `fixture`) and each part with the part registry; declare flow groups and cut presets; animate everything in `update()`.
 4. **Give it a voice** (optional). Implement `EngineAudio` with a `WorkletVoice`, and write the synthesiser as a class that extends `EngineProcessor`: `start()` sets off the sound of an event, `render()` writes the next samples, and the rest is done for you, from starting every event at its exact sample to going away with the engine. Import it with `?worker&url`, not `?url`, so that the shared part is bundled into it.

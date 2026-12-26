@@ -27,10 +27,11 @@ import { wankel } from './wankel';
  * engines by category, in the order the categories first appear here, and
  * shows the available ones first within each.
  */
-const planned = (id: string, name: string, category: EngineDefinition['category'], summary: string, specs: [string, string][]): EngineDefinition => ({
+const planned = (id: string, name: string, category: EngineDefinition['category'], fuel: EngineDefinition['fuel'], summary: string, specs: [string, string][]): EngineDefinition => ({
   id,
   name,
   category,
+  fuel,
   summary,
   specs: specs.map(([label, value]) => ({ label, value })),
   status: 'planned',

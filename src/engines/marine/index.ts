@@ -6,6 +6,7 @@ export const marine: EngineDefinition = {
   id: 'marine-two-stroke',
   name: 'Low-speed marine diesel',
   category: 'marine',
+  fuel: 'fuel-oil',
   summary:
     'A two-stroke crosshead diesel as tall as a three-storey house, bolted straight to the propeller of a cargo ship: no gearbox and no clutch. It turns twice a second at most, is started with compressed air, and to go astern it is stopped and started backwards.',
   specs: [

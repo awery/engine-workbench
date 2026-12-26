@@ -6,6 +6,7 @@ export const deltic: EngineDefinition = {
   id: 'napier-deltic',
   name: 'Napier Deltic',
   category: 'rail',
+  fuel: 'diesel',
   summary:
     'Eighteen cylinders in a triangle, thirty-six pistons and three crankshafts, one of which has to turn the other way for the geometry to work out. Two of these light two-stroke diesels made the Class 55 the strongest diesel locomotive of its day, a hundred miles an hour on the East Coast main line with a drone that could be heard from the next village.',
   specs: [

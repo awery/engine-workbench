@@ -6,6 +6,7 @@ export const v8: EngineDefinition = {
   id: 'v8-crossplane',
   name: 'Cross-plane V8',
   category: 'automotive',
+  fuel: 'petrol',
   summary:
     'Two banks of four on a crankshaft with its pins at right angles, on a test bed with a dynamometer: fuel injection run by a control unit, liquid cooling, and the uneven exhaust beat that gives the engine its sound.',
   specs: [

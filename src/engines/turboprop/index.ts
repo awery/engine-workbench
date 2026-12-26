@@ -6,6 +6,7 @@ export const turboprop: EngineDefinition = {
   id: 'turboprop',
   name: 'Free-turbine turboprop',
   category: 'gas-turbine',
+  fuel: 'kerosene',
   summary:
     'A gas generator whose exhaust drives a separate power turbine, a reduction gearbox and a propeller. In the pattern of the small reverse-flow turboprops of commuter and utility aircraft.',
   specs: [
