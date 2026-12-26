@@ -4,7 +4,7 @@ A workbench for understanding engines, in the browser. An engine stands on a tes
 
 **Try it: <https://awery.github.io/engine-workbench/>**
 
-Fifteen engines can be put on the bench:
+Sixteen engines can be put on the bench:
 
 - an air-cooled **flat-four aircraft engine** with a carburettor, twin magnetos and a constant-speed propeller;
 - a **nine-cylinder radial**: a star of air-cooled cylinders round a single crank throw, with a gear-driven supercharger and a counterweight propeller;
@@ -12,6 +12,7 @@ Fifteen engines can be put on the bench:
 - a **turbocharged inline four** of the kind most cars now carry: two litres, direct injection, a camshaft that shifts its own timing, and a clutch to a dynamometer that can also play the part of the car;
 - a **two-rotor Wankel engine** in the pattern of the Mazda RX-7's: no pistons and no valves, two three-sided rotors that roll round inside their housings, with a turbocharger, two plugs to each rotor and a taste for oil;
 - a **locomotive diesel**: a turbocharged four-stroke V12 driving a traction alternator, worked by notches from idle to full power;
+- the **Napier Deltic** of the Class 55 locomotives: eighteen cylinders in a triangle, thirty-six pistons that meet in pairs, and three crankshafts, one of which has to turn the other way;
 - the **Flying Scotsman**: a whole steam locomotive on rollers, coal fire, boiler, superheater, three cylinders and all the rods, worked with regulator and cut-off;
 - the **TGV Sud-Est**, the orange train of 1981: a whole power car on rollers, 25,000 volts from the wire, a transformer, bridges of thyristors and direct-current motors that turn into generators when it brakes;
 - a **single-spool turbojet**: axial compressor, annular combustion chamber, turbine and nozzle on one shaft;
@@ -44,7 +45,7 @@ Other commands:
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=wankel-rotary`, `?engine=locomotive-diesel`, `?engine=steam-locomotive`, `?engine=tgv-sud-est`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=wankel-rotary`, `?engine=locomotive-diesel`, `?engine=napier-deltic`, `?engine=steam-locomotive`, `?engine=tgv-sud-est`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
 
 ## Using the bench
 
@@ -127,6 +128,20 @@ A diesel has no throttle plate and no spark: the governor moves the fuel racks, 
 - **Procedures** include a run through the notches, turbo lag and smoke with and without the fuel limiter, moving the injection timing, tripping the overspeed, and finding a dead cylinder from the exhaust temperatures.
 - **Cutaways**: a quarter cut, a cross section through both banks, the valve gear, a long section, one bank laid bare, the turbocharger, and the timing gears.
 - **Faults**: an injector stuck shut, a fouled turbocharger, a fouled intercooler, dead radiator fans, oil loss, a sticking fuel rack, weak batteries.
+
+### The Napier Deltic
+
+The engine that ran in pairs in the twenty-two Class 55 locomotives of British Railways. Three banks of six cylinders form a triangle that stands on its point, with a crankshaft in each corner. Every cylinder is a tube open at both ends, with two pistons that meet in the middle: no cylinder head, no valves. One piston uncovers the exhaust ports near its end, the other the inlet ports near the other end, and air from a blower pushes the burned gas through the tube from end to end. The engine is coupled to its main generator, which feeds a bank of resistors or the motors of a train.
+
+- **Start** it: battery switch, control and fuel pump, hold the start switch on PRIME until the oil pressure is up, then on START. There is no starter motor: the batteries drive the main generator, and it turns the engine. Then switch the "Generator field" on and move the **power handle**. It has no notches; the governor holds any speed from 600 to 1500 rpm, and the generator takes a load to match.
+- **The overlay** shows the pressure in the eighteen cylinders in the order they fire: one wave that runs along the row, evenly, because a cylinder fires every 20 degrees. That is where the famous drone comes from. A cylinder that has stopped firing is a dent in the wave: it is only squeezed and lets go again, and its bar stays grey.
+- **Why one crank turns back** folds open under it: the triangle in outline, moving with the engine, with a switch to try it with all three crankshafts turning alike. Each crank pin works an exhaust piston of one bank and an inlet piston of the next. Follow the pins round the triangle, and the only way to have the exhaust pistons a modest 20 degrees ahead is to let the lowest crankshaft turn the other way.
+- **Port timing** shows how far the ports of one cylinder are uncovered and what the pressure does meanwhile: the exhaust opens first and lets the pressure off, and shuts first, so that the blower can fill the cylinder. **The last 40 seconds** is a record of speed, fuel racks, scavenge pressure and generator output.
+- **Let it idle too long** and oil gathers in the exhaust collector drum over the engine. Open up, and it leaves as a cloud of blue smoke; with the drains blocked and some six litres or more in the drum, it catches fire and the flames stand out of the stack.
+- **Take a train** with "Generator feeds" on TRAIN. The one engine on the bench stands for both in the locomotive. Under **Conditions** are the number of coaches, the gradient, and "Train clock", which sets how much faster than the engine the train lives.
+- **Procedures** are starting, warming up, opening up to full power, a look at the ports with the engine slowed down, a long idle and its smoke, dropping the load, finding a dead cylinder, an express out of London, and shutting down.
+- **Cutaways**: the triangle, a quarter cut, the upper bank from above, a long section, the phasing gears, and the blower.
+- **Faults**: an injector stuck shut, a cracked liner, a sheared blower drive, blocked drum drains, a broken fan shaft, a sheared pump shaft, a sticking governor, weak batteries.
 
 ### The Flying Scotsman
 
@@ -324,6 +339,20 @@ Known simplifications: each chamber is one zone of gas, though a real one is alm
 
 Reference figures at sea level, 15 °C: 2,400 kW (3,220 hp) at 1,050 rpm in notch 8 with 2.3 bar of boost; idle at 450 rpm.
 
+### Napier Deltic
+
+- **Phasing**: the angles of the thirty-six crank throws follow from the triangle, with the exhaust pistons 20 degrees ahead of the inlet pistons. The three cylinders of a row fire 40 degrees apart, the six throws of a crankshaft stand 60 degrees apart, and the eighteen fire in the published order, one every 20 degrees.
+- **Cylinders**: all eighteen integrated by crank angle, with the volume and the port openings worked out from where the two pistons stand, and with the compression ignition of the other diesels. Because the exhaust piston runs ahead it does most of the work, about nine tenths.
+- **Scavenging**: air flows in and gas flows out by the pressure on either side of the ports; how well a cylinder is swept follows from how much air goes through it. The blower is geared to the crankshafts: its pressure grows with the square of the speed and is there at once, but it cannot make up for thin air.
+- **Governor, trips and load**: a governor that moves the fuel racks, a load regulator that weakens the field of the generator when the engine cannot carry it, trips for overspeed, low oil pressure and low water. There is no flywheel, which is why a governor that sticks loses the engine in less than a second when the load is dropped.
+- **Oil in the exhaust**: oil that passes the pistons at idle, drains that carry it off slowly, and what is left boiling off or burning once the exhaust is hot.
+- **Train**: six motors whose counter-voltage grows with speed, up to fourteen coaches, gradients, brakes, and a clock of its own.
+- **Starting, oil, water**: the generator as a starter on 96 volts, oil that is thick in the cold, a thermostat, and a radiator whose fan is driven by a shaft from the phasing gears.
+
+Reference figures at sea level, 15 °C, with those of the real engine in brackets: 1,230 kW (1,230) at 1,500 rpm, 218 g of fuel for each kilowatt-hour (221), scavenge pressure 0.26 bar, exhaust 350 °C, peak pressure 86 bar. The generator gives 676 V and 1,690 A (660 V and 1,650 A). A locomotive with eleven coaches pulls 223 kN from a stand (222) and 141 kN at 52 km/h (136), and is close to 100 km/h after two minutes. Idle is 600 rpm.
+
+Known simplifications: the distance between the crankshafts (1.2 m), the length of the rods and the spacing of the cylinders are not in the sources and are worked out from the outer dimensions of the engine; the generator turns at the speed of the engine; the three crankshafts and their gears count as one stiff rotating mass, so the twisting that broke quill shafts in the real engine is not there; the three manifolds and the drum are one volume of exhaust gas, without pressure waves; how fast the oil gathers in the drum, and when it catches fire, is estimated so that a long idle shows; the field of the traction motors is weakened smoothly once the generators give their full voltage, where a locomotive does it in steps; in the locomotive the drum and its silencer sat under the roof, here they stand free over the engine.
+
 ### Steam locomotive
 
 - **Steam**: pressure, volume, heat and boiling point from the steam tables for wet and dry steam, and Callendar's equation for superheated steam, within one per cent of the tables over the range the engine uses.
@@ -467,7 +496,7 @@ src/
                    testCell.ts (radiator, fan, tank, battery and the like), turboModel.ts (a car's
                    turbocharger) and loop.ts (belts and chains), charts.ts (the charts that fold open),
                    for the propeller engines propeller.ts and propellerModel.ts,
-                   for the two diesels diesel.ts (a compression-ignition cylinder),
+                   for the three diesels diesel.ts (a compression-ignition cylinder),
                    turbo.ts (a turbocharger, also the inline four's and the rotary's), for the four gas turbines
                    gasTurbine.ts (the thermodynamics), blading.ts and gasColor.ts, and components.ts
                    (compressor maps and turbines, for the two with twin spools), for the two steam
@@ -500,6 +529,9 @@ src/
                    divides the thrust between intake, engine and nozzle
     locomotive/    the same layout; its overlay adds the governor's meters and a record
                    of the last 40 seconds
+    deltic/        the same layout; params.ts works out the phasing of the three crankshafts, and
+                   model/ is split by engine, moving parts and plant; its overlay shows the
+                   eighteen cylinders as one wave, the triangle and the timing of the ports
     steam/         the same layout, with valvegear.ts (the rods), and model/ split by boiler,
                    cylinders, running gear and frame; its overlay shows the heat on its way and the
                    indicator diagram
@@ -528,9 +560,9 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 4. **Give it a voice** (optional). Implement `EngineAudio` with a `WorkletVoice`, and write the synthesiser as a class that extends `EngineProcessor`: `start()` sets off the sound of an event, `render()` writes the next samples, and the rest is done for you, from starting every event at its exact sample to going away with the engine. Import it with `?worker&url`, not `?url`, so that the shared part is bundled into it.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
 
-Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the steam locomotive and the TGV a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
+Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the Deltic a generator that can feed a train, the steam locomotive and the TGV a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
 
-`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` and `EngineProcessor` for a sound synthesiser, the one on the page and the other on the audio thread, `StrokeTable` (the rows at the top of a piston engine's display, one for each cylinder) and the helpers the displays are drawn with, the slider-crank and the four-stroke cycle, `RecordChart`, a record of the last forty seconds drawn as small charts one above the other, which the locomotive shows, sparks, the colour of exhaust gas, `ForceArrow` for showing a force where it acts, with its figures, the gas shaders for piston engines, `PetrolCharge`, which plays the recorded combustion in the cylinders of the four petrol engines with pistons, `Dynamometer`, the test bed of the V8, the inline four and the rotary, the turbocharger as it is drawn and what stands round it on the bed, which the last two share, `BladeElementPropeller`, which all three propeller engines turn, with the blades and the blur they are drawn with, `DieselCylinder`, on which all three diesels are built, `Turbocharger`, which they share with the inline four and the rotary, the steam table and steam spaces of the two steam engines, the `Screw` that drives both ships, and the thermodynamics, blade rows and gas colours the four gas turbines share.
+`engines/shared/` holds what a new engine can take as it is: `RigKit` (meshes, materials, part registration and the temperature view in one place), `Stroboscope`, `WorkletVoice` and `EngineProcessor` for a sound synthesiser, the one on the page and the other on the audio thread, `StrokeTable` (the rows at the top of a piston engine's display, one for each cylinder) and the helpers the displays are drawn with, the slider-crank and the four-stroke cycle, `RecordChart`, a record of the last forty seconds drawn as small charts one above the other, which the locomotive and the Deltic show, sparks, the colour of exhaust gas, `ForceArrow` for showing a force where it acts, with its figures, the gas shaders for piston engines, `PetrolCharge`, which plays the recorded combustion in the cylinders of the four petrol engines with pistons, `Dynamometer`, the test bed of the V8, the inline four and the rotary, the turbocharger as it is drawn and what stands round it on the bed, which the last two share, `BladeElementPropeller`, which all three propeller engines turn, with the blades and the blur they are drawn with, `DieselCylinder`, on which all three diesels are built, `Turbocharger`, which they share with the inline four and the rotary, the steam table and steam spaces of the two steam engines, the `Screw` that drives both ships, and the thermodynamics, blade rows and gas colours the four gas turbines share.
 
 Things worth copying from the existing engines:
 

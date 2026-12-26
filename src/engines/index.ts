@@ -1,4 +1,5 @@
 import type { EngineDefinition } from '../core/types';
+import { deltic } from './deltic';
 import { flatFour } from './flat-four';
 import { inlineFour } from './inline-four';
 import { liberty } from './liberty';
@@ -42,6 +43,7 @@ export const ENGINES: EngineDefinition[] = [
   inlineFour,
   wankel,
   locomotive,
+  deltic,
   steam,
   tgv,
   turbojet,

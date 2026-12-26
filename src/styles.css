@@ -1533,6 +1533,152 @@ p {
   min-width: 62px;
 }
 
+/* ── Napier Deltic: eighteen cylinders as a wave, the triangle, and the ports (built by its view) ── */
+.deltic-hud {
+  /* exhaust end and inlet end of the cylinders */
+  --series-2: #e76624;
+}
+.deltic-strip {
+  position: relative;
+}
+.deltic-strip .map-tip {
+  top: 100%;
+  z-index: 1;
+}
+.deltic-bar {
+  fill: #5d6168;
+}
+.deltic-bar[data-phase='power'],
+.tri-piston.exhaust {
+  fill: var(--series-2);
+}
+.deltic-bar[data-phase='open'],
+.tri-piston.inlet {
+  fill: var(--series-1);
+}
+.cycle-key.deltic-power::before,
+.loco-meter-fill.deltic-power {
+  background: var(--series-2);
+}
+.cycle-key.deltic-open::before,
+.loco-meter-fill.deltic-open {
+  background: var(--series-1);
+}
+.cycle-key.deltic-compression::before {
+  background: #5d6168;
+}
+.deltic-hud .map-tick.dead {
+  fill: var(--warning);
+}
+.deltic-pick .unit-btn {
+  flex: 1;
+  width: auto;
+}
+.deltic-says {
+  max-width: 288px;
+  margin-top: 5px;
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.deltic-work {
+  margin-top: 5px;
+}
+.deltic-work .loco-meter-row {
+  grid-template-columns: 104px 1fr 56px;
+}
+/* not even room for that: only the open display is left */
+.deltic-only > .deltic-strip,
+.deltic-only > .loco-meters,
+.deltic-only > .gas-toggle[aria-expanded='false'] {
+  display: none;
+}
+.deltic-only > .gas-toggle {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.deltic-only .tri-svg {
+  height: 184px;
+}
+.tri-liner {
+  stroke: #7d8189;
+  stroke-width: 2;
+}
+.tri-orbit {
+  fill: none;
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+.tri-arm {
+  stroke: #7d8189;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.tri-pin {
+  fill: var(--text);
+}
+.tri-rod {
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.tri-rod.exhaust {
+  stroke: var(--series-2);
+}
+.tri-rod.inlet {
+  stroke: var(--series-1);
+}
+.tri-arrow {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* the one that turns back */
+.tri-arrow.odd {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+.port-area {
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.port-area.exhaust {
+  fill: rgba(231, 102, 36, 0.16);
+  stroke: var(--series-2);
+}
+.port-area.inlet {
+  fill: rgba(51, 140, 237, 0.16);
+  stroke: var(--series-1);
+}
+.port-band {
+  fill: rgba(255, 255, 255, 0.06);
+}
+.port-pressure {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.port-now {
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+}
+.map-key.port-cyl::before {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text);
+}
+.map-key.port-marker::before {
+  width: 2px;
+  height: 11px;
+  background: var(--text-2);
+}
+/* ── end Napier Deltic ── */
+
 /* warning lights: only the lit ones show */
 .warnings-slot {
   min-width: 0;
