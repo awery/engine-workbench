@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { cylinder, extrude, merge, placed, subtract, sweepPipe, sweepRod, v3 } from '../../../core/geom';
-import { BOILER, CAB, FIREBOX, GLASS, block, eyeX, latheZ, plateX, plateY, plateZ, polygon, shellRadius, studs } from './layout';
+import { cylinder, extrude, merge, placed, subtract, sweepPipe, sweepRod, union, v3 } from '../../../core/geom';
+import { BOILER, CAB, FIREBOX, GLASS, block, eyeX, insideCylinderRoom, latheZ, plateX, plateY, plateZ, polygon, shellRadius, studs } from './layout';
 
 /**
  * The boiler: firebox, tubes, smokebox and what is in them.
@@ -431,7 +431,9 @@ export function smokeboxGeometry(): { shell: THREE.BufferGeometry; saddle: THREE
   const saddle = subtract(
     merge([block(-0.627, 0.627, 1.9, 2.32, -5.35, -4.08)]),
     cylinder(s.r + 0.001, 3, 'z', 72).translate(0, Y, -4.7),
-    cylinder(0.17, 0.6, 'y', 24).translate(0, 1.95, (B.chimney.z[0] + B.chimney.z[1]) / 2),
+    // the used steam comes up through it, and it stands on the covers of the inside cylinder
+    cylinder(0.2, 0.6, 'y', 24).translate(0, 1.95, (B.chimney.z[0] + B.chimney.z[1]) / 2),
+    insideCylinderRoom(),
   );
   return { shell, saddle };
 }
@@ -487,27 +489,28 @@ export function smokeboxDoorGeometry(): { door: THREE.BufferGeometry; steel: THR
 }
 
 /** height of the blast nozzles, of the spreaders and of the petticoats above the rail */
-export const BLAST = { base: 1.92, nozzle: 2.34, rNozzle: 0.0915, spreader: 2.46, petticoat: 2.6, choke: 3.12, rChoke: 0.19 };
+export const BLAST = { base: 1.95, nozzle: 2.34, rNozzle: 0.0915, spreader: 2.46, petticoat: 2.6, choke: 3.12, rChoke: 0.19 };
 
-/** The exhaust stand with its two nozzles. */
+/** The exhaust stand: a round foot, out of which two pipes part to the two nozzles. */
 export function blastPipeGeometry(): THREE.BufferGeometry {
   const [za, zb] = B.chimney.z;
   const mid = (za + zb) / 2;
   const b = BLAST;
-  const legs = [za, zb].map((z) => sweepPipe([v3(0, b.base + 0.02, mid), v3(0, b.base + 0.12, mid + (z - mid) * 0.35), v3(0, b.nozzle - 0.12, z), v3(0, b.nozzle, z)], (t) => 0.142 - 0.034 * t, (t) => 0.128 - (0.128 - b.rNozzle) * t, 20, 24));
-  return merge([latheRing(mid, b.base, b.base + 0.05, 0.21, 0.128), ...legs]);
-}
-function latheRing(z: number, y0: number, y1: number, rOut: number, rIn: number, segments = 28): THREE.BufferGeometry {
-  return upright(
-    [
-      [y0, rIn],
-      [y1, rIn],
-      [y1, rOut],
-      [y0, rOut],
-      [y0, rIn],
-    ],
-    segments,
-  ).translate(0, 0, z);
+  const wall = 0.0165;
+  // the pipes are drawn too long at the top, and cut off level
+  const leg = (z: number, extra: number, beyond: number) => {
+    const at = (share: number) => mid + (z - mid) * share;
+    const path = [v3(0, b.base + 0.02, at(0.1)), v3(0, b.base + 0.12, at(0.42)), v3(0, b.nozzle - 0.1, z), v3(0, b.nozzle + beyond, z)];
+    return sweepRod(path, (t) => 0.112 + (b.rNozzle - 0.112) * Math.min(1, t / 0.85) + extra, 14, 24);
+  };
+  const round = (r: number, y0: number, y1: number) => cylinder(r, y1 - y0, 'y', 36).translate(0, (y0 + y1) / 2, mid);
+  return subtract(
+    union(round(0.198, b.base, b.base + 0.03), round(0.156, b.base + 0.01, b.base + 0.075), leg(za, wall, 0.03), leg(zb, wall, 0.03)),
+    round(0.14, b.base - 0.1, b.base + 0.06),
+    leg(za, 0, 0.06),
+    leg(zb, 0, 0.06),
+    block(-0.3, 0.3, b.nozzle, b.nozzle + 0.2, za - 0.3, zb + 0.3),
+  );
 }
 /** Solid of revolution about an upright axis; profile as [height, radius]. */
 export function upright(profile: [number, number][], segments = 36): THREE.BufferGeometry {

@@ -3,7 +3,7 @@ import { boltCircle, cylinder, extrude, merge, subtract, sweepPipe, sweepRod, un
 import { PISTON_ROD } from '../params';
 import { AXLE_Y, LAP } from '../valvegear';
 import { BLAST } from './boiler';
-import { BOILER, CYL, FRAME, INCLINE, INSIDE, INSIDE_Z, LEVERS, PORT, VALVE_Y, block, latheZ, onIncline, pinX, plateX, polygon } from './layout';
+import { BOILER, CYL, FRAME, INCLINE, INSIDE, INSIDE_Z, LEVERS, PORT, VALVE_Y, block, insideCylinderRoom, latheZ, onIncline, pinX, plateX, polygon } from './layout';
 
 /**
  * Cylinders, steam chests, pistons and valves.
@@ -304,15 +304,23 @@ export function steamPipesGeometry(): THREE.BufferGeometry {
 /** Exhaust pipes from the two ends of a chest to the foot of the blast pipe. */
 export const exhaustPath = (k: number, end: number): THREE.Vector3[] => {
   const foot = v3(0, BLAST.base + 0.02, MIDS);
-  if (k === 1) return [v3(INSIDE.valveX - 0.04, VALVE_Y + 0.1, INSIDE_Z + end * 0.47), v3(INSIDE.valveX - 0.09, 1.72, INSIDE_Z + end * 0.44), v3(0.14, 1.88, MIDS + end * 0.12), foot];
+  if (k === 1) return [v3(INSIDE.valveX - 0.04, VALVE_Y + 0.1, INSIDE_Z + end * 0.47), v3(INSIDE.valveX - 0.08, 1.77, INSIDE_Z + end * 0.44), v3(0.2, 1.9, MIDS + end * 0.1), foot];
   const s = k === 0 ? 1 : -1;
   return [v3(s * (c.x - 0.07), VALVE_Y + 0.06, c.z + end * 0.47), v3(s * 0.8, 1.72, c.z + end * 0.45), v3(s * 0.42, 1.9, MIDS + end * 0.26), v3(s * 0.12, 1.9, MIDS + end * 0.06), foot];
 };
+/**
+ * The pipes run into one another and into a round chamber under the blast pipe. There is
+ * little room for it between the inside cylinder and the smokebox: it stands on the
+ * cylinder, whose wall is its floor.
+ */
 export function exhaustPipesGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const k of [0, 1, 2]) for (const e of [-1, 1]) parts.push(sweepPipe(exhaustPath(k, e).slice(0, -1), 0.062, 0.053, 30, 16));
-  parts.push(cylinder(0.2, 0.2, 'y', 24).translate(0, BLAST.base - 0.1, MIDS));
-  return merge(parts);
+  const ways = [0, 1, 2].flatMap((k) => [-1, 1].map((e) => exhaustPath(k, e).slice(0, -1)));
+  const top = BLAST.base - 0.001;
+  const chamber = (r: number, y0: number, y1: number) => cylinder(r, y1 - y0, 'y', 32).translate(0, (y0 + y1) / 2, MIDS);
+  // the hollow begins a little before each pipe and goes on a little further, so that it is open at both ends
+  const beyond = (a: THREE.Vector3, b: THREE.Vector3) => a.clone().add(a.clone().sub(b).setLength(0.02));
+  const hollow = (p: THREE.Vector3[]) => sweepRod([beyond(p[0], p[1]), ...p, beyond(p[p.length - 1], p[p.length - 2])], 0.053, 14, 14);
+  return subtract(union(chamber(0.19, 1.7, top), ...ways.map((p) => sweepRod(p, 0.062, 14, 14))), chamber(0.165, 1.6, top + 0.1), ...ways.map(hollow), insideCylinderRoom());
 }
 
 // ───────────────────────────── the levers in front ─────────────────────────────

@@ -215,9 +215,9 @@ export interface ExhaustSystem {
   silencer: Can;
 }
 
-/** From the converter back past the dynamometer to the silencer. */
+/** From the converter back past the dynamometer to the silencer: straight out of the neck of the one, and straight into the other. */
 export function tailPipePath({ cat: c, silencer: s }: ExhaustSystem): THREE.Vector3[] {
-  return [v3(c.x, c.y + 0.03, c.z1 - 0.06), v3(c.x - 0.03, c.y + 0.03, c.z1 - 0.16), v3(s.x, s.y, s.z0 + 0.12), v3(s.x, s.y, s.z0 + 0.002)];
+  return [v3(c.x, c.y, c.z1 + 0.002), v3(c.x, c.y, c.z1 - 0.022), v3(c.x - 0.008, c.y + 0.024, c.z1 - 0.085), v3(c.x - 0.03, c.y + 0.03, c.z1 - 0.16), v3(s.x, s.y, s.z0 + 0.12), v3(s.x, s.y, s.z0 - 0.004)];
 }
 
 /** Where the exhaust leaves the tail pipe. */
@@ -242,7 +242,7 @@ export function exhaustGeometry(e: ExhaustSystem): { downPipe: THREE.BufferGeome
     .rotateY(-Math.PI / 2)
     .translate(c.x, c.y, 0);
   const brick = placed(cylinder(c.r - 0.004, Math.abs(c.z1 - c.z0) - 0.1, 'z', 36), [c.x, c.y, (c.z0 + c.z1) / 2]);
-  const pipe = merge([sweepPipe([v3(c.x, c.y, c.z1 - 0.002), v3(c.x, c.y + 0.03, c.z1 - 0.06)], 0.026, 0.022, 8, 16), sweepPipe(tailPipePath(e), 0.026, 0.022, 40, 16), sweepPipe([v3(s.x + 0.02, s.y - 0.02, s.z1 + 0.004), v3(s.x + 0.02, s.y - 0.02, s.z1 - 0.12)], 0.026, 0.022, 1, 16)]);
+  const pipe = merge([sweepPipe(tailPipePath(e), 0.026, 0.022, 56, 16), sweepPipe([v3(s.x + 0.02, s.y - 0.02, s.z1 + 0.004), v3(s.x + 0.02, s.y - 0.02, s.z1 - 0.12)], 0.026, 0.022, 1, 16)]);
   const silencer = merge([placed(cylinder(s.r, Math.abs(s.z1 - s.z0), 'z', 36), [s.x, s.y, (s.z0 + s.z1) / 2])]);
   return { downPipe, converter, brick, pipe, silencer };
 }

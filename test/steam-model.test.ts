@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { Box3, Matrix4, Vector3 } from 'three';
+import { Box3, CatmullRomCurve3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, test, vi } from 'vitest';
 import { signedVolume } from '../src/core/geom';
 import { DEG } from '../src/core/mathx';
@@ -231,6 +231,34 @@ describe('fits', () => {
     expect(CRANK + h).toBeLessThan(l.CYL.half - 0.005);
     // and the clearance is no more than the simulation has
     expect(l.CYL.half - CRANK - h).toBeLessThan(0.056);
+  });
+
+  test('nothing reaches into the inside cylinder, where the piston runs', () => {
+    const mid = l.onIncline(l.INSIDE.s);
+    for (const name of ['exhaustPipes', 'blastPipe', 'smokebox.saddle', 'smokebox.shell', 'steamPipes']) {
+      let nearest = Infinity;
+      for (const p of pointsOf(parts[name])) {
+        p.sub(new Vector3(0, mid.y, mid.z)).applyAxisAngle(new Vector3(1, 0, 0), -l.INCLINE);
+        if (Math.abs(p.z) < l.CYL.half + l.CYL.cover) nearest = Math.min(nearest, Math.hypot(p.x, p.y));
+      }
+      expect(nearest, name).toBeGreaterThan(l.CYL.r + l.CYL.wall);
+    }
+  });
+
+  test('used steam has an open way from the chests to both blast nozzles', () => {
+    const mids = (l.BOILER.chimney.z[0] + l.BOILER.chimney.z[1]) / 2;
+    const metal = [parts.exhaustPipes, parts.blastPipe].map((g) => new Mesh(g, new MeshBasicMaterial({ side: DoubleSide })));
+    const hits = (from: Vector3, to: Vector3): number => new Raycaster(from, to.clone().sub(from).normalize(), 0, from.distanceTo(to)).intersectObjects(metal).length;
+    for (const k of [0, 1, 2]) {
+      for (const end of [-1, 1]) {
+        const way = new CatmullRomCurve3(c.exhaustPath(k, end), false, 'centripetal').getPoints(40);
+        for (let i = 1; i < way.length; i++) expect(hits(way[i - 1], way[i]), `pipe ${k} ${end} at ${i}`).toBe(0);
+      }
+    }
+    for (const z of l.BOILER.chimney.z) {
+      const way = [new Vector3(0, 1.94, mids), new Vector3(0, b.BLAST.base + 0.12, mids + (z - mids) * 0.42), new Vector3(0, b.BLAST.nozzle - 0.1, z), new Vector3(0, b.BLAST.nozzle + 0.02, z)];
+      for (let i = 1; i < way.length; i++) expect(hits(way[i - 1], way[i]), `nozzle ${z} at ${i}`).toBe(0);
+    }
   });
 
   test('what the valve uncovers is what the simulation lets in', () => {

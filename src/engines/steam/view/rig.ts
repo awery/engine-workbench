@@ -593,13 +593,15 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
   tag(v3(0.93, 2.85, -5.3), 'smokebox');
   tag(v3(0, 3.7, -6.2), 'smokeboxDoor');
   tag(v3(0, 4.04, -4.74), 'chimney');
-  tag(v3(0, 1.98, -4.95), 'blastPipe');
+  tag(v3(0, 2.2, -4.58), 'blastPipe');
+  tag(v3(0, 2.7, -4.98), 'kylchap', 'kylchap', 'Kylchap petticoats');
+  tag(v3(0, 1.9, -4.92), 'exhaustPipes', 'exhaustPipes', 'Exhaust pipes');
   tag(v3(0, 3.68, -3.3), 'header');
   tag(v3(0.5, 2.62, -0.9), 'tubes', 'tubes', 'Tubes');
   tag(v3(1.12, 2.5, -4.3), 'steamPipes', 'steamPipes', 'Steam pipe');
   tag(v3(1.33, 1.0, l.CYL.z), 'cylinder', 'cylinder0', 'Outside cylinder');
   tag(v3(-1.33, 1.0, l.CYL.z), 'cylinder', 'cylinder2', 'Outside cylinder');
-  tag(v3(0, 1.98, l.INSIDE_Z), 'cylinderInside', 'cylinder1');
+  tag(v3(0, 1.58, l.INSIDE_Z), 'cylinderInside', 'cylinder1');
   tag(v3(0, 1.68, l.LEVERS.z), 'conjugated');
   tag(v3(1.12, 1.2, -2.9), 'slideBars');
   tag(v3(1.22, 1.98, -2.12), 'link');

@@ -55,7 +55,7 @@ export const PART_TEXT: Record<string, PartText> = {
   header: { name: 'Superheater header', system: STEAM, description: 'A box in two halves. The back one shares out the steam from the boiler to the elements, the front one collects it again, 150 degrees hotter.' },
   elements: { name: 'Superheater elements', system: STEAM, description: 'In every flue the steam goes toward the fire and back twice in thin tubes. Heated far beyond boiling, it takes up more room, so that less is needed, and it does not turn to water on the cylinder walls.' },
   steamPipes: { name: 'Steam pipes', system: STEAM, description: 'Three pipes, one to the middle of each steam chest.' },
-  exhaustPipes: { name: 'Exhaust pipes', system: STEAM, description: 'From both ends of the three chests to the foot of the blast pipe.' },
+  exhaustPipes: { name: 'Exhaust pipes', system: STEAM, description: 'From both ends of the three chests to a round chamber under the smokebox, where the blast pipe begins. The chamber stands on the inside cylinder, whose wall is its floor.' },
 
   // ── cylinders ──
   cylinder: { name: 'Outside cylinder', system: CYL, description: 'Bore 483 mm, stroke 660 mm. Steam works on both sides of the piston in turn. Cylinder and steam chest are one casting of iron, bolted to the frame.' },

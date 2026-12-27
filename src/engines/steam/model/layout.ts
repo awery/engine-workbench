@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { latheZ } from '../../shared/solids';
 import { AXLE_Y, CRANK, ROD, ROD_INSIDE, VALVE_MID } from '../valvegear';
 
 /**
@@ -64,6 +65,28 @@ export const onIncline = (s: number, off = 0): { z: number; y: number } => ({
   y: AXLE_Y + s * Math.sin(INCLINE) + off * Math.cos(INCLINE),
 });
 export const INSIDE_Z = onIncline(INSIDE.s).z;
+/** The room the inside cylinder takes up with its flanges and covers, and `clear` round it: to be cut out of what stands on it. */
+export function insideCylinderRoom(clear = 0.0015): THREE.BufferGeometry {
+  const { half, r, wall } = CYL;
+  const body = r + wall + clear;
+  const flange = body + 0.024;
+  const mid = onIncline(INSIDE.s);
+  return latheZ(
+    [
+      [-half - 0.08, 0],
+      [-half - 0.08, flange],
+      [-half + 0.036 + clear, flange],
+      [-half + 0.036 + clear, body],
+      [half - 0.036 - clear, body],
+      [half - 0.036 - clear, flange],
+      [half + 0.08, flange],
+      [half + 0.08, 0],
+    ],
+    48,
+  )
+    .rotateX(INCLINE)
+    .translate(0, mid.y, mid.z);
+}
 
 /**
  * The two levers in front of the cylinders. The long one turns on a fixed pin,
