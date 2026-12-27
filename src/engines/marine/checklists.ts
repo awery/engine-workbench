@@ -534,6 +534,7 @@ const timing: Checklist = {
 const leak: Checklist = {
   id: 'leak',
   title: 'Find the leaking valve',
+  setsFault: true,
   description: 'One exhaust valve in six no longer seals. The engine still runs; the pressures inside the cylinders say which one it is.',
   steps: [
     {

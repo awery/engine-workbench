@@ -332,6 +332,7 @@ const timing: Checklist = {
 const overspeed: Checklist = {
   id: 'overspeed',
   title: 'Overspeed trip',
+  setsFault: true,
   description: 'A diesel that loses its load with the fuel still on runs away. Make the fuel racks stick, drop the load, and let the trip do its work.',
   steps: [
     {
@@ -387,6 +388,7 @@ const overspeed: Checklist = {
 const misfire: Checklist = {
   id: 'misfire',
   title: 'Find the dead cylinder',
+  setsFault: true,
   description: 'One injector in twelve stops delivering. The engine still runs and still makes its power; the exhaust temperatures say which cylinder it is.',
   steps: [
     {

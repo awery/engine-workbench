@@ -317,6 +317,7 @@ const knock: Checklist = {
 const misfire: Checklist = {
   id: 'misfire',
   title: 'Find the dead cylinder',
+  setsFault: true,
   description: 'A coil fails. Read the signs the way a mechanic would.',
   steps: [
     {

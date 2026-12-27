@@ -202,6 +202,7 @@ const range: Checklist = {
 const ports: Checklist = {
   id: 'ports',
   title: 'Exhaust first',
+  setsFault: true,
   description: 'The exhaust piston of each cylinder runs 20 degrees ahead of the inlet piston. What that is good for, what it costs, and what happens without the blower.',
   steps: [
     {
@@ -267,6 +268,7 @@ const ports: Checklist = {
 const smoke: Checklist = {
   id: 'smoke',
   title: 'A long idle and a cloud of smoke',
+  setsFault: true,
   description: 'At idle a little lubricating oil gets past the pistons and out through the exhaust ports. It gathers in the collector drum, and leaves all at once when the train does.',
   steps: [
     {
@@ -343,6 +345,7 @@ const smoke: Checklist = {
 const drop: Checklist = {
   id: 'drop',
   title: 'Drop the load',
+  setsFault: true,
   description: 'Eighteen even power strokes need no flywheel. That makes the engine light, and quick: when the load goes there is nothing to hold it back but the governor.',
   steps: [
     {
@@ -408,6 +411,7 @@ const drop: Checklist = {
 const misfire: Checklist = {
   id: 'misfire',
   title: 'Find the dead cylinder',
+  setsFault: true,
   description: 'One injector in eighteen stops delivering. The engine still makes its power and hardly sounds different; the exhaust temperatures say which cylinder it is.',
   steps: [
     {

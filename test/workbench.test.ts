@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { MaterialKit } from '../src/core/materials';
-import type { BenchContext, EngineDefinition, EngineInstance, EngineSim } from '../src/core/types';
+import type { BenchContext, Checklist, CutPreset, EngineDefinition, EngineInstance, EngineSim, FaultSpec, SimMessage } from '../src/core/types';
 import { Workbench } from '../src/core/Workbench';
 import { RigKit } from '../src/engines/shared/rigkit';
 
@@ -17,8 +17,18 @@ vi.mock('../src/core/Stage', () => ({
     camera = new THREE.PerspectiveCamera();
     renderer = { domElement: { addEventListener() {}, height: 600 } };
     onResolution = (): void => {};
+    asPlaced = true;
+    stood: unknown = null;
     settle(): void {}
-    jumpTo(): void {}
+    resize(): void {}
+    flyTo(): void {}
+    jumpTo(position: number[], target: number[]): void {
+      this.asPlaced = true;
+      this.stood = { position, target };
+    }
+    viewpoint(): unknown {
+      return this.stood;
+    }
     render(): void {}
   },
 }));
@@ -150,5 +160,137 @@ describe('the workbench', () => {
     frame();
     expect(material.emissive.getHex()).toBe(before.getHex());
     expect(material.emissiveIntensity).toBe(intensity);
+  });
+
+  describe('hiding a fault', () => {
+    /** An engine that runs from the start, talks about what is wrong with it, and has two faults to hide and one not to. */
+    const talker = (): { def: EngineDefinition; faults: Record<string, boolean>; step: (seconds: number) => void } => {
+      const faults: Record<string, boolean> = {};
+      let said: SimMessage[] = [];
+      const own = {
+        ...sim(),
+        faults,
+        setFault: (id: string, on: boolean) => void (faults[id] = on),
+        step(dt: number) {
+          own.time += dt;
+          said.push({ text: Object.keys(faults).find((f) => faults[f]) ?? 'all is well', level: 'info', kind: 'message' });
+        },
+        drainEvents: () => said.splice(0),
+        reset() {
+          own.time = 0;
+          for (const f of Object.keys(faults)) faults[f] = false;
+          said = [];
+        },
+      };
+      const def = engine('talker', [], async (ctx) => ({ ...(await engine('talker').create!(ctx)), sim: own }));
+      const fault = (id: string, onGauges: boolean): FaultSpec => ({ id, label: id, description: '', symptoms: '', onGauges });
+      def.faults = [fault('leak', true), fault('clog', true), fault('squeak', false)];
+      def.quick = { start: '', running: () => true };
+      return { def, faults, step: (seconds) => { for (let k = 0; k < seconds * 10; k++) nextFrame((clock += 100)); } };
+    };
+    let clock = 0;
+    let heard: string[];
+    beforeEach(() => {
+      clock = performance.now();
+      heard = [];
+      bench.on('message', (m) => heard.push(m.text));
+    });
+    const active = (faults: Record<string, boolean>): string[] => Object.keys(faults).filter((f) => faults[f]);
+
+    test('says nothing of it until it is named', async () => {
+      const { def, faults, step } = talker();
+      await bench.load(def);
+      bench.setFault('squeak', true);
+      bench.startMystery();
+      expect(active(faults), 'mended first').toEqual([]);
+      step(5);
+      expect(bench.mystery?.state).toBe('waiting');
+      expect(new Set(heard)).toEqual(new Set(['all is well']));
+      while (bench.mystery?.state === 'waiting') step(1);
+      const [hidden] = active(faults);
+      expect(['leak', 'clog']).toContain(hidden);
+      heard.length = 0;
+      step(20);
+      expect(heard).toEqual([]);
+      expect(bench.mystery?.answer).toBeNull();
+      expect(bench.guess(hidden === 'leak' ? 'clog' : 'leak')).toBe('wrong');
+      expect(bench.secretive).toBe(true);
+      expect(bench.guess(hidden)).toBe('right');
+      expect(bench.secretive).toBe(false);
+      step(1);
+      expect(new Set(heard)).toEqual(new Set([hidden]));
+      bench.endMystery(true);
+      expect(active(faults)).toEqual([]);
+      expect(bench.mystery).toBeNull();
+    });
+
+    test('runs no procedure that puts in a fault of its own meanwhile', async () => {
+      const { def, faults, step } = talker();
+      const list: Checklist = { id: 'x', title: '', description: '', setsFault: true, steps: [{ text: '', done: () => !!faults.leak, auto: () => void (faults.leak = true) }] };
+      await bench.load(def);
+      bench.startMystery();
+      await bench.runChecklist(list);
+      expect(active(faults)).toEqual([]);
+      expect(bench.script.checklist).toBeNull();
+      bench.endMystery();
+      const run = bench.runChecklist(list);
+      expect(bench.script.checklist).toBe(list);
+      expect(active(faults)).toEqual(['leak']);
+      for (let k = 0; k < 10; k++) {
+        step(1);
+        await Promise.resolve();
+      }
+      await run;
+    });
+
+    test('starts anew after a reset, and ends when another engine comes in', async () => {
+      const { def, faults, step } = talker();
+      await bench.load(def);
+      bench.startMystery();
+      while (bench.mystery?.state === 'waiting') step(1);
+      const [hidden] = active(faults);
+      bench.reset();
+      expect(active(faults)).toEqual([]);
+      step(1);
+      expect(active(faults), 'it takes its time again').toEqual([]);
+      while (!active(faults).length) step(1);
+      expect(active(faults)).toEqual([hidden]);
+      await bench.load(engine('b'));
+      expect(bench.mystery).toBeNull();
+      expect(bench.secretive).toBe(false);
+    });
+  });
+
+  describe('how the engine is looked at', () => {
+    const cuts = (): EngineDefinition => {
+      const cut = (id: string, offset: number): CutPreset => ({ id, label: id, description: '', planes: [{ normal: [1, 0, 0], offset }], range: [offset - 0.1, offset + 0.3] });
+      return engine('a', [], async (ctx) => {
+        const it = await engine('a').create!(ctx);
+        return { ...it, view: { ...it.view, cutPresets: [cut('quarter', 0), cut('long', 0.5)] } };
+      });
+    };
+
+    test('is nothing to speak of as the engine comes', async () => {
+      await bench.load(cuts());
+      expect(bench.look()).toEqual({});
+    });
+
+    test('comes back as it was given', async () => {
+      await bench.load(cuts());
+      const camera = { position: [1, 2, 3] as [number, number, number], target: [0, 1, 0] as [number, number, number] };
+      for (const look of [{ cut: 'long' }, { cut: null }, { cut: null, camera }, { cut: 'long', moved: 0.25, camera }]) {
+        bench.lookAs(look);
+        const { moved, ...rest } = bench.look();
+        expect(rest).toEqual({ cut: look.cut, ...('camera' in look ? { camera } : {}) });
+        expect(moved ?? 0).toBeCloseTo('moved' in look ? look.moved! : 0, 9);
+      }
+    });
+
+    test('keeps to what the engine has', async () => {
+      await bench.load(cuts());
+      bench.lookAs({ cut: 'nowhere', moved: 9 });
+      expect(bench.cut?.id).toBe('quarter');
+      expect(bench.look().moved).toBeCloseTo(0.3, 9);
+    });
   });
 });

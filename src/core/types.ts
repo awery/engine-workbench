@@ -191,6 +191,11 @@ export interface FaultSpec {
   description: string;
   /** what the operator should observe when the fault is active */
   symptoms: string;
+  /**
+   * The gauges of a running engine give it away, so the bench may hide it (see `Mystery`).
+   * `test/fault-gauges-*.test.ts` check that they do; `scripts/faults.report.ts` measures by how much.
+   */
+  onGauges?: boolean;
 }
 
 /** What an automatic run of a checklist may do. Waits are in simulated time. */
@@ -219,6 +224,8 @@ export interface Checklist {
   title: string;
   description: string;
   steps: ChecklistStep[];
+  /** it puts a fault in by itself: not to be had while the bench hides one */
+  setsFault?: boolean;
 }
 
 // ─────────────────────────────────── view ─────────────────────────────────

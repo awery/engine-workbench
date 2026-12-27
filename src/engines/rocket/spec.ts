@@ -176,24 +176,28 @@ export const faults: FaultSpec[] = [
     label: 'LOX pressurisation failed',
     description: 'The regulator that keeps helium flowing into the oxygen tank during a firing is stuck shut. The pressing before the start comes from another supply and still works.',
     symptoms: 'The tank reaches its pressure as usual, but once the engine is running nothing replaces the oxygen drawn off: the tank pressure sinks, the suction margin of the oxygen pump runs out, and after some ten seconds of full thrust the pump cavitates. Its grip on the liquid goes, the turbopump races, and a redline cuts the engine off. Throttled back, it lasts a little longer.',
+    onGauges: true,
   },
   {
     id: 'coolingClog',
     label: 'Cooling channels clogged',
     description: 'Coke from a previous firing has built up in the cooling channels round the throat.',
     symptoms: 'Less fuel goes through the channels and what does takes up heat badly: the throat wall runs hundreds of degrees hotter, and the wall redline stops the engine as it comes up to power. Throttling down does not help much: even at 60 % the wall is over its limit. With the redlines safed, at full thrust the copper melts through within seconds.',
+    onGauges: true,
   },
   {
     id: 'bearing',
     label: 'Turbopump bearing failing',
     description: 'The bearing above the turbine is getting too little of the kerosene that cools it.',
     symptoms: 'Vibration climbs steadily with the turbopump running, faster at full speed: the vibration redline cuts off after about twenty seconds of full thrust. Safed, the bearing seizes and the turbopump tears itself apart.',
+    onGauges: true,
   },
   {
     id: 'ggValve',
     label: 'Throttle valve stuck',
     description: 'The control valve that sets the gas generator flow does not move.',
     symptoms: 'The engine starts and runs at the power where the valve stuck, but the chamber pressure no longer follows the throttle: the turbopump speed, and with it the thrust, stays put.',
+    onGauges: true,
   },
   {
     id: 'injector',
@@ -206,5 +210,6 @@ export const faults: FaultSpec[] = [
     label: 'Combustion instability',
     description: 'A baffle on the injector face has broken off, leaving the chamber free to ring.',
     symptoms: 'Above about 80 % chamber pressure, sooner or later, a pressure wave starts running round the chamber thousands of times a second: vibration leaps off the scale within milliseconds and the vibration redline shuts the engine down. With the redlines safed the injector face burns through in under a second. Below 80 % the engine runs.',
+    onGauges: true,
   },
 ];

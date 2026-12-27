@@ -4,6 +4,7 @@ import { thermalGradientCss, thermalPosition } from '../core/thermal';
 import type { EngineDefinition, MessageLevel, SimMessage, UnitSystem } from '../core/types';
 import { formatValue } from '../core/units';
 import { Workbench } from '../core/Workbench';
+import { readAddress, writeAddress } from './address';
 import { ControlsPanel } from './Controls';
 import { coarsePointer, h, icon, ICONS, setText, SMALL_SCREEN, toggleClass } from './dom';
 import { GaugesPanel } from './Gauges';
@@ -57,6 +58,8 @@ export class App {
   /** on a small screen the engine's own display waits folded until it is asked for; elsewhere it is always open */
   private hudFolded = true;
   private status = h('div', { class: 'status-text' });
+  /** while a fault is hidden: back to the list of suspects from wherever one is looking */
+  private suspects = h('button', { class: 'button mystery-button', attrs: { type: 'button' }, on: { click: () => this.showMystery() } }, h('span', { text: 'A fault is hidden: name it' }));
   private legend = h('div', { class: 'thermal-legend' });
   private toasts = h('div', { class: 'toasts', attrs: { role: 'log', 'aria-live': 'polite' } });
   private tooltip = h('div', { class: 'tooltip' });
@@ -76,6 +79,8 @@ export class App {
   private lastPanel: PanelId | null = null;
   private legendUnits: UnitSystem | null = null;
   private frameCount = 0;
+  /** when the address was last brought up to date, ms */
+  private addressAt = 0;
 
   constructor(
     root: HTMLElement,
@@ -120,6 +125,7 @@ export class App {
     this.loading.append(h('div', { class: 'loading-box', attrs: { role: 'status' } }, this.loadingName, this.loadingLabel, h('div', { class: 'loading-bar' }, h('i')), this.reload));
     this.card.hidden = true;
     this.legend.hidden = true;
+    this.suspects.hidden = true;
 
     const viewport = h(
       'main',
@@ -127,7 +133,7 @@ export class App {
       stageEl,
       h('div', { class: 'overlay top-strip' }, h('div', { class: 'hud-slot' }, this.hudFold, this.hudSlot), h('div', { class: 'warnings-slot' }, this.gauges.warnings)),
       this.card,
-      h('div', { class: 'overlay bottom-left' }, this.legend, this.status),
+      h('div', { class: 'overlay bottom-left' }, this.legend, this.suspects, this.status),
       this.hint,
       this.toasts,
       this.tooltip,
@@ -193,6 +199,13 @@ export class App {
       this.side.scriptChanged();
       this.topbar.refresh();
     });
+    bench.on('mystery', (m) => {
+      this.side.mysteryChanged();
+      // once it is out, the records show when it came
+      this.gauges.mark(m?.state === 'over' && m.setInAt >= 0 ? { time: m.setInAt, label: 'the fault' } : null);
+      this.showLive();
+      this.refreshStatus();
+    });
     bench.on('settings', () => {
       this.topbar.refresh();
       this.side.refresh();
@@ -205,13 +218,35 @@ export class App {
 
   /**
    * Put an engine on the bench: the one named in the address (`?engine=turbojet`),
-   * else the one that was there last time, else the first that can be loaded.
+   * looked at as the address says, else the one that was there last time, else the
+   * first that can be loaded.
    */
-  start(): void {
+  async start(): Promise<void> {
     const ready = this.engines.filter((e) => e.status === 'available' && e.create);
-    const asked = new URLSearchParams(location.search).get('engine');
-    const first = ready.find((e) => e.id === asked) ?? ready.find((e) => e.id === this.saved.engine) ?? ready[0];
-    if (first) void this.bench.load(first);
+    const { engine, look } = readAddress(location.search);
+    const asked = ready.find((e) => e.id === engine);
+    const first = asked ?? ready.find((e) => e.id === this.saved.engine) ?? ready[0];
+    if (!first) return;
+    await this.bench.load(first);
+    if (asked && this.bench.definition === asked) this.bench.lookAs(look);
+  }
+
+  /** Keep the address in step with what is on the screen: twice a second and no more, for browsers take it ill to have it changed all the time. */
+  private followAddress(): void {
+    const { bench } = this;
+    const now = performance.now();
+    if (!bench.definition || now - this.addressAt < 500) return;
+    this.addressAt = now;
+    const query = writeAddress(location.search, bench.definition.id, bench.look());
+    if (query !== location.search) this.putAddress(query);
+  }
+
+  private putAddress(query: string): void {
+    try {
+      history.replaceState(history.state, '', `${location.pathname}${query}${location.hash}`);
+    } catch {
+      // a browser that finds it changes too often: it will do the next time
+    }
   }
 
   /** Fetch the page anew, with the engine that would not load. */
@@ -219,16 +254,17 @@ export class App {
     if (this.failed) {
       this.save({ engine: this.failed.id });
       // the address names an engine too, and it goes before the one remembered
-      const url = new URL(location.href);
-      if (url.searchParams.has('engine')) {
-        url.searchParams.set('engine', this.failed.id);
-        history.replaceState(null, '', url);
-      }
+      this.putAddress(writeAddress(location.search, this.failed.id, {}));
     }
     location.reload();
   }
 
   // ───────────────────────────── panels ─────────────────────────────
+
+  private showMystery(): void {
+    this.setPanel('side', true);
+    this.side.showMystery();
+  }
 
   private panelOpen(id: PanelId): boolean {
     return !this.root.classList.contains(HIDDEN[id]);
@@ -283,12 +319,19 @@ export class App {
     const sim = inst.sim;
     if (n % 2 === 0) this.gauges.update(sim, bench.units);
     if (n % 4 === 1) this.controls.sync(sim, bench.units);
+    this.followAddress();
     if (n % 8 === 3) {
       this.side.sync(sim, bench.units);
       this.topbar.tick(sim);
       this.refreshStatus();
-      if (this.selected?.live) setText(this.cardLive, this.selected.live(bench.units));
+      this.showLive();
     }
+  }
+
+  /** What the part picked is doing. With a fault hidden, that would tell on it. */
+  private showLive(): void {
+    const live = this.selected?.live;
+    if (live) setText(this.cardLive, this.bench.secretive ? 'The bench keeps to itself what this part is doing while it hides a fault.' : live(this.bench.units));
   }
 
   private refreshStatus(): void {
@@ -301,6 +344,7 @@ export class App {
     if (s && !bench.paused) parts.push(s);
     setText(this.status, parts.join('  ·  '));
     toggleClass(this.status, 'empty', parts.length === 0);
+    this.suspects.hidden = !bench.secretive;
   }
 
   private refreshSettings(): void {
@@ -319,7 +363,7 @@ export class App {
       this.legend.replaceChildren(h('div', { class: 'legend-title', text: 'Temperature' }), bar, marks);
     }
     this.refreshStatus();
-    if (this.selected?.live) setText(this.cardLive, this.selected.live(bench.units));
+    this.showLive();
   }
 
   // ───────────────────────────── overlays ─────────────────────────────
@@ -347,7 +391,8 @@ export class App {
     const card = this.card;
     card.hidden = !info;
     if (!info) return;
-    setText(this.cardLive, info.live ? info.live(this.bench.units) : '');
+    if (info.live) this.showLive();
+    else setText(this.cardLive, '');
     this.cardLive.hidden = !info.live;
     card.replaceChildren(
       h('div', { class: 'part-head' }, h('div', {}, h('div', { class: 'part-system', text: info.system }), h('h2', { class: 'part-name', text: info.name })), h('button', { class: 'icon-button', title: 'Close', attrs: { type: 'button', 'aria-label': 'Close' }, on: { click: () => this.bench.select(null) } }, icon(ICONS.close, 14))),

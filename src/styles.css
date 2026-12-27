@@ -704,6 +704,69 @@ p {
   font-weight: 600;
 }
 
+/* a fault the bench hides (ui/MysteryBox.ts) */
+.mystery {
+  margin: 10px 0 4px;
+  padding: 10px 11px 11px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: rgba(51, 140, 237, 0.09);
+}
+.mystery h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mystery p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mystery p + p {
+  margin-top: 6px;
+}
+.mystery .mystery-said {
+  color: var(--text);
+  font-weight: 600;
+}
+.mystery .button-row {
+  flex-wrap: wrap;
+}
+.suspect {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.suspect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suspect-name {
+  font-weight: 600;
+}
+.suspect .button {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.suspect.cleared {
+  background: transparent;
+}
+.suspect.cleared .suspect-name {
+  color: var(--text-2);
+  font-weight: 400;
+  text-decoration: line-through;
+}
+.suspect.cleared p {
+  display: none;
+}
+
 /* engine page */
 .engine-head {
   display: flex;
@@ -758,9 +821,22 @@ p {
 }
 .engine-card-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+}
+.engine-card-title {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+}
+.engine-picture {
+  flex: none;
+  width: 108px;
+  height: auto;
+  border-radius: 4px;
+  /* the wall the engines were photographed against, until the picture is there */
+  background: #2b333d;
 }
 .engine-card-name {
   font-weight: 600;
@@ -2021,6 +2097,8 @@ p {
 }
 .gauge-group-body {
   display: grid;
+  /* a record takes a row to itself; the gauge beside the one it belongs to stays where it was */
+  grid-auto-flow: dense;
   gap: 8px;
 }
 .gauge {
@@ -2029,6 +2107,13 @@ p {
   border-radius: var(--radius);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px transparent;
+  cursor: pointer;
+}
+.gauge:hover {
+  background: var(--surface-3);
+}
+.gauge.open {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 .gauge-label {
   display: flex;
@@ -2053,7 +2138,6 @@ p {
   font-size: 9px;
   font-style: italic;
   font-family: Georgia, serif;
-  cursor: help;
 }
 .gauge.is-warning {
   box-shadow: inset 0 0 0 1px var(--warning);
@@ -2061,6 +2145,184 @@ p {
 .gauge.is-critical {
   box-shadow: inset 0 0 0 1px var(--critical);
   background: rgba(220, 60, 61, 0.1);
+}
+
+/* how a gauge has moved: opened under it by a click (ui/GaugeTrace.ts) */
+.trace-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px 0;
+  color: var(--text-2);
+  font-size: 11.5px;
+}
+.trace-bar:not(.open) > :not(.trace-hint),
+.trace-bar.open > .trace-hint {
+  display: none;
+}
+/* it stays in sight while the gauges are scrolled under it */
+.trace-bar.open {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.trace {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #1baf7a;
+  --grid: #33353a;
+  --axis: #4a4d54;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 7px 8px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+.trace-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.trace-name {
+  font-weight: 600;
+}
+.trace-when {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.trace-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -4px -4px auto;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.trace-close:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.trace-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  min-height: 18px;
+  margin: 3px 0 4px;
+  font-size: 12px;
+}
+.trace-figure {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.trace-figure[hidden] {
+  display: none;
+}
+.trace-figure i {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+.trace-figure i.s1 {
+  background: var(--series-1);
+}
+.trace-figure i.s2 {
+  background: var(--series-2);
+}
+.trace-figure i.s3 {
+  background: var(--series-3);
+}
+.trace-figure i.many {
+  background: #6d727b;
+}
+.trace-figure b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.trace-figure span {
+  color: var(--text-2);
+}
+.trace-svg {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  outline: none;
+  cursor: crosshair;
+  /* a finger across the plot moves the crosshair, one up or down scrolls the panel */
+  touch-action: pan-y;
+}
+.trace-svg:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.trace-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trace-line.s1,
+.trace-line.many.odd {
+  stroke: var(--series-1);
+}
+.trace-line.s2 {
+  stroke: var(--series-2);
+}
+.trace-line.s3 {
+  stroke: var(--series-3);
+}
+.trace-line.many:not(.odd) {
+  stroke: #6d727b;
+  stroke-width: 1.25;
+}
+.trace-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.trace-dot.s1,
+.trace-dot.many.odd {
+  fill: var(--series-1);
+}
+.trace-dot.s2 {
+  fill: var(--series-2);
+}
+.trace-dot.s3 {
+  fill: var(--series-3);
+}
+.trace-dot.many:not(.odd) {
+  display: none;
+}
+.trace-band.good {
+  fill: var(--good);
+}
+.trace-band.warning {
+  fill: var(--warning);
+}
+.trace-band.critical {
+  fill: var(--critical);
+}
+.trace-limit {
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.trace-mark {
+  stroke: var(--text);
+  stroke-width: 1;
+}
+.trace-note {
+  margin: 4px 0 2px;
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 
 .dial-svg {
@@ -3161,6 +3423,11 @@ p {
     flex: 1 1 auto;
     flex-flow: row wrap;
     gap: 12px 14px;
+  }
+
+  /* a sheet as wide as the screen has room for larger pictures */
+  .engine-picture {
+    width: clamp(108px, 36%, 160px);
   }
 
   /* the engine on the bench gives its name, and the list of engines comes right under it */

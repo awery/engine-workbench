@@ -532,6 +532,7 @@ const compression: Checklist = {
 const flood: Checklist = {
   id: 'flood',
   title: 'Flooded engine',
+  setsFault: true,
   description: 'The classic trouble: moved a few metres on a cold morning, switched off, and it will not start again.',
   steps: [
     {

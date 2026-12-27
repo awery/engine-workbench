@@ -42,10 +42,14 @@ Other commands:
 | `npm run preview` | Serve the built site |
 | `npm test` | Geometry checks and the engine behaviour tests |
 | `npm run sim:report` | Print operating points of the engine models, for calibration |
+| `npm run sim:faults` | Print what each fault does to the gauges, which takes minutes; `npm run sim:faults -- -t turbofan` for one engine |
+| `npm run pictures` | Take the pictures of the engine list and the one shown with links again; needs Chrome and Node 22. `npm run pictures turbojet` takes one engine, `npm run pictures preview` the one for links |
 
 A machine with a real GPU is needed for a smooth view; the simulation itself is light. Checked in Firefox and Chrome.
 
-The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=wankel-rotary`, `?engine=locomotive-diesel`, `?engine=napier-deltic`, `?engine=steam-locomotive`, `?engine=tgv-sud-est`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all.
+The bench opens with the engine you used last. To go straight to one, name it in the address: `?engine=flat-four`, `?engine=radial-nine`, `?engine=v8-crossplane`, `?engine=inline-four-car`, `?engine=wankel-rotary`, `?engine=locomotive-diesel`, `?engine=napier-deltic`, `?engine=steam-locomotive`, `?engine=tgv-sud-est`, `?engine=turbojet`, `?engine=turbofan`, `?engine=turboprop`, `?engine=olympus`, `?engine=marine-two-stroke`, `?engine=triple-expansion` or `?engine=liquid-rocket`. The **Engine** tab lists them all, with a picture of each.
+
+The address follows what you look at, so a copied link shows someone else the same thing: `cut` is the cutaway (`none` for the whole engine), `at` how far it has been moved, in millimetres, and `view` where the camera stands and what it looks at. What is as the engine comes is left out.
 
 ## Using the bench
 
@@ -64,6 +68,10 @@ What follows applies to every engine; the examples are from the flat-four. Each 
 **Play with the propeller.** With "Pitch control" on GOVERNOR the propeller lever sets an rpm and the governor finds the pitch. Switch it to MANUAL and move "Blade pitch" yourself: too fine and the engine overspeeds for little extra thrust, too coarse and the blades stall and the thrust collapses. Then raise the airspeed under **Conditions** and see why a coarse pitch works in flight.
 
 **Break it.** **Conditions** has altitude, temperature, humidity and airspeed, and a list of faults: a dead magneto, a fouled plug, carburettor ice, an oil leak, a clogged filter, a stuck valve, a blocked fuel line, bad fuel, a flat battery. Each one shows up in the gauges and in how the engine runs and sounds.
+
+**Look back.** Click a gauge to see how it has moved, over the last minute, five or twenty. Open as many as you like: they share one line of time, so pointing at one shows what the others read at that moment.
+
+**Find the fault.** Under **Conditions**, "Hide a fault from me" lets the bench pick the fault. Start the engine, or keep it running; some time in the first minute something goes wrong, and nothing says what. Only faults that move the gauges clearly are picked, but some show only at power, or when the power is changed. Watch the gauges and their records, then name the fault from the list; a wrong name is crossed out. Once you have found it, or asked to be told, the records show when it came in.
 
 **Temperatures.** "Temperature colours" repaints every part by its temperature (dark is cold, bright is hot).
 
@@ -484,8 +492,12 @@ src/
     script.ts      automatic runs of a checklist
     memory.ts      what the steps of a checklist remember having seen
     geom.ts        solid-modelling helpers (lathe, sweep, CSG)
+    Mystery.ts     the hidden fault: when it comes, and whether it has been found
+    GaugeRecord.ts what the gauges have read over the last twenty minutes
     ...
   ui/              panels generated from an engine's specs
+    address.ts     what the address of the page says, and how it is written
+    pictures/      the engines, for the list
   engines/
     index.ts       the list of engines
     shared/        what engines have in common: rig building, thermal colours,
@@ -544,11 +556,12 @@ src/
     rocket/        the same layout, with cycle.ts (combustion, nozzle flow and the sizing of the engine);
                    its overlay shows the propellants and gas and a fold-away nozzle wall pressure chart
 test/              geometry and behaviour tests, one pair of files per engine, and a few for
-                   the bench itself: loading, procedures and sound
-scripts/           the calibration reports
+                   the bench itself: loading, procedures, the hidden fault and sound
+scripts/           the calibration reports, and what takes the pictures
+public/            the picture that links to the site are shown with
 ```
 
-There are no model or image files: every part is generated from dimensions in code, the paint of the TGV included, which is what lets the section planes cut real solids.
+There are no model files, and no images but the pictures of the engine list: every part is generated from dimensions in code, the paint of the TGV included, which is what lets the section planes cut real solids.
 
 ## Adding an engine
 
@@ -559,6 +572,8 @@ An engine is an `EngineDefinition` (see [src/core/types.ts](src/core/types.ts)):
 3. **Draw it.** Implement `EngineView`: build meshes under `root`, registering each material with the cutaway (`casing`, `internal`, `fluid` or `fixture`) and each part with the part registry; declare flow groups and cut presets; animate everything in `update()`.
 4. **Give it a voice** (optional). Implement `EngineAudio` with a `WorkletVoice`, and write the synthesiser as a class that extends `EngineProcessor`: `start()` sets off the sound of an event, `render()` writes the next samples, and the rest is done for you, from starting every event at its exact sample to going away with the engine. Import it with `?worker&url`, not `?url`, so that the shared part is bundled into it.
 5. **List it** in [src/engines/index.ts](src/engines/index.ts). Use `create: async (ctx) => (await import('./create')).createMyEngine(ctx)` so its code is only loaded when it is put on the bench.
+6. **Take its picture** for the engine list with `npm run pictures my-engine`. If it comes out small or off centre, give it a line in `POSES` in [scripts/pictures.mjs](scripts/pictures.mjs).
+7. **Say which faults can be hidden.** `onGauges: true` on a fault means that it can be found from the gauges alone, and lets the bench pick it. Tell [test/faultGauges.ts](test/faultGauges.ts) how the engine is run, print what each fault does with `npm run sim:faults -- -t my-engine`, and the `fault-gauges` tests then hold you to it: some gauge has to end up an eighth of its scale away from where it would have been. A checklist that puts in a fault itself needs `setsFault: true`, so that it is not offered during a search.
 
 Nothing in `core/` or `ui/` assumes strokes, cylinders or a propeller: the turbojet publishes a shaft speed and turbine temperatures, draws its own gas path, and offers its own start sequence as a checklist; the V8 brings its own load, a dynamometer, where the flat-four has a propeller, the diesel locomotive an alternator, the Deltic a generator that can feed a train, the steam locomotive and the TGV a train and the two marine engines a ship; the rocket has no load at all, only its thrust on the stand.
 

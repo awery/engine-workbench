@@ -3,6 +3,7 @@ import { AudioBus } from './AudioBus';
 import { Cutaway } from './Cutaway';
 import { FlowSystem } from './FlowSystem';
 import { forget } from './memory';
+import { Mystery } from './Mystery';
 import { type PartInfo, PartRegistry } from './Parts';
 import { Stage } from './Stage';
 import { Cancelled, runSteps, ScriptRunner } from './script';
@@ -28,11 +29,29 @@ export interface WorkbenchEvents {
   hover: { info: PartInfo | null; x: number; y: number };
   select: PartInfo | null;
   script: ScriptState;
+  /** a fault was hidden, came, was named or guessed wrongly; or the search for it is over */
+  mystery: Mystery | null;
   /** a display or time setting changed */
   settings: null;
 }
 
+/** How the engine is looked at: what a link to it has to carry. */
+export interface Look {
+  /** id of the cutaway, null for the whole engine; left out where it is the one the engine comes with */
+  cut?: string | null;
+  /** how far the cut has been moved from its own place, m */
+  moved?: number;
+  /** left out where the camera stands as the cutaway puts it */
+  camera?: { position: [number, number, number]; target: [number, number, number] };
+}
+
 type Handler<K extends keyof WorkbenchEvents> = (payload: WorkbenchEvents[K]) => void;
+
+/** How far the first plane of a cut can be moved. */
+export function cutRange(preset: CutPreset): [number, number] {
+  const base = preset.planes[0].offset;
+  return preset.range ?? [base - 0.2, base + 0.2];
+}
 
 /** Thrown inside an engine being put together when another one has been asked for instead. */
 class Superseded extends Error {}
@@ -62,6 +81,10 @@ export class Workbench {
   private cutPoint = new THREE.Vector3();
   readonly flowOn = new Map<string, boolean>();
   script: ScriptState = { checklist: null, step: 0 };
+  /** the fault the bench hides, or has hidden and told */
+  mystery: Mystery | null = null;
+  /** the one hidden last, by engine */
+  private lastHidden = new Map<string, string>();
 
   private runner: ScriptRunner | null = null;
   private handlers = new Map<string, Set<(payload: never) => void>>();
@@ -167,6 +190,7 @@ export class Workbench {
 
   unload(): void {
     this.stopScript();
+    this.endMystery();
     const inst = this.instance;
     if (!inst) return;
     this.stage.scene.remove(inst.view.root);
@@ -203,10 +227,66 @@ export class Workbench {
     this.instance?.sim.setFault(id, active);
   }
 
+  /** Hide a fault: one that shows on the gauges, put in some time after the engine has started to run. */
+  startMystery(): void {
+    const def = this.definition;
+    const sim = this.instance?.sim;
+    if (!def?.quick || !sim) return;
+    if (this.script.checklist?.setsFault) this.stopScript();
+    for (const f of def.faults ?? []) if (sim.faults[f.id]) sim.setFault(f.id, false);
+    this.mystery = new Mystery(sim, def.faults ?? [], def.quick.running, this.lastHidden.get(def.id));
+    this.emit('mystery', this.mystery);
+    this.emit('settings', null);
+  }
+
+  /** Name the hidden fault. */
+  guess(id: string): ReturnType<Mystery['guess']> | null {
+    const m = this.mystery;
+    if (!m || m.state === 'over') return null;
+    const verdict = m.guess(id);
+    this.mysteryMoved(m);
+    return verdict;
+  }
+
+  /** Have the bench say which fault it has hidden. */
+  giveUp(): void {
+    if (!this.mystery) return;
+    this.mystery.giveUp();
+    this.mysteryMoved(this.mystery);
+  }
+
+  private mysteryMoved(m: Mystery): void {
+    if (m.answer && this.definition) this.lastHidden.set(this.definition.id, m.answer.id);
+    this.emit('mystery', m);
+    this.emit('settings', null);
+  }
+
+  /**
+   * No more hidden fault.
+   * @param mend take it out of the engine too; otherwise it stays in, like any other
+   */
+  endMystery(mend = false): void {
+    const m = this.mystery;
+    if (!m) return;
+    m.giveUp();
+    if (mend && m.answer) this.setFault(m.answer.id, false);
+    this.mysteryMoved(m);
+    this.mystery = null;
+    this.emit('mystery', null);
+    this.emit('settings', null);
+  }
+
+  /** A fault is hidden, or about to be: the bench keeps to itself what would give it away. */
+  get secretive(): boolean {
+    return !!this.mystery && this.mystery.state !== 'over';
+  }
+
   /** Back to a cold, stopped, healthy engine. */
   reset(): void {
     if (!this.instance) return;
     this.stopScript();
+    // a search that is over ends with it; one that goes on starts anew (see `Mystery.tick`)
+    if (this.mystery?.state === 'over') this.endMystery();
     this.instance.sim.reset();
     forget(this.instance.sim);
     this.emit('inputs', null);
@@ -230,6 +310,7 @@ export class Workbench {
     if (!this.paused) this.setPaused(true);
     if (sim.advanceFine) sim.advanceFine();
     else sim.step(0.002);
+    this.tickMystery();
     this.runner?.tick();
   }
 
@@ -238,11 +319,19 @@ export class Workbench {
     this.emit('settings', null);
   }
 
+  private tickMystery(): void {
+    const m = this.mystery;
+    if (!m) return;
+    const was = m.state;
+    m.tick();
+    if (m.state !== was) this.emit('mystery', m);
+  }
+
   // ───────────────────────────── checklists ─────────────────────────────
 
   async runChecklist(list: Checklist): Promise<void> {
     const sim = this.instance?.sim;
-    if (!sim) return;
+    if (!sim || (list.setsFault && this.secretive)) return;
     this.stopScript();
     const runner = new ScriptRunner(sim, () => this.emit('inputs', null));
     this.runner = runner;
@@ -302,6 +391,39 @@ export class Workbench {
 
   setCutOffset(offset: number): void {
     this.cutaway.setOffset(offset);
+  }
+
+  /** How the engine is looked at now, as far as it is not the way it came. */
+  look(): Look {
+    const presets = this.instance?.view.cutPresets ?? [];
+    const look: Look = {};
+    if (this.cut !== (presets[0] ?? null)) look.cut = this.cut?.id ?? null;
+    if (this.cut) {
+      const moved = this.cutaway.offset - this.cut.planes[0].offset;
+      if (Math.abs(moved) >= 0.001) look.moved = moved;
+    }
+    if (!this.stage.asPlaced) look.camera = this.stage.viewpoint();
+    return look;
+  }
+
+  /** Look at the engine that way. What the engine does not have is passed over. */
+  lookAs(look: Look): void {
+    const view = this.instance?.view;
+    if (!view) return;
+    if (look.cut !== undefined && (look.cut === null || view.cutPresets.some((p) => p.id === look.cut))) this.setCut(look.cut, false);
+    const preset = this.cut;
+    if (preset && look.moved) {
+      const base = preset.planes[0].offset;
+      const [lo, hi] = cutRange(preset);
+      this.setCutOffset(Math.min(hi, Math.max(lo, base + look.moved)));
+    }
+    const cam = look.camera ?? preset?.camera ?? view.cameraHome;
+    // the gauges of an engine that has just come in have taken some of the room, and how far
+    // off the camera stands goes by its shape
+    if (look.camera) this.stage.resize();
+    this.stage.jumpTo(cam.position, cam.target);
+    if (look.camera) this.stage.asPlaced = false;
+    this.emit('settings', null);
   }
 
   setCutInternals(on: boolean): void {
@@ -377,9 +499,12 @@ export class Workbench {
     const inst = this.instance;
     if (inst) {
       if (!this.paused) inst.sim.step(dtReal * this.timeScale);
+      this.tickMystery();
       this.runner?.tick();
       const events: SimEvent[] = inst.sim.drainEvents();
-      for (const e of events) if ('text' in e) this.emit('message', e as SimMessage);
+      // the messages of the simulation name what is wrong: with a fault hidden, the gauges have to do
+      const quiet = this.mystery?.state === 'hidden';
+      for (const e of events) if ('text' in e && !quiet) this.emit('message', e as SimMessage);
       inst.audio?.update(info, events);
       this.parts.beginFrame();
       inst.view.update(info);

@@ -39,3 +39,8 @@ export const FUEL_ICONS: Record<EngineFuel, { path: string; color: string }> = {
   coal: { path: 'M3 19.5l1-5 4-2 3.5 2.5.5 4.5zM12 19.5l-.5-4.5 5-3 4 3 .5 4.5zM8 12.5l1-5 4-2 3 2.5.5 4', color: '#aeb4bd' },
   electricity: { path: 'M13.5 3L5 13.5h6L10 21l9-11h-6.5z', color: '#ffd84d' },
 };
+
+/** The pictures of the engines, by id (`npm run pictures` takes them). Each is fetched when it comes into sight. */
+export const ENGINE_PICTURES: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob<string>('./pictures/*.webp', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.replace(/^.*\/|\.webp$/g, ''), url]),
+);

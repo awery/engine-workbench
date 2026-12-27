@@ -473,6 +473,7 @@ const motoring: Checklist = {
 const hotStart: Checklist = {
   id: 'hotstart',
   title: 'Experiment: a hot start',
+  setsFault: true,
   description: 'Start on a worn-out battery. The starter cannot carry the gas generator through the light-off quickly, and the turbine soaks in gas that is too hot for it.',
   steps: [
     {

@@ -127,6 +127,8 @@ export class Stage {
   private floorMap: THREE.CanvasTexture | null = null;
   private backdropCanvas = document.createElement('canvas');
   private backdropMap: THREE.CanvasTexture | null = null;
+  /** the camera stands where it was put, or is on its way there; not where someone has turned it to */
+  asPlaced = true;
   private fly: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3 } | null = null;
   private resizeObserver: ResizeObserver;
 
@@ -158,7 +160,10 @@ export class Stage {
     this.controls.maxDistance = 9;
     this.controls.zoomSpeed = 0.9;
     this.controls.target.set(0, 0, 0);
-    this.controls.addEventListener('start', () => (this.fly = null));
+    this.controls.addEventListener('start', () => {
+      this.fly = null;
+      this.asPlaced = false;
+    });
 
     // reflections: a neutral studio, so the metal reads as metal
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -212,14 +217,26 @@ export class Stage {
    */
   private fitted(position: [number, number, number], target: [number, number, number]): THREE.Vector3 {
     const t = new THREE.Vector3(...target);
+    return new THREE.Vector3(...position).sub(t).multiplyScalar(this.backing()).add(t);
+  }
+
+  /** How many times further off the camera stands than in the window the viewpoints are composed for. */
+  private backing(): number {
     // only part of the way: a little cropping at the sides beats a small engine.
     // (A view taller than wide takes in what a square one does: see resize.)
-    const back = Math.min(1.6, Math.max(1, Math.pow(DESIGN_ASPECT / Math.max(1, this.camera.aspect), 0.55)));
-    return new THREE.Vector3(...position).sub(t).multiplyScalar(back).add(t);
+    return Math.min(1.6, Math.max(1, Math.pow(DESIGN_ASPECT / Math.max(1, this.camera.aspect), 0.55)));
+  }
+
+  /** Where the camera stands, as `jumpTo` takes it: the same picture on a screen of another shape. */
+  viewpoint(): { position: [number, number, number]; target: [number, number, number] } {
+    const t = this.controls.target;
+    const p = this.camera.position.clone().sub(t).divideScalar(this.backing()).add(t);
+    return { position: [p.x, p.y, p.z], target: [t.x, t.y, t.z] };
   }
 
   /** Move the camera smoothly to a new viewpoint. */
   flyTo(position: [number, number, number], target: [number, number, number], seconds = 0.9): void {
+    this.asPlaced = true;
     this.fly = {
       t: 0,
       dur: seconds,
@@ -232,6 +249,7 @@ export class Stage {
 
   jumpTo(position: [number, number, number], target: [number, number, number]): void {
     this.fly = null;
+    this.asPlaced = true;
     this.camera.position.copy(this.fitted(position, target));
     this.controls.target.set(...target);
     this.controls.update();
@@ -364,7 +382,8 @@ export class Stage {
     this.onResolution(share);
   }
 
-  private resize(): void {
+  /** Fit the picture to the room there is for it. Runs by itself, a moment after the room has changed. */
+  resize(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h, false);

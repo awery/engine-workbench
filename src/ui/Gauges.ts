@@ -1,6 +1,9 @@
+import { GaugeRecord } from '../core/GaugeRecord';
 import type { AnnunciatorSpec, EngineDefinition, EngineSim, GaugeRange, GaugeSpec, RangeStatus, UnitSystem } from '../core/types';
 import { convert, formatNumber, unitOf } from '../core/units';
-import { h, icon, ICONS, setText, toggleClass } from './dom';
+import { coarsePointer, h, icon, ICONS, setText, toggleClass } from './dom';
+import { GaugeTrace, stretch, type TraceView } from './GaugeTrace';
+import { niceTicks, tickLabel } from './scale';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -21,24 +24,6 @@ function statusOf(value: number, ranges: GaugeRange[] | undefined): RangeStatus 
   if (!ranges) return null;
   for (const r of ranges) if (value >= r.from && value <= r.to) return r.status;
   return null;
-}
-
-/** Round tick values in display units that cover a scale. */
-function niceTicks(lo: number, hi: number, target: number): number[] {
-  const span = hi - lo;
-  if (!(span > 0)) return [];
-  const raw = span / target;
-  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const norm = raw / mag;
-  const step = (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * mag;
-  const out: number[] = [];
-  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v);
-  return out;
-}
-
-function tickLabel(v: number): string {
-  if (Math.abs(v) >= 1000) return `${+(v / 1000).toFixed(1)}k`;
-  return String(+v.toFixed(2));
 }
 
 // ───────────────────────────────── dial ─────────────────────────────────
@@ -188,7 +173,7 @@ function readout(spec: GaugeSpec): GaugeWidget {
   // a meter only where the scale starts at zero, so its length means something
   const meter = spec.min === 0 ? h('div', { class: 'meter' }, fill) : null;
   const label = h('div', { class: 'gauge-label', text: spec.label });
-  if (spec.note) label.append(h('span', { class: 'gauge-note', title: spec.note, text: 'i', attrs: { 'aria-label': spec.note, tabindex: '0' } }));
+  if (spec.note) label.append(h('span', { class: 'gauge-note', title: spec.note, text: 'i', attrs: { 'aria-hidden': 'true' } }));
   const el = h('div', { class: 'gauge readout', title: spec.note ?? '' }, label, h('div', { class: 'readout-value' }, number, unit), meter);
   return {
     el,
@@ -217,9 +202,18 @@ interface Lamp {
   on: boolean;
 }
 
+/** The stretches of time a trace can show, s. */
+const SPANS = [60, 300, 1200];
+
+interface OpenTrace {
+  trace: GaugeTrace;
+  gauge: HTMLElement;
+}
+
 /**
  * The instrument panel of an engine, built from its gauge specs: the gauges
- * group by group, and a set of warning lights.
+ * group by group, and a set of warning lights. A click on a gauge opens the
+ * record of what it has shown.
  */
 export class GaugesPanel {
   readonly el = h('div', { class: 'gauges' });
@@ -228,14 +222,37 @@ export class GaugesPanel {
   private widgets: GaugeWidget[] = [];
   private lamps: Lamp[] = [];
   private units: UnitSystem | null = null;
+  private groups = h('div');
+  private bar = h('div', { class: 'trace-bar' });
+  private spanButtons = new Map<number, HTMLButtonElement>();
+  private closeAll = h('button', { class: 'button', text: 'Close all', title: 'Close all the records', attrs: { type: 'button' }, on: { click: () => this.closeTraces() } });
+  private traces = new Map<string, OpenTrace>();
+  private view: TraceView = { record: new GaugeRecord([]), units: 'metric', span: SPANS[1], probe: -1, mark: null };
+  private frames = 0;
   /**
-   * Called with what a gauge or a warning light is about when it is clicked: a mouse
-   * reads that by hovering, a finger cannot.
+   * Called with what a warning light is about when it is clicked: a mouse reads that by
+   * hovering, a finger cannot.
    */
   onNote: (text: string) => void = () => {};
 
+  constructor() {
+    const spans = h('div', { class: 'segmented', attrs: { role: 'radiogroup', 'aria-label': 'How far back the records go' } });
+    for (const s of SPANS) {
+      const b = h('button', { class: 'segment', text: `${s / 60} min`, attrs: { type: 'button', role: 'radio' }, on: { click: () => this.setSpan(s) } });
+      this.spanButtons.set(s, b);
+      spans.append(b);
+    }
+    this.bar.append(h('span', { class: 'trace-hint', text: `${coarsePointer() ? 'Tap' : 'Click'} a gauge to see how it has moved.` }), spans, this.closeAll);
+    this.el.append(this.bar, this.groups);
+    this.setSpan(this.view.span);
+    this.showBar();
+  }
+
   build(def: EngineDefinition): void {
-    this.el.replaceChildren();
+    this.closeTraces();
+    this.groups.replaceChildren();
+    this.view.record = new GaugeRecord((def.gauges ?? []).flatMap((g) => g.source));
+    this.view.mark = null;
     this.widgets = [];
     this.lamps = [];
     this.units = null;
@@ -254,19 +271,93 @@ export class GaugesPanel {
       const body = h('div', { class: 'gauge-group-body', style: { gridTemplateColumns: `repeat(${group.columns ?? 2}, minmax(0, 1fr))` } });
       for (const spec of specs) {
         const w = makeGauge(spec);
-        if (spec.note) w.el.addEventListener('click', () => this.onNote(`${spec.label}: ${spec.note}`));
+        this.openable(w.el, spec);
         this.widgets.push(w);
         body.append(w.el);
       }
-      this.el.append(h('section', { class: `gauge-group${group.label ? '' : ' continued'}` }, group.label ? h('h3', { class: 'group-title', text: group.label }) : null, body));
+      this.groups.append(h('section', { class: `gauge-group${group.label ? '' : ' continued'}` }, group.label ? h('h3', { class: 'group-title', text: group.label }) : null, body));
     }
   }
 
-  update(sim: EngineSim, units: UnitSystem): void {
-    if (units !== this.units) {
-      this.units = units;
-      for (const w of this.widgets) w.setUnits(units);
+  /** Mark a moment in all the records, or nothing. */
+  mark(mark: TraceView['mark']): void {
+    this.view.mark = mark;
+    this.drawTraces();
+  }
+
+  /** Let a click, or the enter key, open the record of a gauge and close it again. */
+  private openable(gauge: HTMLElement, spec: GaugeSpec): void {
+    gauge.title = `${spec.note ? `${spec.note}\n` : ''}Click to see how it has moved.`;
+    for (const [k, v] of Object.entries({ role: 'button', tabindex: '0', 'aria-expanded': 'false' })) gauge.setAttribute(k, v);
+    const toggle = () => (this.traces.has(spec.id) ? this.closeTrace(spec.id) : this.openTrace(gauge, spec));
+    gauge.addEventListener('click', toggle);
+    gauge.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      // the space bar would pause the bench as well
+      e.stopPropagation();
+      toggle();
+    });
+  }
+
+  private openTrace(gauge: HTMLElement, spec: GaugeSpec): void {
+    const probe = (ago: number) => {
+      this.view.probe = ago;
+      this.drawTraces();
+    };
+    const trace = new GaugeTrace(spec, probe, () => this.closeTrace(spec.id), () => stretch(this.view));
+    gauge.after(trace.el);
+    gauge.classList.add('open');
+    gauge.setAttribute('aria-expanded', 'true');
+    this.traces.set(spec.id, { trace, gauge });
+    this.showBar();
+    trace.draw(this.view);
+    trace.el.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  private closeTrace(id: string): void {
+    const open = this.traces.get(id);
+    if (!open) return;
+    this.traces.delete(id);
+    open.trace.el.remove();
+    open.gauge.classList.remove('open');
+    open.gauge.setAttribute('aria-expanded', 'false');
+    this.view.probe = -1;
+    this.showBar();
+  }
+
+  private closeTraces(): void {
+    for (const id of [...this.traces.keys()]) this.closeTrace(id);
+  }
+
+  private setSpan(span: number): void {
+    this.view.span = span;
+    this.view.probe = -1;
+    for (const [s, b] of this.spanButtons) {
+      b.classList.toggle('on', s === span);
+      b.setAttribute('aria-checked', String(s === span));
     }
+    this.drawTraces();
+  }
+
+  /** The bar over the gauges says what a click does until something is open, and then how much of it to show. */
+  private showBar(): void {
+    toggleClass(this.bar, 'open', this.traces.size > 0);
+  }
+
+  private drawTraces(): void {
+    for (const { trace } of this.traces.values()) trace.draw(this.view);
+  }
+
+  update(sim: EngineSim, units: UnitSystem): void {
+    this.view.record.record(sim);
+    if (units !== this.units) {
+      this.units = this.view.units = units;
+      for (const w of this.widgets) w.setUnits(units);
+      this.drawTraces();
+    }
+    // a line that creeps along need not be drawn as often as a needle
+    if (this.traces.size && ++this.frames % 4 === 0) this.drawTraces();
     for (const w of this.widgets) w.update(sim, units);
     for (const lamp of this.lamps) {
       const on = lamp.spec.active(sim.outputs, sim);

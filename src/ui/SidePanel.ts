@@ -1,9 +1,11 @@
 import { forget } from '../core/memory';
-import type { Workbench } from '../core/Workbench';
+import { Mystery } from '../core/Mystery';
+import { cutRange, type Workbench } from '../core/Workbench';
 import { CATEGORY_LABELS, FUEL_LABELS, type Checklist, type EngineCategory, type EngineDefinition, type EngineInstance, type EngineSim, type UnitSystem } from '../core/types';
 import { ControlsPanel } from './Controls';
 import { h, icon, ICONS, setText, toggleClass } from './dom';
-import { CATEGORY_ICONS, FUEL_ICONS } from './engineIcons';
+import { CATEGORY_ICONS, ENGINE_PICTURES, FUEL_ICONS } from './engineIcons';
+import { MysteryBox } from './MysteryBox';
 
 export type TabId = 'view' | 'procedures' | 'conditions' | 'engine';
 
@@ -97,6 +99,12 @@ export class SidePanel {
   // conditions page
   private faultRows = new Map<string, { row: HTMLElement; check: Check }>();
   private faultList = h('div', { class: 'faults' });
+  private mystery: MysteryBox;
+  /** the search for a hidden fault takes the place of these */
+  private openFaults = h('div');
+  private hide = h('button', { class: 'button primary', attrs: { type: 'button' }, on: { click: () => this.bench.startMystery() } }, h('span', { text: 'Hide a fault from me' }));
+  /** whether the engine ran when the search was last written */
+  private ranThen = false;
 
   // engine page
   private enginePage = h('div', { class: 'panel-page' });
@@ -110,6 +118,7 @@ export class SidePanel {
     private onPickEngine: (def: EngineDefinition) => void,
   ) {
     this.environment = new ControlsPanel(bench, 'environment', 'environment-controls');
+    this.mystery = new MysteryBox(bench);
 
     const tablist = h('div', { class: 'tabs', attrs: { role: 'tablist' } });
     for (const t of TABS) {
@@ -196,11 +205,17 @@ export class SidePanel {
         },
       },
     });
+    this.openFaults.append(
+      h('p', { class: 'note', text: 'Break something and see what it does to the gauges and to the way the engine runs. Or let the bench hide a fault, and find out which it is.' }),
+      h('div', { class: 'button-row' }, this.hide),
+      this.faultList,
+      h('div', { class: 'button-row' }, clearFaults),
+    );
     const condPage = h(
       'div',
       { class: 'panel-page' },
       section('Conditions', this.environment.el),
-      section('Faults', h('p', { class: 'note', text: 'Break something, then find it from the gauges and the way the engine runs.' }), this.faultList, h('div', { class: 'button-row' }, clearFaults)),
+      section('Faults', this.openFaults, this.mystery.el),
     );
 
     const pages: [TabId, HTMLElement][] = [
@@ -232,6 +247,12 @@ export class SidePanel {
     }
     for (const [tid, page] of this.pages) page.hidden = tid !== id;
     this.stepState = '';
+  }
+
+  /** Go to the search for the hidden fault. */
+  showMystery(): void {
+    this.showTab('conditions');
+    this.mystery.show();
   }
 
   /** Rebuild everything that depends on the engine on the bench. */
@@ -296,7 +317,21 @@ export class SidePanel {
       this.faultRows.set(f.id, { row, check: c });
       this.faultList.append(row);
     }
+    this.hide.hidden = !Mystery.candidates(def.faults).length;
+    this.mysteryChanged();
     this.refresh();
+  }
+
+  /** A fault was hidden or named, or the search is over. */
+  mysteryChanged(): void {
+    this.ranThen = this.mystery.running;
+    this.mystery.build();
+    this.openFaults.hidden = !!this.bench.mystery;
+    // a procedure that puts a fault in would spoil the search
+    const secretive = this.bench.secretive;
+    const lists = this.bench.definition?.checklists ?? [];
+    for (const list of lists) this.listButtons.get(list.id)!.hidden = secretive && !!list.setsFault;
+    if (secretive && this.checklist?.setsFault) this.pickChecklist(lists[0]);
   }
 
   /** Bring the switches in line with the bench (after a preset, a reset, ...). */
@@ -313,8 +348,7 @@ export class SidePanel {
     this.cutSliderRow.hidden = !preset;
     this.internals.el.hidden = !preset;
     if (preset) {
-      const base = preset.planes[0].offset;
-      const [lo, hi] = preset.range ?? [base - 0.2, base + 0.2];
+      const [lo, hi] = cutRange(preset);
       this.cutSlider.min = String(lo);
       this.cutSlider.max = String(hi);
       this.cutSlider.step = '0.001';
@@ -347,11 +381,13 @@ export class SidePanel {
   /** Called a few times a second with the running simulation. */
   sync(sim: EngineSim, units: UnitSystem): void {
     if (this.tab === 'conditions') this.environment.sync(sim, units);
+    if (this.bench.secretive && this.mystery.running !== this.ranThen) this.mysteryChanged();
     this.syncSteps(sim);
   }
 
   /** The automatic run started, moved on or ended. */
   scriptChanged(): void {
+    if (this.bench.secretive) this.mysteryChanged();
     const running = this.bench.script.checklist;
     if (running && running !== this.checklist) this.pickChecklist(running);
     // an automatic run starts the list from the top
@@ -498,11 +534,23 @@ export class SidePanel {
         const isCurrent = def.id === current?.id;
         const badge = isCurrent ? 'On the bench' : def.status === 'planned' ? 'Planned' : '';
         const fuel = FUEL_ICONS[def.fuel];
+        const picture = ENGINE_PICTURES[def.id];
         const card = h(
           'div',
           { class: `engine-card ${def.status}${isCurrent ? ' current' : ''}` },
-          h('div', { class: 'engine-card-head' }, h('span', { class: 'engine-card-name', text: def.name }), badge ? h('span', { class: 'badge', text: badge }) : null),
-          h('div', { class: 'engine-fuel', title: 'What it runs on' }, h('span', { class: 'engine-fuel-icon', style: { color: fuel.color } }, icon(fuel.path, 15)), FUEL_LABELS[def.fuel]),
+          h(
+            'div',
+            { class: 'engine-card-head' },
+            // the name beside it says what it shows
+            picture ? h('img', { class: 'engine-picture', attrs: { src: picture, alt: '', width: '360', height: '270', loading: 'lazy', decoding: 'async' } }) : null,
+            h(
+              'div',
+              { class: 'engine-card-title' },
+              h('span', { class: 'engine-card-name', text: def.name }),
+              h('div', { class: 'engine-fuel', title: 'What it runs on' }, h('span', { class: 'engine-fuel-icon', style: { color: fuel.color } }, icon(fuel.path, 15)), FUEL_LABELS[def.fuel]),
+              badge ? h('span', { class: 'badge', text: badge }) : null,
+            ),
+          ),
           h('p', { class: 'note', text: def.summary }),
         );
         if (def.status === 'planned') {
