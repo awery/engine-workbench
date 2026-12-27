@@ -62,6 +62,7 @@ export const PART_TEXT: Record<string, PartText> = {
   cylinderInside: { name: 'Inside cylinder', system: CYL, description: 'The third cylinder, between the frames. It slopes 1 in 8 so that its connecting rod can pass over the leading axle. Three cylinders give six pushes to a turn of the wheels, and an even pull.' },
   covers: { name: 'Cylinder covers', system: CYL, description: 'Take the full push of the steam, 27 tonnes. The one at the back has a gland that keeps the steam in round the moving rod. Water trapped in front of the piston can knock a cover clean off.' },
   piston: { name: 'Piston', system: CYL, description: 'Steam pushes it one way and then the other, up to seven times a second. Rings of cast iron keep it tight.' },
+  steamChest: { name: 'Steam chest', system: CYL, description: 'The tube beside each cylinder in which its valve slides. Hot steam comes down into the middle of it; the valve lets it into one end of the cylinder and then the other, and lets the used steam out at the ends of the chest.' },
   valve: { name: 'Piston valve', system: CYL, description: 'Two heads on one spindle in the steam chest. Hot steam stands between them. When a head moves off its port, steam goes in at that end of the cylinder; when it moves the other way, its outer edge lets the used steam out.' },
   cocks: { name: 'Cylinder cocks', system: CYL, description: 'Drains at both ends of every cylinder, worked from the cab. They let out the water that forms when steam first meets cold iron, with the clouds everybody knows from a steam engine’s start.' },
 

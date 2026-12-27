@@ -66,8 +66,9 @@ export class RigKit<S> {
     return object;
   };
 
-  tag = (pos: THREE.Vector3, key: string, id: string = key, text?: string): void => {
-    this.ctx.parts.addLabel(this.root, pos, text ?? this.text[key].name, id);
+  /** `cuttable`: the tag goes when a cut takes that place away (see `PartRegistry.addLabel`) */
+  tag = (pos: THREE.Vector3, key: string, id: string = key, text?: string, cuttable = false): void => {
+    this.ctx.parts.addLabel(this.root, pos, text ?? this.text[key].name, id, cuttable);
   };
 
   liveTemp =

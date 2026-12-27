@@ -265,6 +265,7 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
       return `${formatValue(o()[powers[k]], 'power', u)}, wall ${formatValue(cyl.wall, 'temperature', u)}${wet > 0.4 ? `, ${wet.toFixed(1)} kg of water in it` : ''}`;
     };
     const name = k === 1 ? undefined : `${CYL_NAMES[k]}-hand cylinder`;
+    const chest = { name: k === 1 ? 'Inside steam chest' : `${CYL_NAMES[k]}-hand steam chest`, live: (u: UnitSystem) => pressure(o().chestP, u) };
     // painted outside, bored bright: the paint is what is seen
     const cast = M('paintGrey', 'casing', cylT[k], { color: k === 1 ? 0x3a3c3f : GREEN, metalness: 0.15, roughness: 0.45, clearcoat: k === 1 ? 0 : 0.6, cut: iron });
     part(mesh(k === 1 ? c.insideCylinderGeometry() : c.outsideCylinderGeometry(side), cast), key, `cylinder${k}`, { name, live });
@@ -272,12 +273,12 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
     const sleeve = c.linersGeometry();
     const inside = l.onIncline(l.INSIDE.s);
     part(mesh(k === 1 ? sleeve.cylinder.rotateX(l.INCLINE).translate(0, inside.y, inside.z) : sleeve.cylinder.translate(side * l.CYL.x, AXLE_Y, l.CYL.z), bore), key, `cylinder${k}`, { name, live });
-    part(mesh(sleeve.chest.translate(k === 1 ? l.INSIDE.valveX : side * l.CYL.x, l.VALVE_Y, k === 1 ? l.INSIDE_Z : l.CYL.z), bore), key, `cylinder${k}`, { name, live });
+    part(mesh(sleeve.chest.translate(k === 1 ? l.INSIDE.valveX : side * l.CYL.x, l.VALVE_Y, k === 1 ? l.INSIDE_Z : l.CYL.z), M('steel', 'casing', cylT[k], { color: 0x9da1a6, roughness: 0.3, cut: iron })), 'steamChest', `chest${k}`, chest);
     const cover = M('steel', 'casing', cylT[k], { color: 0x8d9197, roughness: 0.38 });
     part(mesh(k === 1 ? c.insideCoversGeometry() : c.outsideCoversGeometry(side), cover), 'covers');
     const vx = k === 1 ? l.INSIDE.valveX : side * l.CYL.x;
     const vz = k === 1 ? l.INSIDE_Z : l.CYL.z;
-    part(mesh(c.chestCoversGeometry().translate(vx, l.VALVE_Y, vz), cover), 'covers');
+    part(mesh(c.chestCoversGeometry().translate(vx, l.VALVE_Y, vz), M('steel', 'casing', cylT[k], { color: 0x8d9197, roughness: 0.38 })), 'steamChest', `chest${k}`, chest);
     part(mesh(k === 1 ? c.insideCocksGeometry() : c.cocksGeometry(side), M('brass', 'casing', cylT[k], { roughness: 0.45 })), 'cocks', 'cocks', { live: () => (sim.outputs.cocksOpen > 0.5 ? 'Open' : 'Shut') });
 
     const reach = k === 1 ? l.INSIDE.reach : l.PISTON_REACH;
@@ -591,16 +592,23 @@ export async function buildRig(ctx: BenchContext, materials: MaterialKit, sim: S
   tag(v3(0, 4.06, 4.6), 'safetyValves');
   tag(v3(0.24, 4.22, 5.5), 'whistle');
   tag(v3(0.93, 2.85, -5.3), 'smokebox');
-  tag(v3(0, 3.7, -6.2), 'smokeboxDoor');
-  tag(v3(0, 4.04, -4.74), 'chimney');
-  tag(v3(0, 2.2, -4.58), 'blastPipe');
-  tag(v3(0, 2.7, -4.98), 'kylchap', 'kylchap', 'Kylchap petticoats');
-  tag(v3(0, 1.9, -4.92), 'exhaustPipes', 'exhaustPipes', 'Exhaust pipes');
+  // these go with the smokebox when it is lifted off, and stay when it is cut in half
+  tag(v3(-0.02, 3.7, -6.2), 'smokeboxDoor', 'smokeboxDoor', undefined, true);
+  tag(v3(-0.02, 4.04, -4.74), 'chimney', 'chimney', undefined, true);
+  tag(v3(-0.02, 2.2, -4.58), 'blastPipe', 'blastPipe', undefined, true);
+  tag(v3(-0.02, 2.7, -4.98), 'kylchap', 'kylchap', 'Kylchap petticoats', true);
+  tag(v3(-0.02, 1.9, -4.92), 'exhaustPipes', 'exhaustPipes', undefined, true);
   tag(v3(0, 3.68, -3.3), 'header');
   tag(v3(0.5, 2.62, -0.9), 'tubes', 'tubes', 'Tubes');
-  tag(v3(1.12, 2.5, -4.3), 'steamPipes', 'steamPipes', 'Steam pipe');
-  tag(v3(1.33, 1.0, l.CYL.z), 'cylinder', 'cylinder0', 'Outside cylinder');
-  tag(v3(-1.33, 1.0, l.CYL.z), 'cylinder', 'cylinder2', 'Outside cylinder');
+  tag(v3(0, 3.6, -1.5), 'dryPipe');
+  tag(v3(0, 3.05, -3.25), 'elements');
+  tag(v3(1.12, 2.5, -4.3), 'steamPipes', 'steamPipes', 'Steam pipe', true);
+  tag(v3(1.33, 1.0, l.CYL.z), 'cylinder', 'cylinder0', 'Right-hand cylinder', true);
+  tag(v3(-1.33, 1.0, l.CYL.z), 'cylinder', 'cylinder2', 'Left-hand cylinder', true);
+  // a little below the middle of the chests, where the cut that opens them from above goes
+  tag(v3(l.CYL.x, l.VALVE_Y - 0.06, l.CYL.z - 0.5), 'steamChest', 'chest0', 'Right-hand steam chest', true);
+  tag(v3(-l.CYL.x, l.VALVE_Y - 0.06, l.CYL.z - 0.5), 'steamChest', 'chest2', 'Left-hand steam chest', true);
+  tag(v3(l.INSIDE.valveX - 0.04, l.VALVE_Y - 0.06, l.INSIDE_Z - 0.45), 'steamChest', 'chest1', 'Inside steam chest', true);
   tag(v3(0, 1.58, l.INSIDE_Z), 'cylinderInside', 'cylinder1');
   tag(v3(0, 1.68, l.LEVERS.z), 'conjugated');
   tag(v3(1.12, 1.2, -2.9), 'slideBars');

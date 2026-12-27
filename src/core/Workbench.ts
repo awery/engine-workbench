@@ -513,7 +513,7 @@ export class Workbench {
       this.pick();
     }
     this.stage.render(dtReal);
-    if (this.labels && ++this.labelTick % 5 === 0) this.parts.declutter();
+    if (this.labels && ++this.labelTick % 5 === 0) this.parts.declutter((p) => this.cutaway.isRemoved(p));
     this.emit('frame', info);
   };
 

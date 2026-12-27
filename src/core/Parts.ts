@@ -34,6 +34,8 @@ const HIGHLIGHT = new THREE.Color(0x2f7fe6);
 export class PartRegistry {
   private parts = new Map<string, PartEntry>();
   private labels: CSS2DObject[] = [];
+  /** those that go when the place they are at is cut away */
+  private cuttable = new Set<CSS2DObject>();
   private labelsVisible = false;
   private highlighted: PartEntry | null = null;
   private saved: { mat: THREE.MeshPhysicalMaterial; emissive: THREE.Color; intensity: number }[] = [];
@@ -74,8 +76,11 @@ export class PartRegistry {
     this.pickRoots = roots;
   }
 
-  /** Attach a name tag to a point in space (given in the parent's coordinates). */
-  addLabel(parent: THREE.Object3D, position: THREE.Vector3, text: string, partId?: string): void {
+  /**
+   * Attach a name tag to a point in space (given in the parent's coordinates).
+   * @param cuttable it goes when a cut takes that point away: for a part that is then gone altogether
+   */
+  addLabel(parent: THREE.Object3D, position: THREE.Vector3, text: string, partId?: string, cuttable = false): void {
     const el = document.createElement('div');
     el.className = 'part-label';
     el.textContent = text;
@@ -86,18 +91,24 @@ export class PartRegistry {
     label.visible = this.labelsVisible;
     parent.add(label);
     this.labels.push(label);
+    if (cuttable) this.cuttable.add(label);
   }
 
   /**
-   * Hide name tags that would overlap a nearer one. Call now and then while
-   * the labels are showing; the nearest tags win.
+   * Hide name tags that would overlap a nearer one, and those of parts that are
+   * cut away. Call now and then while the labels are showing; the nearest tags win.
    */
-  declutter(): void {
+  declutter(isRemoved: (point: THREE.Vector3) => boolean): void {
     if (!this.labelsVisible) return;
+    const at = new THREE.Vector3();
     const items: { el: HTMLElement; rect: DOMRect; z: number }[] = [];
     for (const l of this.labels) {
       const el = l.element;
       if (el.style.display === 'none') continue;
+      if (this.cuttable.has(l) && isRemoved(l.getWorldPosition(at))) {
+        el.style.visibility = 'hidden';
+        continue;
+      }
       items.push({ el, rect: el.getBoundingClientRect(), z: Number(el.style.zIndex) || 0 });
     }
     items.sort((a, b) => b.z - a.z);
@@ -186,6 +197,7 @@ export class PartRegistry {
       l.element.remove();
     }
     this.labels = [];
+    this.cuttable.clear();
     this.parts.clear();
     this.highlighted = null;
     this.pickRoots = [];
