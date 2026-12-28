@@ -3,6 +3,7 @@ import { DEG, clamp, clamp01 } from '../../../core/mathx';
 import type { UnitSystem } from '../../../core/types';
 import { formatNumber, formatValue } from '../../../core/units';
 import { cssColor, gasColor } from '../../shared/gasColor';
+import { HeatPanel, type HeatRow } from '../../shared/heatPanel';
 import { HudFit } from '../../shared/hudFit';
 import { CYL_NAMES, PHASE, SWEPT } from '../params';
 import { ATM, BINS, type SteamSim } from '../sim';
@@ -40,20 +41,18 @@ const sx = (t: number) => PLOT.x0 + clamp01(t) * (PLOT.x1 - PLOT.x0);
 const TRAVEL = [ROD, ROD_INSIDE].map((rod) => Float32Array.from({ length: BINS }, (_, b) => travelAt(((b + 0.5) * 360 * DEG) / BINS, rod)));
 
 const STATIONS = ['Firebox', 'Smokebox', 'Boiler', 'Steam chests', 'Blast pipe'];
-const HEAT = [
-  { label: 'Pistons', hint: 'Work done on the pistons. Some of it is lost again in the bearings and in moving the engine itself.' },
-  { label: 'Exhaust steam', hint: 'Heat that leaves with the used steam: mostly what it took to boil the water, which no piston can get back. It is not all wasted, as the exhaust draws the fire.' },
-  { label: 'Chimney gas', hint: 'Heat still in the gas after it has been through the tubes.' },
-  { label: 'Not burned', hint: 'Sparks torn off the grate by a hard blast, and gas that left as smoke.' },
+const HEAT: HeatRow[] = [
+  { kind: 'useful', label: 'Pistons', hint: 'Work done on the pistons. Some of it is lost again in the bearings and in moving the engine itself.' },
+  { kind: 'exhaust', label: 'Exhaust steam', hint: 'Heat that leaves with the used steam: mostly what it took to boil the water, which no piston can get back. It is not all wasted, as the exhaust draws the fire.' },
+  { kind: 'exhaust', label: 'Chimney gas', hint: 'Heat still in the gas after it has been through the tubes.' },
+  { kind: 'unburned', label: 'Not burned', hint: 'Sparks torn off the grate by a hard blast, and gas that left as smoke.' },
 ];
 const tmp = new THREE.Color();
 
 export class SteamHud {
   readonly element: HTMLElement;
   private rows: { swatch: HTMLElement; a: HTMLElement; b: HTMLElement }[] = [];
-  private heat: { fill: HTMLElement; value: HTMLElement }[] = [];
-  private share = [0, 0, 0, 0];
-  private last = -1;
+  private heat: HeatPanel;
   private toggle: HTMLButtonElement;
   private chartBox: HTMLElement;
   private picks: HTMLButtonElement[] = [];
@@ -75,7 +74,6 @@ export class SteamHud {
 
   constructor(private sim: SteamSim) {
     const root = (this.element = div('cycle-hud gas-hud loco-hud steam-hud'));
-    this.fit = new HudFit(root);
     div('cycle-title', 'Heat on its way', root);
     const table = div('gas-table', undefined, root);
     for (const name of STATIONS) {
@@ -87,18 +85,8 @@ export class SteamHud {
       this.rows.push({ swatch, a, b });
     }
 
-    const meters = div('loco-meters', undefined, root);
-    div('steam-heat-title', 'Where the heat of the coal goes', meters);
-    for (const h of HEAT) {
-      const row = div('loco-meter-row', undefined, meters);
-      row.title = h.hint;
-      span('loco-meter-name', h.label, row);
-      const track = span('loco-meter', undefined, row);
-      const fill = document.createElement('i');
-      fill.className = 'loco-meter-fill';
-      track.append(fill);
-      this.heat.push({ fill, value: span('loco-meter-value', undefined, row) });
-    }
+    this.heat = new HeatPanel(root, 'coal', HEAT, 2e5);
+    this.fit = new HudFit(root, ['hud-tight', 'hud-tighter'], 0, this.heat);
 
     this.toggle = document.createElement('button');
     this.toggle.type = 'button';
@@ -200,6 +188,7 @@ export class SteamHud {
   set chartVisible(on: boolean) {
     this.chartBox.hidden = !on;
     this.toggle.setAttribute('aria-expanded', String(on));
+    if (on) this.heat.yield();
   }
   get chartVisible(): boolean {
     return !this.chartBox.hidden;
@@ -261,7 +250,8 @@ export class SteamHud {
   update(units: UnitSystem, theta: number, cutoff: number): void {
     const sim = this.sim;
     const o = sim.outputs;
-    this.fit.update(this.chartVisible);
+    // no room for both, and the shares of the heat were asked for last: the chart folds
+    if (!this.fit.update(this.chartVisible) && this.heat.chosen && this.heat.open) this.chartVisible = false;
     const flowing = o.steam > 0.05;
     const t = (c: number) => formatValue(c, 'temperature', units);
     const p = (x: number) => formatValue(x, 'pressure', units, x < BAR ? 2 : 1);
@@ -280,22 +270,10 @@ export class SteamHud {
       if (r.b.textContent !== b) r.b.textContent = b;
     });
 
-    // ── heat: what is going out by each way, evened out over some seconds ──
+    // ── heat: held against what goes out and not against the coal, because the boiler takes heat in and gives it back later ──
     const work = Math.max(0, o.power);
     const taken = Math.max(0, sim.heatSuper + o.steam * 2.65e6);
-    const out = [work, Math.max(0, taken - work), Math.max(0, sim.heatChimney), Math.max(0, sim.heatUnburnt)];
-    const sum = out.reduce((a, b) => a + b, 0);
-    if (sim.time < this.last) this.share = [0, 0, 0, 0];
-    const dt = clamp(sim.time - this.last, 0, 1);
-    this.last = sim.time;
-    const lit = this.share[0] + this.share[1] + this.share[2] + this.share[3] > 0.5;
-    const k = lit ? 1 - Math.exp(-dt / 2.5) : 1;
-    out.forEach((q, i) => {
-      if (sum > 2e5) this.share[i] += (q / sum - this.share[i]) * k;
-      this.heat[i].fill.style.width = `${(clamp01(this.share[i]) * 100).toFixed(1)}%`;
-      const text = lit ? `${(this.share[i] * 100).toFixed(i ? 0 : 1)} %` : '–';
-      if (this.heat[i].value.textContent !== text) this.heat[i].value.textContent = text;
-    });
+    this.heat.update(sim.time, [work, taken - work, sim.heatChimney, sim.heatUnburnt]);
 
     if (this.chartBox.hidden) return;
     if (this.units !== units || !this.yLabel.textContent) {

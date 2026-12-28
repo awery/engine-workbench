@@ -272,7 +272,7 @@ export interface GasState {
 const RICH_LIMIT = 0.72;
 /** share of the oxygen the reheat flame can use, and how completely it burns what it gets */
 const REHEAT_LIMIT = 0.92;
-const ETA_REHEAT = 0.89;
+export const ETA_REHEAT = 0.89;
 
 export function burnerEfficiency(P3: number): number {
   return DESIGN.etaBurner - 0.1 * (1 - smoothstep(1.1e5, 3.5e5, P3));

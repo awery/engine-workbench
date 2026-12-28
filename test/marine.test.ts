@@ -343,6 +343,35 @@ describe('performance', () => {
     expect(o.egtSpread).toBeLessThan(25);
   });
 
+  test('the heat of the fuel oil is all found again, close to half of it at the shaft', () => {
+    const sim = running();
+    const q = sim.heat.watts;
+    const seen = { shaft: 0, fuel: 0, found: 0 };
+    const measure = (tag: string) => {
+      // over some seconds: a slow engine takes its fuel in few and large portions
+      seen.shaft = seen.fuel = seen.found = 0;
+      for (let k = 0; k < 40; k++) {
+        run(sim, 0.25);
+        seen.shaft += q.shaft;
+        seen.fuel += q.fuel;
+        seen.found += q.shaft + q.friction + q.walls + q.cooler + q.exhaust + q.unburned;
+      }
+      note(tag, Object.entries(q).map(([k, w]) => `${k} ${((w / q.fuel) * 100).toFixed(1)}`).join(' '), `found ${((seen.found / seen.fuel) * 100).toFixed(1)} %`);
+      expect(Math.abs(seen.found / seen.fuel - 1), tag).toBeLessThan(0.05);
+    };
+    run(sim, 20);
+    measure('dead slow');
+    expect(q.cooler / q.fuel).toBeLessThan(0.01);
+    sim.setInput('lever', RATED_RPM);
+    run(sim, 100);
+    measure('sea speed');
+    expect(seen.shaft / seen.fuel).toBeGreaterThan(0.45);
+    expect(Math.abs(seen.shaft / seen.fuel - sim.outputs.efficiency)).toBeLessThan(0.01);
+    expect(q.cooler / q.fuel).toBeGreaterThan(0.08);
+    sim.reset();
+    expect(Object.values(q).every((w) => w === 0)).toBe(true);
+  });
+
   test('power follows the cube of the speed, as a propeller demands', () => {
     const sim = running();
     const got: number[] = [];

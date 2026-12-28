@@ -331,6 +331,38 @@ describe('power', () => {
     expect(o.surges).toBe(0);
   });
 
+  test('the heat of the kerosene is all found again: none of it is work standing still, over a third is at Mach 2', async () => {
+    const check = (sim: OlympusSim, tag: string) => {
+      const q = sim.heatFlows();
+      const found = (q.thrust + q.wake + q.exhaust + q.unburned) / q.fuel;
+      note(tag, Object.entries(q).map(([k, w]) => `${k} ${((w / q.fuel) * 100).toFixed(1)}`).join(' '), `found ${(found * 100).toFixed(1)} %`);
+      expect(Math.abs(found - 1), tag).toBeLessThan(0.05);
+      return { thrust: q.thrust / q.fuel, wake: q.wake / q.fuel, exhaust: q.exhaust / q.fuel, unburned: q.unburned / q.fuel };
+    };
+    const sim = await running();
+    check(sim, 'idle');
+    sim.setInput('throttle', 1);
+    run(sim, 14);
+    const dry = check(sim, 'full power, standing');
+    expect(dry.thrust).toBe(0);
+    expect(dry.wake).toBeGreaterThan(0.15);
+    sim.setInput('reheat', 1);
+    run(sim, 8);
+    expect(check(sim, 'reheat').unburned).toBeGreaterThan(dry.unburned + 0.02);
+    sim.setInput('reheat', 0);
+    fly(sim, 0.95, 9000, 30);
+    expect(check(sim, 'Mach 0.95').thrust).toBeGreaterThan(0.15);
+
+    const fast = await cruising();
+    const cruise = check(fast, 'Mach 2');
+    expect(cruise.thrust).toBeCloseTo(fast.outputs.efficiency, 6);
+    expect(cruise.thrust).toBeGreaterThan(0.34);
+    expect(cruise.exhaust).toBeLessThan(dry.exhaust - 0.2);
+    fast.setInput('bleed', 1);
+    run(fast, 5);
+    check(fast, 'Mach 2, air bled off');
+  });
+
   test('the ground is no place for Mach 2', async () => {
     const sim = await running();
     const w = watch();

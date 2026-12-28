@@ -14,7 +14,9 @@ import { CAM_Y, CRANK_R, DECK, PIN_PHASE, ROCKER_RATIO, ROD, ROOF, SIDE, cycleAn
 import { type FlatFourSim } from './sim';
 import { FLOW_COLORS, FlatFourFlows } from './view/flows';
 import { type GasShared, makeGasShared, updateGasShared } from '../shared/cylinderGas';
+import { HeatPanel, type HeatRow } from '../shared/heatPanel';
 import { div } from '../shared/hudDom';
+import { HudFit, STROBE_LABEL } from '../shared/hudFit';
 import { PetrolCharge } from '../shared/petrolCharge';
 import { css } from '../shared/rigkit';
 import { Stroboscope } from '../shared/strobe';
@@ -22,6 +24,14 @@ import { StrokeTable } from '../shared/strokeTable';
 import { type Rig, buildRig } from './view/rig';
 
 const FOUR_PI = 4 * Math.PI;
+
+const HEAT: HeatRow[] = [
+  { kind: 'useful', label: 'Propeller shaft', hint: 'Work that reaches the propeller. It is best with the mixture leaned a little.' },
+  { kind: 'lost', label: 'Friction', hint: 'Piston rings, bearings, cams and pumps. At idle it takes about as much as the propeller does.' },
+  { kind: 'cooling', label: 'Fins and oil', hint: 'Heat that the gas gives to the cylinder walls. The air between the fins takes most of it, the oil the rest.' },
+  { kind: 'exhaust', label: 'Exhaust gas', hint: 'Heat still in the gas as it leaves the cylinders. The cabin and carburettor heaters borrow a little of it.' },
+  { kind: 'unburned', label: 'Not burned', hint: 'With a rich mixture there is more fuel than air to burn it, and the rest leaves half burned. Pull the mixture lever back and this bar shrinks. At full power the waste is wanted: it keeps the cylinders cool.' },
+];
 
 export class FlatFourView implements EngineView {
   readonly root: THREE.Object3D;
@@ -94,6 +104,8 @@ export class FlatFourView implements EngineView {
   private strobe = new Stroboscope(FOUR_PI);
   private flows: FlatFourFlows;
   private strokes!: StrokeTable;
+  private heat!: HeatPanel;
+  private fit!: HudFit;
   private hudTimer = 0;
   private live: boolean[][] = [
     [false, false],
@@ -142,7 +154,7 @@ export class FlatFourView implements EngineView {
       {
         id: 'cycle',
         label: 'Stroke display',
-        hint: 'Show which stroke each cylinder is on, with its gas pressure.',
+        hint: 'Show which stroke each cylinder is on, with its gas pressure, and where the heat of the petrol goes.',
         get: () => this.showCycle,
         set: (on) => {
           this.showCycle = on;
@@ -291,6 +303,9 @@ export class FlatFourView implements EngineView {
     if (this.showCycle && (this.hudTimer <= 0 || frame.paused)) {
       this.hudTimer = 0.05;
       this.strokes.update(frame.units, this.sim, this.charge.bins, (cyl) => cycleAngleDeg(th, cyl));
+      this.fit.update(false);
+      const q = sim.heat.watts;
+      this.heat.update(sim.time, [q.shaft, q.friction, q.walls, q.exhaust, q.unburned], q.fuel);
     }
   }
 
@@ -329,6 +344,8 @@ export class FlatFourView implements EngineView {
       label: (cyl) => String(cyl + 1),
       hint: (cyl) => `Cylinder ${cyl + 1} (${SIDE[cyl] > 0 ? 'left' : 'right'} bank)`,
     });
+    this.heat = new HeatPanel(root, 'petrol', HEAT, 4e3);
+    this.fit = new HudFit(root, ['hud-tight'], STROBE_LABEL, this.heat);
     return root;
   }
 }

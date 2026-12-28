@@ -1,7 +1,8 @@
 import type { EngineSim } from '../../core/types';
 import { DEG, approach, clamp, clamp01, makeRng, slew, smoothstep, wrap } from '../../core/mathx';
 import { R_AIR, atmosphere } from '../../core/atmosphere';
-import { gammaOf, orifice } from '../shared/gasdyn';
+import { gammaOf, heatContent, orifice } from '../shared/gasdyn';
+import { HeatTally } from '../shared/heatTally';
 import { SimBase } from '../shared/simBase';
 import {
   EXHAUST,
@@ -273,6 +274,8 @@ export class FlatFourSim extends SimBase implements EngineSim {
   mapF = 101325;
   brakeTorque = 0;
   frictionTorque = 0;
+  /** heat in the fuel that the cylinders take in, and where it goes */
+  readonly heat = new HeatTally(['fuel', 'shaft', 'friction', 'walls', 'exhaust', 'unburned']);
   private torqueAcc = 0;
   private torqueAccT = 0;
   running = false;
@@ -384,6 +387,7 @@ export class FlatFourSim extends SimBase implements EngineSim {
     this.rpm = 0;
     this.mapF = this.amb.p;
     this.brakeTorque = 0;
+    this.heat.reset();
     this.running = this.wasRunning = false;
     this.runTime = 0;
     this.crankTime = 0;
@@ -490,6 +494,10 @@ export class FlatFourSim extends SimBase implements EngineSim {
     const pExh = this.pExh;
     const octane = this.faults.lowOctane ? 0.33 : 1;
     let torqueGas = 0;
+    /** heat for the account of this step, J: in the fuel taken in, set free by the flame, carried off by the gas */
+    let qFuel = 0;
+    let qFreed = 0;
+    let qGas = 0;
 
     for (let i = 0; i < N_CYL; i++) {
       const c = cyl[i];
@@ -555,6 +563,7 @@ export class FlatFourSim extends SimBase implements EngineSim {
               c.mFuel += f;
               this.manAir -= a;
               this.manFuel -= f;
+              qFuel += f * LHV;
               fromMan = a + f;
             }
             dm = fromBuf + fromMan;
@@ -598,6 +607,7 @@ export class FlatFourSim extends SimBase implements EngineSim {
           dE -= dm * cp * T;
           c.exhH += dm * T;
           c.exhM += dm;
+          qGas += dm * heatContent(T, amb.T, xbm);
           this.exhFlowAcc += dm;
           flowEx = dm / h;
         } else {
@@ -606,6 +616,7 @@ export class FlatFourSim extends SimBase implements EngineSim {
           const lim = (0.5 * (pExh - p) * Vnew) / (1.3 * R_AIR * Tex);
           if (dm > lim) dm = lim;
           c.mBurned += dm;
+          qGas -= dm * heatContent(Tex, amb.T, 1);
           dE += dm * 1150 * Tex;
           flowEx = -dm / h;
         }
@@ -622,6 +633,7 @@ export class FlatFourSim extends SimBase implements EngineSim {
           c.mAir *= k;
           c.mFuel *= k;
           c.mBurned *= k;
+          qGas += dm * heatContent(T, amb.T, xbm);
           dE -= dm * cp * T;
         } else {
           const dm = orifice(amb.p, this.Toil, p, aLeak) * h;
@@ -654,6 +666,7 @@ export class FlatFourSim extends SimBase implements EngineSim {
         const dxb = xbNew - c.xb;
         if (dxb > 0) {
           dE += c.qTotal * dxb;
+          qFreed += c.qTotal * dxb;
           let df = c.fuel0 * dxb;
           if (df > c.mFuel) df = c.mFuel;
           let da = c.airUse0 * dxb;
@@ -752,6 +765,10 @@ export class FlatFourSim extends SimBase implements EngineSim {
         }
       }
     }
+
+    this.heat.add('fuel', qFuel);
+    this.heat.add('unburned', qFuel - qFreed);
+    this.heat.add('exhaust', qGas);
 
     // ── crankshaft ──
     this.theta = wrap(thetaOld + dTheta, FOUR_PI);
@@ -1087,6 +1104,10 @@ export class FlatFourSim extends SimBase implements EngineSim {
         c.Tpipe = approach(c.Tpipe, pipeTarget, dth, 18);
       }
       const pFric = this.frictionTorque * Math.abs(this.omega);
+      this.heat.add('shaft', this.brakeTorque * this.omega * dt);
+      this.heat.add('friction', pFric * dt);
+      this.heat.add('walls', qWallSum * dt);
+      this.heat.settle(dt);
       const thermostat = Math.max(0.06, smoothstep(68, 86, ToilC));
       const hACooler = (40 + 270 * flowN) * thermostat + 22;
       this.Toil += ((0.72 * pFric + qToOil + 0.1 * qWallSum - hACooler * (this.Toil - amb.T)) / 28000) * dth;

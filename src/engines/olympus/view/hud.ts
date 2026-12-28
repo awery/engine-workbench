@@ -3,7 +3,8 @@ import { clamp } from '../../../core/mathx';
 import type { UnitSystem } from '../../../core/types';
 import { formatValue } from '../../../core/units';
 import { cssColor, gasColor } from '../../shared/gasColor';
-import { HudFit } from '../../shared/hudFit';
+import { HeatPanel, type HeatRow } from '../../shared/heatPanel';
+import { HudFit, STROBE_LABEL } from '../../shared/hudFit';
 import { div, el } from '../../shared/hudDom';
 import { rampSchedule, shockRecovery, shocks } from '../intake';
 import type { OlympusSim } from '../sim';
@@ -16,6 +17,9 @@ import type { OlympusSim } from '../sim';
  * The bars are forces: what the gas pushes on the walls of the intake, on the
  * engine with its jet pipe, and on the secondary nozzle. Standing still the
  * engine does all of it. At Mach 2 it does little more than a third.
+ *
+ * Below them, where the heat of the kerosene goes. Work is force times
+ * distance: with the aircraft standing, all that thrust does none.
  *
  * The chart below shows how much of the pressure of the oncoming air the
  * intake brings to the engine. The grey line is what a plain hole would do,
@@ -55,12 +59,20 @@ const PARTS = [
   { key: 'nozzle', label: 'Nozzle', hint: 'push of the widening jet on the walls of the secondary nozzle' },
 ] as const;
 
+const HEAT: HeatRow[] = [
+  { kind: 'useful', label: 'Thrust', hint: 'Work done on the aircraft: thrust times speed. Standing still there is none, however hard the engine pushes. At Mach 2 it is more than a third of the heat, which few engines of its time could match.' },
+  { kind: 'lost', label: 'Wake', hint: 'Air left in motion behind the aircraft. The less the speed of the jet differs from that of the aircraft, the less stays behind.' },
+  { kind: 'exhaust', label: 'Hot exhaust', hint: 'Heat still in the jet as it leaves, and in the hot air bled off for the aircraft.' },
+  { kind: 'unburned', label: 'Not burned', hint: 'Fuel that leaves without giving its heat. The reheat flame burns less completely than the one in the engine.' },
+];
+
 const tmp = new THREE.Color();
 
 export class OlympusHud {
   readonly element: HTMLElement;
   private rows: { swatch: HTMLElement; a: HTMLElement; b: HTMLElement }[] = [];
   private bars: { bar: HTMLElement; value: HTMLElement }[] = [];
+  private heat: HeatPanel;
   private mapBox: HTMLElement;
   private toggle: HTMLButtonElement;
   private trail: SVGPolylineElement;
@@ -77,7 +89,6 @@ export class OlympusHud {
 
   constructor(private sim: OlympusSim) {
     const root = (this.element = div('cycle-hud gas-hud fan-hud oly-hud'));
-    this.fit = new HudFit(root);
     div('cycle-title', 'Gas path', root);
     const table = div('gas-table', undefined, root);
     for (const name of STATIONS) {
@@ -102,6 +113,9 @@ export class OlympusHud {
       const value = div('gas-num', undefined, row);
       this.bars.push({ bar, value });
     }
+
+    this.heat = new HeatPanel(root, 'kerosene', HEAT, 2e6);
+    this.fit = new HudFit(root, ['hud-tight', 'hud-tighter'], STROBE_LABEL, this.heat);
 
     // the chart folds away: it is the larger half of the display, and not always wanted
     this.toggle = document.createElement('button');
@@ -187,6 +201,7 @@ export class OlympusHud {
   set mapVisible(on: boolean) {
     this.mapBox.hidden = !on;
     this.toggle.setAttribute('aria-expanded', String(on));
+    if (on) this.heat.yield();
     if (on) this.clearTrail();
   }
   get mapVisible(): boolean {
@@ -248,7 +263,11 @@ export class OlympusHud {
       set(value, Math.abs(v) < 50 ? '–' : `${v < 0 ? '−' : ''}${formatValue(Math.abs(v), 'force', units)}`);
     }
 
-    this.fit.update(this.mapVisible);
+    const heat = s.heatFlows();
+    this.heat.update(s.time, [heat.thrust, heat.wake, heat.exhaust, heat.unburned], heat.fuel);
+
+    // no room for both, and the shares of the heat were asked for last: the chart folds
+    if (!this.fit.update(this.mapVisible) && this.heat.chosen && this.heat.open) this.mapVisible = false;
     if (this.mapBox.hidden) return;
     const inRange = s.mach >= M_MIN;
     this.point.setAttribute('visibility', inRange ? 'visible' : 'hidden');

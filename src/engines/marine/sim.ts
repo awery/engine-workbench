@@ -2,6 +2,8 @@ import type { EngineSim, MessageLevel } from '../../core/types';
 import { DEG, approach, clamp, clamp01, slew, smoothstep, wrap } from '../../core/mathx';
 import { R_AIR } from '../../core/atmosphere';
 import { AF_ST, CylinderStep, DieselCylinder, type DieselTune, LHV_DIESEL } from '../shared/diesel';
+import { heatContent } from '../shared/gasdyn';
+import { HeatTally } from '../shared/heatTally';
 import { Screw, type ScrewLoad } from '../shared/screw';
 import { SimBase } from '../shared/simBase';
 import { Turbocharger } from '../shared/turbo';
@@ -311,6 +313,8 @@ export class MarineSim extends SimBase implements EngineSim {
   private wasRunning = false;
   private locked = true;
   private frictionTorque = 0;
+  /** heat in the fuel injected, and where it goes */
+  readonly heat = new HeatTally(['fuel', 'shaft', 'friction', 'walls', 'cooler', 'exhaust', 'unburned'], 1.5);
   private filterDrop = 0;
   /** air through the compressor and the blowers, kg/s, lightly smoothed */
   private chargeFlow = 0;
@@ -434,6 +438,7 @@ export class MarineSim extends SimBase implements EngineSim {
     this.torque = this.power = this.fuelRate = 0;
     this.locked = true;
     this.frictionTorque = 0;
+    this.heat.reset();
     this.filterDrop = this.coolerDrop = this.stackDrop = this.chargeFlow = 0;
     this.torqueAcc = this.thrustAcc = this.accT = 0;
     this.fuelAcc = this.airAcc = 0;
@@ -521,7 +526,9 @@ export class MarineSim extends SimBase implements EngineSim {
       if (mc > 0) {
         // the cooler brings the air back to a little above the temperature of its water
         const water = this.inputs.sea + K0 + 14;
-        const Tin = (tb.T2 > water ? tb.T2 - 0.9 * (tb.T2 - water) : tb.T2) + lift / 1100;
+        const Tcooled = tb.T2 > water ? tb.T2 - 0.9 * (tb.T2 - water) : tb.T2;
+        const Tin = Tcooled + lift / 1100;
+        this.heat.add('cooler', mc * 1005 * (tb.T2 - Tcooled));
         Tman = (this.manM * Tman + mc * Tin) / (this.manM + mc);
         this.manM += mc;
         this.airAcc += mc;
@@ -652,6 +659,7 @@ export class MarineSim extends SimBase implements EngineSim {
       let T1 = (m0 * T0 + GAMMA_EX * (exH - exBack * T0 - out * T0)) / m1;
       if (T1 < 250) T1 = 250;
       else if (T1 > 1500) T1 = 1500;
+      this.heat.add('exhaust', out * heatContent(tb.T4, amb.T, this.exX));
       this.exX = clamp01((m0 * this.exX + exBurned - (exBack + out) * this.exX) / m1);
       this.exM = m1;
       this.exT = T1;
@@ -700,6 +708,9 @@ export class MarineSim extends SimBase implements EngineSim {
   private onExhaustOpens(c: MarineCylinder, i: number): void {
     const pOpen = c.p;
     c.closeCycle();
+    const fuel = c.lastInjected * LHV_DIESEL;
+    this.heat.add('fuel', fuel);
+    this.heat.add('unburned', fuel * (1 - TUNE.eta * (1 - c.lastSoot - c.lastRaw)));
     if (c.exhM > 0) c.egtRaw = c.exhH / c.exhM;
     c.exhH = c.exhM = 0;
     c.imep = c.workAcc / V_DISP;
@@ -848,6 +859,7 @@ export class MarineSim extends SimBase implements EngineSim {
     let fr = 0;
     let peak = 0;
     let headHeat = 0;
+    let gasHeat = 0;
     let oilHeat = 0;
     const oilFlow = clamp01(this.oilPressure / (0.7 * OIL_PRESSURE));
     for (let i = 0; i < N_CYL; i++) {
@@ -862,6 +874,7 @@ export class MarineSim extends SimBase implements EngineSim {
         c.qFlow += (c.qAcc / dt - c.qFlow) * (1 - Math.exp(-dt / 0.8));
         c.Th += ((c.qFlow - toWater - toOil) * thermal) / C_HEAD;
         c.qAcc = 0;
+        gasHeat += c.qFlow;
         headHeat += toWater;
         oilHeat += toOil;
         const still = rpmAbs < 5;
@@ -904,6 +917,10 @@ export class MarineSim extends SimBase implements EngineSim {
     this.propTorque = this.load.torque * this.immersion;
     this.fuelRate = approach(this.fuelRate, this.fuelAcc / dt, dt, 1.5);
     this.fuelUsed += this.fuelAcc;
+    this.heat.add('shaft', tq * SHAFT_EFF * this.omega * dt);
+    this.heat.add('friction', (this.frictionTorque + (1 - SHAFT_EFF) * Math.abs(tq)) * rpmAbs * (TWO_PI / 60) * dt);
+    this.heat.add('walls', gasHeat * dt);
+    this.heat.settle(dt);
     this.fuelAcc = 0;
     this.airFlow = approach(this.airFlow, this.airAcc / dt, dt, 0.5);
     this.scavDrop = approach(this.scavDrop, this.pMan - this.pEx, dt, 1);

@@ -20,3 +20,12 @@ export function gammaOf(T: number, burnedFrac: number): number {
   const gb = clamp(1.36 - 6.5e-5 * (T - 300), 1.19, 1.36);
   return gu + (gb - gu) * burnedFrac;
 }
+
+/**
+ * Heat it takes to warm a kilogram of gas from T0 to T at constant pressure,
+ * J/kg: the specific heat that goes with `gammaOf`, added up over the way.
+ */
+export function heatContent(T: number, T0: number, burnedFrac: number): number {
+  const slope = 7.5e-5 - 1e-5 * burnedFrac;
+  return R_AIR * (T - T0 + Math.log((gammaOf(T0, burnedFrac) - 1) / (gammaOf(T, burnedFrac) - 1)) / slope);
+}

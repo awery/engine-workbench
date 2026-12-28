@@ -1,13 +1,14 @@
 import { TROPOPAUSE, atmosphere } from '../../core/atmosphere';
 import { approach, clamp, clamp01, lookup, makeRng, smoothstep } from '../../core/mathx';
 import type { EngineSim } from '../../core/types';
-import { FAR_STOICH, R_GAS, T_REF } from '../shared/gasTurbine';
+import { CP_AIR, CP_GAS, FAR_STOICH, LHV, R_GAS, T_REF } from '../shared/gasTurbine';
 import { SimBase } from '../shared/simBase';
 import {
   A8_MAX,
   A8_MIN,
   BUCKET,
   DESIGN,
+  ETA_REHEAT,
   type GasInput,
   type GasState,
   HEALTHY,
@@ -16,6 +17,7 @@ import {
   OlympusGas,
   SIZING,
   a8Schedule,
+  burnerEfficiency,
   corrected1,
   corrected2,
   margin,
@@ -955,6 +957,26 @@ export class OlympusSim extends SimBase implements EngineSim {
     const r = 1 + 0.2 * lo * lo;
     const face = (this.P2 / Math.pow(r, 3.5) - this.amb.p) * FACE_AREA + g.W2 * lo * Math.sqrt((1.4 * R_GAS * this.T2) / r);
     return { intake: face - g.ramDrag - this.intake.spillDrag, engine: g.grossPrimary - face, nozzle: g.gross - g.grossPrimary };
+  }
+
+  /**
+   * Heat in the fuel, and where it goes, W. Each flow is worked out for itself.
+   * The jet leaves with more speed than the air came in with: part of that is
+   * work done on the aircraft, thrust times speed, and the rest stays behind
+   * as air in motion. Nothing is left over for the aircraft while it stands.
+   */
+  heatFlows(): { fuel: number; thrust: number; wake: number; exhaust: number; unburned: number } {
+    const g = this.gas.s;
+    const v0 = this.v0;
+    const fuel = (this.fuelFlow + this.reheatFuel) * LHV;
+    const freed = (g.burned * burnerEfficiency(g.P3) + g.reheatBurned * ETA_REHEAT) * LHV;
+    const push = this.thrust * v0;
+    const speeding = 0.5 * (g.W8 * g.V9 * g.V9 - g.W2 * v0 * v0);
+    // both gases count their heat from the reference temperature, as the cycle does
+    const cold = CP_AIR * (this.amb.T - T_REF);
+    const jet = g.W8 * CP_GAS * (g.T9 - T_REF) - g.W2 * cold;
+    const bled = g.Wbleed * CP_AIR * (g.T3 - T_REF);
+    return { fuel, thrust: push, wake: speeding - push, exhaust: jet + bled, unburned: fuel - freed };
   }
 
   get thrust(): number {

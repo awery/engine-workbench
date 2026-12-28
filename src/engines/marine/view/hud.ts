@@ -2,7 +2,8 @@ import { DEG, clamp, clamp01 } from '../../../core/mathx';
 import type { UnitSystem } from '../../../core/types';
 import { formatNumber, formatValue } from '../../../core/units';
 import { toggleClass } from '../../../ui/dom';
-import { HudFit } from '../../shared/hudFit';
+import { HeatPanel, type HeatRow } from '../../shared/heatPanel';
+import { HudFit, STROBE_LABEL } from '../../shared/hudFit';
 import { div, el, span } from '../../shared/hudDom';
 import { StrokeTable, type Strokes } from '../../shared/strokeTable';
 import { EXHAUST, FIRING_ORDER, KNOT, N_CYL, OVERSPEED_RPM, SCAVENGE, START_AIR, STROKE, pistonTravel } from '../params';
@@ -18,6 +19,8 @@ import { BINS, type MarineSim, START_AIR_PRESSURE } from '../sim';
  * a unit that has stopped firing shows at once. Below, what the engineer
  * watches while manoeuvring: speed against the speed asked for, the fuel index
  * against its limit, scavenge air, starting air and the speed of the ship.
+ * Then where the heat of the fuel oil goes: close to half of it reaches the
+ * shaft.
  *
  * A chart that folds away is the indicator card of one unit: pressure against
  * the position of the piston, the oldest instrument there is for looking
@@ -43,6 +46,15 @@ const sx = (travel: number) => PLOT.x0 + clamp01(travel) * (PLOT.x1 - PLOT.x0);
 /** Share of the stroke the piston has gone down at the middle of each trace bin. */
 const TRAVEL = Float32Array.from({ length: BINS }, (_, b) => pistonTravel(((b + 0.5) * 360 * DEG) / BINS) / STROKE);
 
+const HEAT: HeatRow[] = [
+  { kind: 'useful', label: 'Shaft', hint: 'Work that reaches the propeller shaft. Few engines of any kind turn so much of their heat into work: the stroke is long, the turns are slow, and the turbocharger puts the exhaust to use.' },
+  { kind: 'lost', label: 'Friction', hint: 'Piston rings, crossheads and bearings. In the end it is heat too, and leaves with the oil.' },
+  { kind: 'cooling', label: 'Water and oil', hint: 'Heat that the gas gives to the covers, liners and pistons. The jacket water and the oil carry it to the coolers, and the sea takes it from there.' },
+  { kind: 'cooling', label: 'Air cooler', hint: 'Heat taken out of the air behind the turbocharger. Cooler air is denser, and more of it fits into the cylinder.' },
+  { kind: 'exhaust', label: 'Exhaust gas', hint: 'Heat still in the gas behind the turbine. In a ship, part of it makes steam in a boiler in the funnel.' },
+  { kind: 'unburned', label: 'Not burned', hint: 'Fuel that found no air in time, and leaves as smoke.' },
+];
+
 interface Meter {
   fill: HTMLElement;
   tick: HTMLElement | null;
@@ -53,6 +65,7 @@ export class MarineHud {
   readonly element: HTMLElement;
   private strokes: StrokeTable;
   private meters: Meter[] = [];
+  private heat: HeatPanel;
   private toggle: HTMLButtonElement;
   private chartBox: HTMLElement;
   private picks: HTMLButtonElement[] = [];
@@ -76,7 +89,6 @@ export class MarineHud {
 
   constructor(private sim: MarineSim) {
     const root = (this.element = div('cycle-hud loco-hud marine-hud'));
-    this.fit = new HudFit(root);
     this.strokes = new StrokeTable(root, {
       title: 'Six units, in firing order',
       order: FIRING_ORDER.map((n) => n - 1),
@@ -111,6 +123,9 @@ export class MarineHud {
     meter('Scavenge', 'Pressure of the air in the scavenge receiver above the atmosphere. It follows the turbocharger, which follows the exhaust, which follows the fuel: always some seconds behind.', false);
     meter('Start air', 'Pressure in the starting air bottles. Every start takes a bite out of it; the mark is at 12 bar, below which only a few starts are left.', true);
     meter('Ship', 'Speed of the ship through the water. Forty-five thousand tonnes answer slowly: the engine is at its new speed long before the ship is.', false);
+
+    this.heat = new HeatPanel(root, 'fuel oil', HEAT, 1e5);
+    this.fit = new HudFit(root, ['hud-tight', 'hud-tighter'], STROBE_LABEL, this.heat);
 
     this.toggle = document.createElement('button');
     this.toggle.type = 'button';
@@ -206,6 +221,7 @@ export class MarineHud {
   set chartVisible(on: boolean) {
     this.chartBox.hidden = !on;
     this.toggle.setAttribute('aria-expanded', String(on));
+    if (on) this.heat.yield();
   }
   get chartVisible(): boolean {
     return !this.chartBox.hidden;
@@ -270,7 +286,10 @@ export class MarineHud {
    */
   update(units: UnitSystem, beta: number[], bins: number[]): void {
     const sim = this.sim;
-    this.fit.update(this.chartVisible);
+    // no room for both, and the shares of the heat were asked for last: the chart folds
+    if (!this.fit.update(this.chartVisible) && this.heat.chosen && this.heat.open) this.chartVisible = false;
+    const q = sim.heat.watts;
+    this.heat.update(sim.time, [q.shaft, q.friction, q.walls, q.cooler, q.exhaust, q.unburned], q.fuel);
     const dir = sim.dirCam;
     // the exhaust cam is fixed on its shaft, so astern its two flanks change places
     const open = dir > 0 ? EXHAUST.open : 360 - EXHAUST.close;

@@ -93,6 +93,37 @@ describe('procedures', () => {
     expect(o.knock).toBeLessThan(0.1);
   });
 
+  test('the heat of the fuel is all found again, and leaning the mixture wastes less of it', async () => {
+    const sim = await running();
+    const q = sim.heat.watts;
+    const found = () => (q.shaft + q.friction + q.walls + q.exhaust + q.unburned) / q.fuel;
+    const report = (tag: string) => note(tag, Object.entries(q).map(([k, w]) => `${k} ${((w / q.fuel) * 100).toFixed(1)}`).join(' '), `found ${(found() * 100).toFixed(1)} %`);
+    run(sim, 6);
+    report('idle');
+    expect(Math.abs(found() - 1)).toBeLessThan(0.05);
+    expect(q.shaft / q.fuel).toBeLessThan(0.16);
+    expect(q.friction / q.shaft).toBeGreaterThan(0.6);
+    sim.setInput('throttle', 0.7);
+    run(sim, 10);
+    report('rich');
+    const rich = { ...q };
+    expect(Math.abs(found() - 1)).toBeLessThan(0.05);
+    expect(rich.unburned / rich.fuel).toBeGreaterThan(0.12);
+    sim.setInput('mixture', 0.7);
+    run(sim, 10);
+    report('lean');
+    expect(Math.abs(found() - 1)).toBeLessThan(0.05);
+    expect(q.unburned / q.fuel).toBeLessThan(0.06);
+    expect(q.shaft / q.fuel).toBeGreaterThan(rich.shaft / rich.fuel + 0.02);
+    // in flight the wind goes on turning the propeller, and all the fuel goes to waste
+    sim.setInput('airspeed', 60);
+    sim.setInput('ignition', 0);
+    run(sim, 5);
+    expect(q.unburned / q.fuel).toBeGreaterThan(0.95);
+    sim.reset();
+    expect(Object.values(q).every((w) => w === 0)).toBe(true);
+  });
+
   test('the run-up checks pass on a healthy engine', async () => {
     const sim = await running();
     expect(await runChecklistHeadless(sim, list('runup'))).toBe(-1);
