@@ -445,6 +445,26 @@ describe('braking', () => {
     expect(sim.outputs.friction).toBeGreaterThan(1e5);
   });
 
+  test('parked, the brakes are on from the start and stay as they are', () => {
+    const sim = new TgvSim();
+    const full = sim.friction;
+    expect(full).toBeGreaterThan(3e5);
+    const still = () => {
+      for (let k = 0; k < 250; k++) {
+        run(sim, 0.02);
+        expect(sim.outputs.friction).toBeCloseTo(full, 0);
+      }
+      expect(sim.outputs.speed).toBe(0);
+      expect(sim.outputs.discT).toBeCloseTo(INPUT_DEFAULTS.oat, 3);
+    };
+    still();
+    // and again after a reset with the brake off
+    set(sim, { brake: 0 });
+    run(sim, 5);
+    sim.reset();
+    still();
+  });
+
   test('using it leaves the discs cooler', () => {
     const stop = (ebrake: number) => {
       const sim = ready({ ebrake });

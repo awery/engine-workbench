@@ -248,10 +248,12 @@ export class TgvSim extends SimBase implements EngineSim {
     this.soc = 0.9;
     this.batteryV = 0;
     this.trafoT = this.discT = this.dragT = 15;
-    this.friction = FULL_BRAKE * INPUT_DEFAULTS.mass * 1000;
+    // parked with the handle at full: the brakes are on already, and have not to build up
+    this.brakeAsk = INPUT_DEFAULTS.brake;
+    this.friction = FULL_BRAKE * INPUT_DEFAULTS.mass * 1000 * this.brakeAsk;
     this.electric = this.energy = this.gridEnergy = 0;
     this.emergency = this.locked = this.compressing = false;
-    this.demand = this.brakeAsk = 0;
+    this.demand = 0;
     this.effort = this.pMotors = this.pConverters = 0;
     this.wanted = 'off';
     this.running = this.wasRunning = this.stopping = false;
