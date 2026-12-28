@@ -9,7 +9,7 @@ import processorUrl from './audio/steam-processor.js?worker&url';
  * Connects the simulation to the sound synthesiser on the audio thread:
  * forwards every beat of the exhaust with its exact time and the pressure
  * behind it, and a handful of slowly changing figures (speed, steam, the jets
- * of blower, cocks, safety valves and injectors).
+ * of blower, cocks, safety valves and injectors, what is bent).
  */
 export class SteamAudio implements EngineAudio {
   private voice: WorkletVoice;
@@ -33,8 +33,8 @@ export class SteamAudio implements EngineAudio {
         if (!('t' in e)) continue;
         const t = this.voice.at(e.t as number);
         if (e.kind === 'beat') {
-          // the time a cylinder takes to empty: long at a walk, cut short by the next beat at speed
-          const time = clamp(0.62 / Math.max(0.5, 6 * revs), 0.07, 0.42) / Math.max(0.12, rate);
+          // the time a cylinder takes to empty: long at a walk, and never so short that at speed the beats would stay apart
+          const time = clamp(0.62 / Math.max(0.5, 6 * revs), 0.12, 0.42) / Math.max(0.12, rate);
           out.push([0, t, e.cyl as number, clamp(0.12 + 0.5 * Math.pow((e.p as number) / 2, 0.75), 0, 1.5), Math.min(1.2, time)]);
         } else if (e.kind === 'hammer') {
           out.push([1, t, e.intensity as number]);
@@ -65,6 +65,7 @@ export class SteamAudio implements EngineAudio {
         train: clamp01(Math.abs(sim.v) / 40),
         plug: sim.plugGone ? pressure : 0,
         coast: sim.inputs.regulator < 0.03 ? 1 : 0,
+        loose: clamp01(sim.damage),
         brake: clamp01(sim.inputs.brake) * clamp01(Math.abs(sim.v) / 3),
         rate,
         gain: rate > 0 ? 1 : 0,
