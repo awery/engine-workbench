@@ -38,6 +38,7 @@ export class TgvAudio implements EngineAudio {
     const b = sim.blocks[1].amps > 1 ? sim.blocks[1] : sim.blocks[0];
     const v = Math.abs(sim.v);
     const pulls = sim.mode === 'drive' && b.amps > 2;
+    const horn = clamp01(sim.air / 6);
     this.voice.post({
       ev: out.length ? out : undefined,
       p: {
@@ -53,8 +54,8 @@ export class TgvAudio implements EngineAudio {
         blower: sim.blower * (sim.faults.blower ? 0.6 : 1),
         discs: clamp01(sim.friction / 3e5) * clamp01(v / 2),
         compressor: sim.outputs.compressor,
-        horn: sim.horn > 0 ? clamp01(sim.air / 6) : 0,
-        hornLow: sim.horn < 0.62 ? 1 : 0,
+        hornHigh: sim.horn >= 0.62 ? horn : 0,
+        hornLow: sim.horn > 0 && sim.horn < 0.62 ? horn : 0,
         leak: sim.faults.leak ? clamp01(sim.air / 6) : 0,
         sparks: clamp01(sim.sparks),
         rate,

@@ -12,13 +12,21 @@ import { EngineProcessor, TWO_PI } from '../../shared/processor.js';
  * earlier in the wave the harder it works. Under direct current the hum is
  * gone and the choppers sing at 300 hertz instead. On top lie the teeth of the
  * gears, which rise with the speed, the fans, and from some 100 km/h on, over
- * everything, wheels and wind.
+ * everything, wheels and wind. Only the horn is louder.
  */
+
+/** The two trumpets of the horn, Hz: the notes of the European standard for trains. */
+const TRUMPETS = [660, 370];
+/** Strength of the note of a trumpet and its overtones: a steel disc that slams shut at every swing makes many. */
+const OVERTONES = [1, 0.75, 0.6, 0.42, 0.3, 0.2, 0.13, 0.08];
+/** Where in its swing each of them starts, so that their peaks do not all fall together. */
+const SHIFT = [0, 1.1, 2.9, 0.6, 4.4, 5.3, 2.2, 3.7];
 
 class TgvProcessor extends EngineProcessor {
   constructor() {
-    super({ figures: { hum: 0, load: 0, angle: 1, limp: 0, chop: 0, duty: 0, revs: 0, speed: 0, strain: 0, blower: 0, discs: 0, compressor: 0, horn: 0, hornLow: 0, leak: 0, sparks: 0 }, seed: 380226, lag: 0.04, stereo: true, drive: 1.25 });
+    super({ figures: { hum: 0, load: 0, angle: 1, limp: 0, chop: 0, duty: 0, revs: 0, speed: 0, strain: 0, blower: 0, discs: 0, compressor: 0, hornHigh: 0, hornLow: 0, leak: 0, sparks: 0 }, seed: 380226, lag: 0.04, stereo: true, drive: 1.25 });
     this.hits = [];
+    this.hall = this.walls();
     this.heal();
   }
 
@@ -41,9 +49,18 @@ class TgvProcessor extends EngineProcessor {
     this.discLp = this.discBand = 0;
     this.pump = 0;
     this.pumpLp = 0;
-    this.pipes = [0, 0, 0, 0, 0, 0];
     this.leakLp = 0;
     this.crackle = 0;
+    this.hushHorn();
+  }
+
+  /** The horn and its echo, back to silence. */
+  hushHorn() {
+    this.clear(...this.hall);
+    this.echoLeft = 0;
+    this.trumpets = TRUMPETS.map((note) => ({ note, blow: 0, turn: 0 }));
+    this.flutter = 0;
+    this.airLp = this.airHp = 0;
   }
 
   start(ev, offset) {
@@ -197,20 +214,6 @@ class TgvProcessor extends EngineProcessor {
         c += 0.28 * S.sparks * this.crackle * white2;
       }
 
-      // ── horn: a high note and a low one, each a chord of three pipes ──
-      if (S.horn > 0.003) {
-        const H = this.pipes;
-        const base = S.hornLow > 0.5 ? 311 : 370;
-        const tone = [1, 1.26, 1.51];
-        let h = 0;
-        for (let k = 0; k < 3; k++) {
-          H[k] = (H[k] + base * tone[k] * Math.max(0.25, rate) * dt) % 1;
-          const x = Math.sin(TWO_PI * H[k]);
-          h += Math.tanh(2.4 * x + 0.8 * Math.sin(2 * TWO_PI * H[k]));
-        }
-        c += 0.085 * S.horn * h;
-      }
-
       // ── switches and arcs ──
       for (let k = this.hits.length - 1; k >= 0; k--) {
         const h = this.hits[k];
@@ -230,6 +233,57 @@ class TgvProcessor extends EngineProcessor {
 
       left[i] = c + wl + side;
       right[i] = c + wr + 0.6 * side;
+    }
+    this.playHorn(left, right, n, rate);
+  }
+
+  /**
+   * The horn: compressed air lifts a steel disc off the throat of a trumpet,
+   * the disc springs back, and so on, hundreds of times a second. The trumpet
+   * is as long as its note asks for, so one plays the high note and a longer
+   * one the low. Each starts a little flat, until the full pressure is behind
+   * it, and sinks again when its valve shuts. The walls answer for a moment.
+   */
+  playHorn(left, right, n, rate) {
+    const sr = sampleRate;
+    const want = [this.now.hornHigh, this.now.hornLow];
+    if (Math.max(...want) > 0.003) this.echoLeft = 2.5 * sr;
+    else if (this.echoLeft <= 0) return;
+    else if ((this.echoLeft -= n) <= 0) return this.hushHorn();
+
+    const opening = 1 - Math.exp(-1 / (0.018 * sr));
+    const closing = 1 - Math.exp(-1 / (0.035 * sr));
+    // noise that trembles, brought up to swing about ±1
+    const fast = (TWO_PI * 30) / sr;
+    const fastUp = 1.73 * Math.sqrt(2 / fast);
+    // slow motion lowers the horn as it does the rest, but never so far that it stops being one
+    const pitch = Math.max(0.25, rate) / sr;
+    const { hall, trumpets } = this;
+
+    for (let i = 0; i < n; i++) {
+      this.flutter += fast * (this.rand() - this.flutter);
+      const flutter = this.flutter * fastUp;
+      let tone = 0;
+      let air = 0;
+      for (let k = 0; k < trumpets.length; k++) {
+        const t = trumpets[k];
+        t.blow += (want[k] - t.blow) * (want[k] > t.blow ? opening : closing);
+        if (t.blow < 1e-4) continue;
+        const step = t.note * (0.95 + 0.05 * t.blow) * (1 + 0.0015 * flutter) * pitch;
+        t.turn = (t.turn + step) % 1;
+        // the harder it is blown, the more it blares
+        const blare = 0.25 + 0.75 * t.blow;
+        let y = 0;
+        for (let h = 0; h < OVERTONES.length && (h + 1) * step < 0.45; h++) y += OVERTONES[h] * (h ? blare : 1) * Math.sin(TWO_PI * (h + 1) * t.turn + SHIFT[h]);
+        tone += t.blow * (1 + 0.04 * flutter) * y;
+        air += t.blow;
+      }
+      this.airLp += 0.5 * (this.rand() - this.airLp);
+      this.airHp += 0.2 * (this.airLp - this.airHp);
+      const voice = 0.3 * tone + 0.05 * air * (this.airLp - this.airHp);
+      this.echo(hall, voice);
+      left[i] += voice + 0.7 * (hall[0].lp + hall[2].lp);
+      right[i] += voice + 0.7 * (hall[1].lp + hall[3].lp);
     }
   }
 }

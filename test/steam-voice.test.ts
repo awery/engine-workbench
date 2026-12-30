@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { level, onAudioThread, ring } from './listen';
 
 /**
  * The sound of the locomotive, measured instead of heard: the whistle carries
@@ -6,59 +7,18 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vit
  * not ring at speed, and those of a bent one do.
  */
 
-const RATE = 48000;
-
-interface Processor {
-  port: { onmessage: (e: { data: unknown }) => void };
-  process(inputs: unknown[], outputs: Float32Array[][]): boolean;
-}
-
-let Made: new () => Processor;
-let voice: Processor;
-let clock = 0;
-
-const send = (p: Record<string, number>): void => voice.port.onmessage({ data: { p: { gain: 1, ...p } } });
-function listen(seconds: number): Float32Array {
-  const heard = new Float32Array(Math.round((seconds * RATE) / 128) * 128);
-  for (let i = 0; i < heard.length; i += 128) {
-    vi.stubGlobal('currentTime', clock);
-    voice.process([], [[heard.subarray(i, i + 128), new Float32Array(128)]]);
-    clock += 128 / RATE;
-  }
-  return heard;
-}
-const level = (x: Float32Array): number => Math.sqrt(x.reduce((s, y) => s + y * y, 0) / x.length);
-/** Strength of one note in a stretch of sound. */
-function note(x: Float32Array, hz: number): number {
-  let c = 0;
-  let s = 0;
-  for (let i = 0; i < x.length; i++) {
-    const w = (1 - Math.cos((2 * Math.PI * i) / x.length)) * x[i];
-    c += w * Math.cos((2 * Math.PI * hz * i) / RATE);
-    s += w * Math.sin((2 * Math.PI * hz * i) / RATE);
-  }
-  return (2 * Math.hypot(c, s)) / x.length;
-}
-/** The loudest moment of a note, looked for 20 ms at a time. */
-function ring(x: Float32Array, hz: number): number {
-  let most = 0;
-  for (let i = 0; i + 960 <= x.length; i += 240) most = Math.max(most, note(x.subarray(i, i + 960), hz));
-  return most;
-}
+let fresh: Awaited<ReturnType<typeof onAudioThread>>;
+let send: ReturnType<typeof fresh>['send'];
+let listen: ReturnType<typeof fresh>['listen'];
 
 describe('the sound of the steam locomotive', () => {
   beforeAll(async () => {
-    vi.stubGlobal('AudioWorkletProcessor', class { port = { onmessage: null, postMessage: () => {} }; });
-    vi.stubGlobal('registerProcessor', (_: string, c: new () => Processor) => (Made = c));
-    vi.stubGlobal('sampleRate', RATE);
-    vi.stubGlobal('currentTime', 0);
     // @ts-expect-error a script of the audio thread, without types
-    await import('../src/engines/steam/audio/steam-processor.js');
+    fresh = await onAudioThread(() => import('../src/engines/steam/audio/steam-processor.js'));
   });
   afterAll(() => vi.unstubAllGlobals());
   beforeEach(() => {
-    voice = new Made();
-    clock = 0;
+    ({ send, listen } = fresh());
   });
 
   test('the whistle drowns the engine, with its overtones and an echo', () => {
@@ -66,7 +26,7 @@ describe('the sound of the steam locomotive', () => {
     listen(0.5);
     const running = level(listen(1));
 
-    voice = new Made();
+    ({ send, listen } = fresh());
     send({ whistle: 1 });
     listen(0.4);
     const blown = listen(1);

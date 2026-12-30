@@ -90,6 +90,24 @@ export class EngineProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** The walls of the testing plant, which only a whistle or a horn is loud enough to wake. */
+  walls() {
+    return [0.0437, 0.0531, 0.0617, 0.0713].map((s) => this.line(s));
+  }
+
+  /** One sample sent to the four walls. Each passes on what the others send it, duller every time; what comes back is their `lp`. */
+  echo(walls, voice) {
+    let sum = 0;
+    for (const l of walls) {
+      l.lp += 0.45 * (l.buf[l.i] - l.lp);
+      sum += l.lp;
+    }
+    for (const l of walls) {
+      l.buf[l.i] = 0.24 * voice + 0.8 * (l.lp - 0.5 * sum);
+      if (++l.i >= l.buf.length) l.i = 0;
+    }
+  }
+
   process(_inputs, outputs) {
     // the engine has left the bench: let the browser clear this away
     if (this.stopped) return false;

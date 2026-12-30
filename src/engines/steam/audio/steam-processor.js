@@ -34,8 +34,7 @@ class SteamProcessor extends EngineProcessor {
     // the way up the chimney and back, and the smokebox beneath it
     this.chimney = this.line(0.0083);
     this.box = this.line(0.0121);
-    // the walls of the testing plant, which only the whistle is loud enough to wake
-    this.hall = [0.0437, 0.0531, 0.0617, 0.0713].map((s) => this.line(s));
+    this.hall = this.walls();
     this.heal();
   }
 
@@ -305,16 +304,7 @@ class SteamProcessor extends EngineProcessor {
       const voice = cont * (0.36 * tone + blow * (0.1 * this.breathBand + 0.08 * this.edgeBand));
       const hiss = cont * 0.16 * blow;
 
-      // four walls, each passing on what the others send it, duller every time
-      let sum = 0;
-      for (const l of hall) {
-        l.lp += 0.45 * (l.buf[l.i] - l.lp);
-        sum += l.lp;
-      }
-      for (const l of hall) {
-        l.buf[l.i] = 0.24 * voice + 0.8 * (l.lp - 0.5 * sum);
-        if (++l.i >= l.buf.length) l.i = 0;
-      }
+      this.echo(hall, voice);
       left[k] += voice + hiss * (this.hissLp - this.hissHp) + 0.7 * (hall[0].lp + hall[2].lp);
       right[k] += voice + hiss * (this.hissLpR - this.hissHpR) + 0.7 * (hall[1].lp + hall[3].lp);
     }
