@@ -316,7 +316,7 @@ export function camRingGeometry(): THREE.BufferGeometry {
     const h = new THREE.Path();
     h.absarc(0, 0, CAM.baseR - 0.008, 0, Math.PI * 2, true);
     s.holes.push(h);
-    parts.push(extrude(s, CAM.trackW, 0, 4).translate(0, 0, zc - CAM.trackW / 2));
+    parts.push(extrude(s, CAM.trackW, 0, 40).translate(0, 0, zc - CAM.trackW / 2));
   };
   track(INTAKE, 'intake', CAM.zIntake);
   track(EXHAUST, 'exhaust', CAM.zExhaust);
@@ -324,12 +324,15 @@ export function camRingGeometry(): THREE.BufferGeometry {
   const d = CAM_DRIVE;
   const rRing = (d.module * d.ringTeeth) / 2;
   const rWeb = rRing + d.module * 1.3;
+  // it ends a hair behind the front of the exhaust track and a hair inside both tracks: level faces flicker
+  const webFront = CAM.zExhaust + CAM.trackW / 2 - 0.0002;
+  const webR = CAM.baseR - 0.008 + 0.0002;
   const web = latheX(
     [
       [CAM.teethZ1, rWeb],
-      [CAM.zExhaust + CAM.trackW / 2, rWeb],
-      [CAM.zExhaust + CAM.trackW / 2, CAM.baseR - 0.008],
-      [CAM.teethZ1, CAM.baseR - 0.008],
+      [webFront, rWeb],
+      [webFront, webR],
+      [CAM.teethZ1, webR],
     ],
     80,
   ).rotateY(-Math.PI / 2);

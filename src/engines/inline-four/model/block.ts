@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, circleHole, cylinder, extrude, hollow, latheX, merge, placed, rodBetween, subtract, sweepPipe, sweepRod, v3 } from '../../../core/geom';
+import { box, circleHole, cylinder, extrude, latheX, merge, placed, rodBetween, subtract, sweepPipe, sweepRod, union, v3 } from '../../../core/geom';
 import { hullOfCircles } from '../../shared/loop';
 import { BORE_SPACING, CYL_Z, DECK, EXHAUST, INTAKE, N_CYL, type ValveSpec } from '../params';
 import {
@@ -45,15 +45,19 @@ export const BLOCK = {
   jacketY: [0.118, DECK - 0.012] as [number, number],
 };
 
-/** A stadium in plan round all four bores, standing from y0 to y1. */
-function stadium(r: number, y0: number, y1: number): THREE.BufferGeometry {
+/** The water jacket's space: a ring round all four bores, a stadium in plan outside and inside, standing from y0 to y1. */
+function jacketRing(rIn: number, rOut: number, y0: number, y1: number): THREE.BufferGeometry {
   const z0 = CYL_Z[N_CYL - 1];
   const z1 = CYL_Z[0];
-  const s = new THREE.Shape();
   // drawn in (x, -z) and stood up: the extrusion runs up Y
-  s.absarc(0, -z1, r, Math.PI, 2 * Math.PI, false);
-  s.absarc(0, -z0, r, 0, Math.PI, false);
-  s.closePath();
+  const stadium = <T extends THREE.Path>(s: T, r: number): T => {
+    s.absarc(0, -z1, r, Math.PI, 2 * Math.PI, false);
+    s.absarc(0, -z0, r, 0, Math.PI, false);
+    s.closePath();
+    return s;
+  };
+  const s = stadium(new THREE.Shape(), rOut);
+  s.holes.push(stadium(new THREE.Path(), rIn));
   return extrude(s, y1 - y0, 0, 32)
     .rotateX(-Math.PI / 2)
     .translate(0, y0, 0);
@@ -75,7 +79,7 @@ export function blockGeometry(): THREE.BufferGeometry {
   const body = extrude(s, 2 * b.half, 0, 4).translate(0, 0, -b.half);
 
   const bores = merge(CYL_Z.map((z) => placed(cylinder(RB, DECK + 0.01 - 0.07, 'y', 56), [0, (0.07 + DECK + 0.01) / 2, z])));
-  const jacket = hollow(stadium(b.jacket[1], b.jacketY[0], b.jacketY[1]), stadium(b.jacket[0], b.jacketY[0] - 0.001, b.jacketY[1] + 0.001));
+  const jacket = jacketRing(b.jacket[0], b.jacket[1], b.jacketY[0], b.jacketY[1]);
   // the bays the throws turn in, one for each cylinder, open to the pan
   const bayLen = BORE_SPACING - b.bulkhead;
   const bays = merge(CYL_Z.map((z) => placed(cylinder(b.bayR, bayLen, 'z', 48), [0, 0, z])));
@@ -84,10 +88,10 @@ export function blockGeometry(): THREE.BufferGeometry {
   return subtract(body, bores, jacket, bays, floors, mains);
 }
 
-/** The coolant in the jacket round the cylinders. */
+/** The coolant in the jacket round the cylinders, a hair clear of its walls. */
 export function jacketCoolantGeometry(): THREE.BufferGeometry {
   const b = BLOCK;
-  return hollow(stadium(b.jacket[1] - 0.0006, b.jacketY[0] + 0.0006, b.jacketY[1] - 0.0006), stadium(b.jacket[0] + 0.0006, b.jacketY[0], b.jacketY[1]));
+  return jacketRing(b.jacket[0] + 0.0006, b.jacket[1] - 0.0006, b.jacketY[0] + 0.0006, b.jacketY[1] - 0.0006);
 }
 
 export const PAN = { shallow: -0.12, deep: -0.19, step: [0.03, -0.02] as [number, number], wall: 0.004 };
@@ -177,11 +181,13 @@ export function headGeometry(): THREE.BufferGeometry {
   const ends = [block(2 * S, ENGINE_HALF), block(-ENGINE_HALF, -2 * S)];
   let head = merge([...CYL_Z.map((z) => one.clone().translate(0, 0, z)), ...ends]);
   const troughs: THREE.BufferGeometry[] = [];
+  const bearings: THREE.BufferGeometry[] = [];
   for (const a of [CAM_AXIS.intake, CAM_AXIS.exhaust]) {
     for (const [z0, z1] of CAM_BAYS) troughs.push(placed(cylinder(LOBE_ROOM, z1 - z0, 'z', 40), [a.x, a.y, (z0 + z1) / 2]));
-    troughs.push(placed(cylinder(CAM.journalR + 0.0004, 2 * ENGINE_HALF + 0.02, 'z', 32), [a.x, a.y, 0]));
+    bearings.push(placed(cylinder(CAM.journalR + 0.0004, 2 * ENGINE_HALF + 0.02, 'z', 32), [a.x, a.y, 0]));
   }
-  head = subtract(head, merge(troughs));
+  // made one solid first: merely merged, the ends of the troughs would be left standing across the bearing bores
+  head = subtract(head, union(merge(troughs), merge(bearings)));
   return head;
 }
 

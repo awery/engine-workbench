@@ -352,7 +352,8 @@ export function brakeBlocksGeometry(): THREE.BufferGeometry {
 
 /** Pin and beam of the body in the middle of the bogie, through which it is pulled along. */
 export function pivotGeometry(): THREE.BufferGeometry {
-  const parts = [l.latheY([[0.56, 0], [0.56, 0.07], [1.1, 0.07], [1.1, 0.16], [1.298, 0.2], [1.298, 0]], 32), l.block(-1.12, 1.12, 1.2, 1.298, -0.16, 0.16)];
+  // the pin ends a hair below the top of the beam: faces level with one another flicker
+  const parts = [l.latheY([[0.56, 0], [0.56, 0.07], [1.1, 0.07], [1.1, 0.16], [1.2965, 0.2], [1.2965, 0]], 32), l.block(-1.12, 1.12, 1.2, 1.298, -0.16, 0.16)];
   for (const s of [1, -1]) parts.push(cylinder(0.17, 0.05, 'y', 28).translate(s * 0.995, 1.28, 0));
   return merge(parts);
 }

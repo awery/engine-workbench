@@ -88,7 +88,8 @@ export class InlineFourView implements EngineView {
       id: 'timing',
       label: 'Timing drive',
       description: 'The timing cover, pulleys and belt removed: the chain that turns both camshafts at half the speed of the crankshaft, and the phaser on the intake camshaft that can turn it ahead of its sprocket.',
-      planes: [{ normal: [0, 0, 1], offset: mov.CHAIN.z + 0.006 }],
+      // a hair behind the faces of the phaser's vanes: a cut that runs along a face flickers
+      planes: [{ normal: [0, 0, 1], offset: mov.CHAIN.z + 0.0058 }],
       cutFixtures: true,
       range: [0.1, 0.3],
       camera: { position: [-0.18, 0.32, 0.92], target: [0, 0.18, 0.2] },

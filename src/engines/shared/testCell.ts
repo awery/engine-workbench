@@ -76,7 +76,8 @@ export interface Bottle {
 export function bottleGeometry(b: Bottle, r: Radiator): { shell: THREE.BufferGeometry; cap: THREE.BufferGeometry; pipe: THREE.BufferGeometry } {
   const shell = sweepPipe([v3(b.x, b.y0, b.z), v3(b.x, b.y0 + b.h, b.z)], b.r, b.r - 0.003, 1, 32);
   const floor = placed(cylinder(b.r, 0.003, 'y', 32), [b.x, b.y0 - 0.0015, b.z]);
-  const cap = placed(cylinder(0.022, 0.016, 'y', 16), [b.x, b.y0 + b.h + 0.008, b.z]);
+  // its underside a hair above the lid's: level with one another they would flicker
+  const cap = placed(cylinder(0.022, 0.016, 'y', 16), [b.x, b.y0 + b.h + 0.0085, b.z]);
   const lid = placed(cylinder(b.r, 0.003, 'y', 32), [b.x, b.y0 + b.h + 0.0015, b.z]);
   const pipe = sweepRod([v3(r.x + r.tank / 2, r.y1 + 0.006, r.z), v3(r.x + 0.03, r.y1 + 0.03, r.z - 0.05), v3(b.x - 0.02, b.y0 + b.h + 0.03, b.z + 0.03), v3(b.x, b.y0 + b.h + 0.006, b.z)], 0.0045, 30, 8);
   return { shell: merge([shell, floor, lid]), cap, pipe };
@@ -154,7 +155,8 @@ export function tankGeometry(t: Tank, floorY: number): { shell: THREE.BufferGeom
   const cap = placed(cylinder(0.03, 0.018, 'y', 20), [t.x + 0.06, top + 0.009, t.z + 0.14]);
   // the electric lift pump stands in the fuel, which keeps it cool
   const pump = merge([placed(cylinder(0.022, 0.2, 'y', 18), [t.x - 0.05, t.y - 0.05, t.z - 0.12]), placed(cylinder(0.04, 0.01, 'y', 20), [t.x - 0.05, top + 0.005, t.z - 0.12]), placed(cylinder(0.03, 0.02, 'y', 16), [t.x - 0.05, tankFuelLevel(t).floor + 0.012, t.z - 0.12])]);
-  const legs: THREE.BufferGeometry[] = [placed(box(t.w + 0.02, 0.01, t.d + 0.02), [t.x, t.y - t.h / 2 - 0.005, t.z])];
+  // a hair below the tank: faces that lie on one another flicker
+  const legs: THREE.BufferGeometry[] = [placed(box(t.w + 0.02, 0.01, t.d + 0.02), [t.x, t.y - t.h / 2 - 0.0055, t.z])];
   const bottom = t.y - t.h / 2 - 0.01;
   for (const sx of [1, -1]) for (const sz of [1, -1]) legs.push(placed(box(0.03, bottom - floorY, 0.03), [t.x + sx * (t.w / 2 - 0.015), (bottom + floorY) / 2, t.z + sz * (t.d / 2 - 0.015)]));
   return { shell: hollow(outer, inner), cap, pump, frame: merge(legs) };
@@ -301,6 +303,7 @@ export function shaftGuardGeometry(zc: number, bed: { top: number }): THREE.Buff
     const a = Math.PI * (i / 16);
     pts.push(v3(0.12 * Math.cos(a), 0.12 * Math.sin(a), zc));
   }
-  const hoop = [v3(0.12, bed.top, zc), ...pts, v3(-0.12, bed.top, zc)];
+  const foot = bed.top + 0.0005;
+  const hoop = [v3(0.12, foot, zc), ...pts, v3(-0.12, foot, zc)];
   return merge([-0.09, 0.09].map((dz) => sweepRod(hoop.map((p) => v3(p.x, p.y, p.z + dz)), 0.006, 60, 8)));
 }

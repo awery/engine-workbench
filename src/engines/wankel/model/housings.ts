@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { circleHole, cylinder, extrude, merge, placed, rodBetween, roundedRect, subtract, union, v3 } from '../../../core/geom';
+import { circleHole, cylinder, extrude, merge, placed, rodBetween, roundedRect, subtract, trim, union, v3 } from '../../../core/geom';
 import { DEG } from '../../../core/mathx';
 import { hullOfCircles } from '../../shared/loop';
 import { block, latheZ, polygon } from '../../shared/solids';
@@ -25,6 +25,12 @@ export const END = INNER + SIDE;
 const OUT = 0.032;
 /** thickness of the steel sheet that forms the running surface */
 const LINER = 0.002;
+/**
+ * What is left between two parts that touch. Faces that lie exactly on one another flicker where a
+ * section shows them: the filling of the cut lies on the far side of the part that is cut, and the
+ * face of the next part would be in the very same place.
+ */
+export const CLEAR = 0.00015;
 /** flat foot of the housings, on which the oil pan is bolted */
 export const FOOT = { x: 0.1, y: -0.152 };
 
@@ -167,7 +173,7 @@ export function plugPoint(kind: PlugKind, d: number, rotor: number): THREE.Vecto
  * Everything beyond the line that parts the side of a rotor housing that is
  * always heated, by the combustion and the exhaust, from the side that only
  * ever sees fresh air. The two halves are drawn as two pieces, so that each can
- * show its own temperature.
+ * show its own temperature. There is no wall between them: together they are one closed solid.
  */
 const HOT_DIR: P2 = [Math.sin(136 * DEG), Math.cos(136 * DEG)];
 const beyond = (hot: boolean): THREE.BufferGeometry => {
@@ -181,12 +187,12 @@ export interface Halves {
   hot: THREE.BufferGeometry;
   cool: THREE.BufferGeometry;
 }
-const halves = (g: THREE.BufferGeometry): Halves => ({ hot: subtract(g, beyond(false)), cool: subtract(g, beyond(true)) });
+const halves = (g: THREE.BufferGeometry): Halves => ({ hot: trim(g, beyond(false)), cool: trim(g, beyond(true)) });
 
 /** One rotor housing: an aluminium casting round the bore, with the flange of its exhaust port. */
 export function rotorHousingGeometry(rotor: number): Halves {
   const zc = ROTOR_Z[rotor];
-  const body = slice(zc - WIDTH / 2, zc + WIDTH / 2, [hole(boreOutline(LINER))], true);
+  const body = slice(zc - WIDTH / 2 + CLEAR, zc + WIDTH / 2 - CLEAR, [hole(boreOutline(LINER + CLEAR))], true);
   const e = EXHAUST_OUT;
   const flange = bar(roundedRect(WIDTH - 0.002, 0.052, 0.008), e.at, e.n, 0.012, e.flange, zc);
   const port = bar(roundedRect(EXHAUST_PORT.width, e.height, 0.005), e.at, e.n, -0.01, 0.07, zc);
@@ -205,7 +211,7 @@ export function linerGeometry(rotor: number): Halves {
   const zc = ROTOR_Z[rotor];
   const s = polygon(boreOutline(LINER));
   s.holes.push(hole(boreOutline(0)));
-  const ring = extrude(s, WIDTH, 0, 4).translate(0, 0, zc - WIDTH / 2);
+  const ring = extrude(s, WIDTH - 2 * CLEAR, 0, 4).translate(0, 0, zc - WIDTH / 2 + CLEAR);
   const e = EXHAUST_OUT;
   const port = bar(roundedRect(EXHAUST_PORT.width, e.height, 0.005), e.at, e.n, -0.01, 0.02, zc);
   return halves(subtract(ring, port, ...(['leading', 'trailing'] as const).map((k) => rodBetween(plugPoint(k, -0.006, rotor), plugPoint(k, 0.006, rotor), k === 'leading' ? 0.0055 : 0.003, 16))));
@@ -217,16 +223,17 @@ const SHAFT_HOLE = { mid: 0.053, end: 0.0365 };
 /** A cast-iron side housing: 'front', 'mid' or 'rear'. */
 export function sideHousingGeometry(which: 'front' | 'mid' | 'rear'): THREE.BufferGeometry {
   const centre = circleHole(0, 0, which === 'mid' ? SHAFT_HOLE.mid : SHAFT_HOLE.end);
-  let body: THREE.BufferGeometry;
-  if (which === 'mid') body = slice(-MID, MID, [centre], true);
-  else {
-    const parts = [slice(INNER, PASSAGE_END, [centre], true), slice(PASSAGE_END, END, [centre], false)];
-    body = merge(which === 'front' ? parts : [slice(-PASSAGE_END, -INNER, [centre], true), slice(-END, -PASSAGE_END, [centre], false)]);
-  }
+  const body = which === 'mid' ? slice(-MID, MID, [centre], true) : which === 'front' ? slice(INNER, END, [centre], false) : slice(-END, -INNER, [centre], false);
   const mine = which === 'mid' ? [1, 2] : which === 'front' ? [0] : [3];
   const z = which === 'mid' ? 0 : INTAKES[mine[0]].z;
   const flange = bar(roundedRect(which === 'mid' ? 0.049 : 0.043, 0.06, 0.006), INTAKE_OUT.at, INTAKE_OUT.n, 0.05, INTAKE_OUT.flange, z);
-  return subtract(union(body, flange), ...mine.flatMap(intakeCutters));
+  const cutters = mine.flatMap(intakeCutters);
+  // the passages go right through the middle housing, and end inside the outer ones
+  if (which !== 'mid') {
+    const from = INNER - 0.002;
+    cutters.push(merge(PASSAGES.map((p) => extrude(polygon(passage(p.from, p.to)), PASSAGE_END - from, 0, 4).translate(0, 0, which === 'front' ? from : -PASSAGE_END))));
+  }
+  return subtract(union(body, flange), ...cutters);
 }
 
 /** The long bolts that hold the stack together. */
@@ -235,7 +242,7 @@ export function tensionBoltsGeometry(): THREE.BufferGeometry {
   for (const a of BOLTS) {
     const [x, y] = point(a, BOLT_OFF);
     parts.push(rodBetween(v3(x, y, -END - 0.002), v3(x, y, END + 0.004), 0.0046, 10));
-    parts.push(placed(cylinder(0.0085, 0.008, 'z', 6), [x, y, -END - 0.004]));
+    parts.push(placed(cylinder(0.0085, 0.008, 'z', 6), [x, y, -END - 0.004 - CLEAR]));
   }
   return merge(parts);
 }

@@ -159,7 +159,8 @@ export function runnerGeometry(): { piston: THREE.BufferGeometry; rings: THREE.B
     32,
   );
   const crosshead = merge([
-    cylinder(C.pinR, 2 * C.pinHalf, 'z', 36).translate(0, pin, 0),
+    // its ends stand a hair out of the shoes: level with them, they would flicker
+    cylinder(C.pinR, 2 * C.pinHalf + 0.003, 'z', 36).translate(0, pin, 0),
     box(2 * C.blockX, C.blockTop + C.pinR, 2 * C.blockZ).translate(0, pin + (C.blockTop - C.pinR) / 2, 0),
     cylinder(0.2, C.foot - C.blockTop - 0.0003, 'y', 28).translate(0, pin + (C.foot + C.blockTop) / 2, 0),
   ]);

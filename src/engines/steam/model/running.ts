@@ -427,7 +427,9 @@ export function motionBracketGeometry(side: number): THREE.BufferGeometry {
 /** Bearings of the weighshaft on the frames. */
 export function weighshaftBearingsGeometry(): THREE.BufferGeometry {
   const w = WEIGHSHAFT;
-  return merge([1, -1].flatMap((s) => [eyeX(0.072, 0.0405, s > 0 ? 0.6 : -0.68, s > 0 ? 0.68 : -0.6, w.y, w.z), block(s > 0 ? FRAME.x0 : -FRAME.x1, s > 0 ? FRAME.x1 : -FRAME.x0, 1.4, w.y - 0.05, w.z - 0.075, w.z + 0.075)]));
+  // a hair thinner than the frame plates they are let into: sides level with one another flicker
+  const [x0, x1] = [FRAME.x0 + 0.001, FRAME.x1 - 0.001];
+  return merge([1, -1].flatMap((s) => [eyeX(0.072, 0.0405, s > 0 ? 0.6 : -0.68, s > 0 ? 0.68 : -0.6, w.y, w.z), block(s > 0 ? x0 : -x1, s > 0 ? x1 : -x0, 1.4, w.y - 0.05, w.z - 0.075, w.z + 0.075)]));
 }
 
 /** Slide bars of the inside engine and the plate between the frames they are fixed to. */

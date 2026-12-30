@@ -214,7 +214,8 @@ export function plenumGeometry(): THREE.BufferGeometry {
   const h = PLENUM.y1 - PLENUM.y0;
   const outer = placed(box(PLENUM.x * 2, h, PLENUM.len), [0, PLENUM.y0 + h / 2, PLENUM.zMid]);
   const inner = placed(box(PLENUM.x * 2 - 0.008, h - 0.008, PLENUM.len - 0.008), [0, PLENUM.y0 + h / 2, PLENUM.zMid]);
-  const riser = placed(cylinder(0.024, 0.03, 'y', 24), [0, PLENUM.y0, PLENUM.riserZ]);
+  // the hole ends inside the wall of the riser that stands in it: level with the riser's bore the two would flicker
+  const riser = placed(cylinder(0.0278, 0.03, 'y', 24), [0, PLENUM.y0, PLENUM.riserZ]);
   return subtract(outer, inner, riser);
 }
 

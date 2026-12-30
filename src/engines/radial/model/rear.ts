@@ -194,22 +194,24 @@ export function impellerGeometry(): THREE.BufferGeometry {
   const vane = extrude(s, t, 0, 4).applyMatrix4(m);
   const n = 16;
   for (let i = 0; i < n; i++) vanes.push(vane.clone().rotateZ((i / n) * Math.PI * 2));
+  // the sleeve comes through its pinion and stands a hair proud of it: level with it the two would flicker
+  const sleeveEnd = IMP_DRIVE.zB - IMP_DRIVE.width / 2 - 0.0002;
   const sleeve = latheZ(
     [
       [eye + 0.002, 0.0335],
       [eye + 0.002, 0.038],
-      [IMP_DRIVE.zB - IMP_DRIVE.width / 2, 0.038],
-      [IMP_DRIVE.zB - IMP_DRIVE.width / 2, 0.0335],
+      [sleeveEnd, 0.038],
+      [sleeveEnd, 0.0335],
     ],
     40,
   );
   return merge([hub, ...vanes, sleeve]);
 }
 
-/** The pinion on the impeller's sleeve. */
+/** The pinion on the impeller's sleeve, its bore a hair inside the sleeve's wall. */
 export function impellerPinionGeometry(): THREE.BufferGeometry {
   const d = IMP_DRIVE;
-  return gear(d.pinionTeeth, (d.module * d.pinionTeeth) / 2, d.width, 0.0335).translate(0, 0, d.zB);
+  return gear(d.pinionTeeth, (d.module * d.pinionTeeth) / 2, d.width, 0.0378).translate(0, 0, d.zB);
 }
 
 /** The large gear on the crankshaft's tail. */
@@ -289,12 +291,14 @@ export const PIPE = { outer: PORT.intakeR + 0.0025, inner: PORT.intakeR };
 export function intakePipesGeometry(): THREE.BufferGeometry {
   const local = intakePipeLocal();
   const pipe = sweepPipe(local, PIPE.outer, PIPE.inner, 48, 22);
+  // a hair past the end of the pipe: level with it the two would flicker
+  const nutEnd = local[0].x - 0.0002;
   const nut = latheX(
     [
-      [BLOWER.neckEnd + 0.0005, PIPE.outer + 0.0002],
+      [nutEnd, PIPE.outer + 0.0002],
       [BLOWER.neckEnd + 0.022, PIPE.outer + 0.0002],
       [BLOWER.neckEnd + 0.022, PIPE.outer + 0.003],
-      [BLOWER.neckEnd + 0.0005, PIPE.outer + 0.005],
+      [nutEnd, PIPE.outer + 0.005],
     ],
     6,
   ).translate(0, 0, BLOWER.outletZ);
@@ -325,18 +329,19 @@ export const CARB = {
 /** Float chamber's fuel: a unit-height block standing on y = 0. */
 export const BOWL_FUEL = { floor: CARB.bowl.y0 + 0.004, fullHeight: CARB.bowl.y1 - CARB.bowl.y0 - 0.014 };
 
-function venturiBore(): THREE.BufferGeometry {
+/** The way through the carburettor; `grow` widens it all along. */
+function venturiBore(grow = 0): THREE.BufferGeometry {
   const c = CARB;
   // lathe about X turned onto Y: [x, r] with x the height
   return latheX(
     [
       [c.top + 0.01, 0],
-      [c.top + 0.01, c.boreR],
-      [c.throttleY - 0.012, c.boreR],
-      [c.venturiY + 0.012, c.throatR + 0.004],
-      [c.venturiY, c.throatR],
-      [c.venturiY - 0.016, c.throatR + 0.006],
-      [c.bottom - 0.01, c.boreR + 0.003],
+      [c.top + 0.01, c.boreR + grow],
+      [c.throttleY - 0.012, c.boreR + grow],
+      [c.venturiY + 0.012, c.throatR + 0.004 + grow],
+      [c.venturiY, c.throatR + grow],
+      [c.venturiY - 0.016, c.throatR + 0.006 + grow],
+      [c.bottom - 0.01, c.boreR + 0.003 + grow],
       [c.bottom - 0.01, 0],
     ],
     32,
@@ -355,7 +360,8 @@ export function carburettorGeometry(): { body: THREE.BufferGeometry; flanges: TH
   // the automatic mixture control's capsule on the right, and the throttle shaft's bosses
   const amc = merge([placed(cylinder(0.02, 0.026, 'x', 20), [-c.w / 2 - 0.013, c.top - 0.03, c.z]), placed(cylinder(0.006, 0.012, 'x', 10), [-c.w / 2 - 0.03, c.top - 0.03, c.z])]);
   const shaftBosses = [1, -1].map((s) => placed(cylinder(0.0075, 0.012, 'x', 14), [s * (c.w / 2 + 0.005), c.throttleY, c.z]));
-  const flange = (y: number) => subtract(placed(box(c.w + 0.014, 0.007, c.d + 0.014), [0, y, c.z]), venturiBore());
+  // the flanges overlap the body: their bore is a hair wider, for walls level with one another flicker
+  const flange = (y: number) => subtract(placed(box(c.w + 0.014, 0.007, c.d + 0.014), [0, y, c.z]), venturiBore(0.0002));
   return { body: merge([body, amc, ...shaftBosses]), flanges: merge([flange(c.top - 0.0035), flange(c.bottom + 0.0035)]) };
 }
 

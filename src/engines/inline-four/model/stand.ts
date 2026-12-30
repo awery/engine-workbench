@@ -66,11 +66,12 @@ export function clutchFrameGeometry(): { frame: THREE.BufferGeometry; quill: THR
   for (const s of [1, -1]) parts.push(placed(box(f.r - 0.024, 0.026, 0.01), [(s * (f.r + 0.024)) / 2, 0, zb]));
   parts.push(placed(box(0.024, 0.1 - 0.024, 0.01), [0, -(0.1 + 0.024) / 2, zb]));
   parts.push(placed(box(0.024, f.r - 0.14, 0.01), [0, -(f.r + 0.14) / 2, zb]));
-  parts.push(sweepPipe([v3(0, 0, zb + 0.005), v3(0, 0, zb - 0.005)], 0.032, 0.0135, 1, 28));
+  // the guide tube is pressed into this ring and comes through it a hair proud: level faces flicker
+  parts.push(sweepPipe([v3(0, 0, zb + 0.005), v3(0, 0, zb - 0.005)], 0.032, 0.0193, 1, 28));
   // the pivot's bracket, and the stop for the cable's outer sheath
   parts.push(placed(box(0.08, 0.014, FORK.z + 0.006 - (zb + 0.005)), [0, FORK.y, (FORK.z + 0.006 + zb + 0.005) / 2]));
   parts.push(placed(box(0.024, 0.045, 0.016), [0, -0.1525, zb - 0.013]));
-  const quill = sweepPipe([v3(0, 0, zb - 0.005), v3(0, 0, CLUTCH.releaseZ + 0.004)], 0.0195, 0.0135, 1, 28);
+  const quill = sweepPipe([v3(0, 0, zb - 0.0052), v3(0, 0, CLUTCH.releaseZ + 0.004)], 0.0195, 0.0135, 1, 28);
   return { frame: merge(parts), quill };
 }
 
@@ -94,7 +95,8 @@ export function forkGeometry(): THREE.BufferGeometry {
 export function clutchCableGeometry(): THREE.BufferGeometry {
   const tip = v3(FORK.x, FORK.y, FORK.z).add(ARM_TIP);
   const stop = v3(0, tip.y, BAR_Z - 0.021);
-  const wire = rodBetween(tip, stop, 0.0015, 6);
+  // the wire ends a hair inside the sheath, not level with the back of the stop
+  const wire = rodBetween(tip, v3(0, stop.y, stop.z - 0.0003), 0.0015, 6);
   const sheath = sweepRod([stop, v3(0, tip.y - 0.004, stop.z - 0.04), v3(0.07, -0.17, -0.43), v3(0.22, -0.25, -0.49), v3(BED.x - 0.02, BED.top + 0.004, -0.52)], 0.004, 50, 8);
   return merge([wire, sheath]);
 }

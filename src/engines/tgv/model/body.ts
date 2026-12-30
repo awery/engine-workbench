@@ -425,8 +425,9 @@ export function bulkheadsGeometry(): THREE.BufferGeometry {
     loopAt(z, 0.065)
       .filter((p) => p.y > l.FLOOR.y1 + 0.01)
       .forEach((p, i) => (i ? s.lineTo(p.x, p.y) : s.moveTo(p.x, p.y)));
-    s.lineTo(-1.25, l.FLOOR.y1 + 0.005);
-    s.lineTo(1.25, l.FLOOR.y1 + 0.005);
+    // a hair below the underside of the duct that goes through it: faces level with one another flicker
+    s.lineTo(-1.25, l.FLOOR.y1 + 0.0035);
+    s.lineTo(1.25, l.FLOOR.y1 + 0.0035);
     s.closePath();
     // a doorway along the left side
     const hole = new THREE.Path();

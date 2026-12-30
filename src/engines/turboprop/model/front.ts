@@ -90,10 +90,12 @@ export function gearTrainGeometry(): Record<'sun1' | 'planet1' | 'ring1' | 'carr
       [RGB.stage1Z + g1.width / 2 + 0.002, orbit1 + 0.016],
       [RGB.stage1Z + g1.width / 2 + 0.012, orbit1 + 0.016],
       [RGB.stage1Z + g1.width / 2 + 0.012, 0.035],
-      [RGB.stage2Z - g2.width / 2, 0.035],
-      [RGB.stage2Z - g2.width / 2, 0.022],
+      // a hair short of the second sun: faces that touch flicker in a section
+      [RGB.stage2Z - g2.width / 2 - 0.0002, 0.035],
+      [RGB.stage2Z - g2.width / 2 - 0.0002, 0.022],
     ]),
-    pins(orbit1, RGB.stage1Z + 0.006, g1.width + 0.012),
+    // the pins end a hair inside the plate: faces level with one another flicker
+    pins(orbit1, RGB.stage1Z + 0.00585, g1.width + 0.0117),
   ]);
   const carrier2 = merge([
     latheZ([
@@ -103,8 +105,9 @@ export function gearTrainGeometry(): Record<'sun1' | 'planet1' | 'ring1' | 'carr
       [RGB.stage2Z + g2.width / 2 + 0.03, 0.05],
       [PROP.flangeZ, 0.05],
       [PROP.flangeZ, 0.1],
-      [PROP.flangeZ + 0.014, 0.1],
-      [PROP.flangeZ + 0.014, 0.03],
+      // and here of the hub
+      [PROP.flangeZ + 0.0138, 0.1],
+      [PROP.flangeZ + 0.0138, 0.03],
     ]),
     pins(orbit2, RGB.stage2Z + 0.008, g2.width + 0.014),
   ]);
@@ -169,7 +172,8 @@ export function overspeedGovernorGeometry(): THREE.BufferGeometry {
 
 /** The reversing lever and the carbon block that rides on the beta ring and tells the beta valve where the blades are. */
 export function betaLinkageGeometry(): THREE.BufferGeometry {
-  return merge([rodBetween(v3(0, 0.26, GOVERNOR.z + 0.05), v3(0, 0.2, 0.7), 0.005, 8), rodBetween(v3(0, 0.2, 0.7), v3(0, 0.138, PROP.flangeZ + 0.004), 0.005, 8), placed(box(0.02, 0.016, 0.016), [0, 0.13, PROP.flangeZ + 0.004])]);
+  // the block stands a hair out of the ring when the blades are feathered: faces level with one another flicker
+  return merge([rodBetween(v3(0, 0.26, GOVERNOR.z + 0.05), v3(0, 0.2, 0.7), 0.005, 8), rodBetween(v3(0, 0.2, 0.7), v3(0, 0.138, PROP.flangeZ + 0.004), 0.005, 8), placed(box(0.02, 0.016, 0.016), [0, 0.13, PROP.flangeZ + 0.0043])]);
 }
 
 // ───────────────────────────── propeller ─────────────────────────────

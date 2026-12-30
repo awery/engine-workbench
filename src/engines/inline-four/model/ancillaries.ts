@@ -23,10 +23,12 @@ export const THERMOSTAT_OUTLET = v3(-0.125, 0.33, 0.25);
 export function waterPumpGeometry(): { body: THREE.BufferGeometry; housing: THREE.BufferGeometry } {
   const w = WATER_PUMP;
   const zc = (w.z0 + w.z1) / 2;
+  // let into the block a hair: its back would flicker where it is level with the back of the timing cover
+  const z0 = w.z0 - 0.0002;
   const body = merge([
-    placed(cylinder(w.r, w.z1 - w.z0, 'z', 36), [w.x, w.y, zc]),
+    placed(cylinder(w.r, w.z1 - z0, 'z', 36), [w.x, w.y, (z0 + w.z1) / 2]),
     // the volute's foot on the block
-    placed(box(0.044, 0.05, 0.016), [-0.078, w.y - 0.012, w.z0 + 0.008]),
+    placed(box(0.044, 0.05, 0.016), [-0.078, w.y - 0.012, z0 + 0.008]),
     // nose that carries the pulley bearing
     placed(cylinder(0.018, 0.014, 'z', 20), [w.x, w.y, w.z1 + 0.005]),
     sweepPipe([v3(w.x - 0.024, w.y - 0.024, zc), PUMP_INLET], 0.019, 0.015, 1, 18),

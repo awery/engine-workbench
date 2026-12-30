@@ -273,7 +273,9 @@ export const GEARS: GearSpec[] = [
 
 export function gearGeometry(spec: GearSpec): THREE.BufferGeometry {
   const bore = spec.radius * 0.3;
-  const g = gear(spec.teeth, spec.radius, 0.012, bore);
+  // the idlers are a hair thinner than the gears they run between: level faces flicker where the teeth overlap
+  const half = spec.id.startsWith('idler') ? 0.0058 : 0.006;
+  const g = gear(spec.teeth, spec.radius, 2 * half, bore);
   // hub collars either side, so the gear does not look like a washer
   const collar = (z0: number, z1: number) =>
     latheX(
@@ -285,7 +287,7 @@ export function gearGeometry(spec: GearSpec): THREE.BufferGeometry {
       ],
       20,
     ).rotateY(-Math.PI / 2);
-  return merge([g, collar(0.006, 0.01), collar(-0.01, -0.006)]);
+  return merge([g, collar(half, 0.01), collar(-0.01, -half)]);
 }
 
 /** Large ring gear behind the propeller: the starter drives the engine through it. */

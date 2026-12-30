@@ -27,6 +27,8 @@ const SHOWN_HZ = 0.7;
 /** A height above the rail, and a place along the train or across it, as the offset of a section plane in the world. */
 const up = (y: number) => +(l.RAIL_Y + y * l.SCALE).toFixed(4);
 const at = (d: number) => +(d * l.SCALE).toFixed(4);
+/** The cut from nose to tail: a hair beside the middle, where the racks have a wall. A cut that runs along a face flickers. */
+const MIDDLE = 0.0003;
 
 const LIT = new THREE.Color(0xffa826);
 const LIT_DIODE = new THREE.Color(0x4ad0ff);
@@ -50,7 +52,7 @@ export class TgvView implements EngineView {
       description: 'The near side taken away behind the cab: racks of thyristors and diodes over each bogie, the transformer in the middle, and the motors hanging between the wheels. Follow the light from the wire to the motors.',
       planes: [
         { normal: [1, 0, 0], offset: 0 },
-        { normal: [0, 0, 1], offset: at(l.CAB.back + 0.1) },
+        { normal: [0, 0, 1], offset: at(l.CAB.back + 0.102) },
       ],
       wedge: true,
       range: [at(-1.3), at(1.42)],
@@ -60,7 +62,7 @@ export class TgvView implements EngineView {
       id: 'long',
       label: 'Long section',
       description: 'Cut in half from nose to tail. The heavy things sit low and in the middle, between two light bogies.',
-      planes: [{ normal: [1, 0, 0], offset: 0 }],
+      planes: [{ normal: [1, 0, 0], offset: MIDDLE }],
       cutInternals: true,
       cutFixtures: true,
       range: [at(-1.3), at(1.42)],
@@ -78,7 +80,7 @@ export class TgvView implements EngineView {
       id: 'transformer',
       label: 'Transformer',
       description: 'The tank opened: an iron core with two limbs, and on each of them the winding of the wire outside and the thick one of the motors inside. Violet is alternating current, which swings on the spot; that is all it has to do to carry six thousand kilowatts.',
-      planes: [{ normal: [1, 0, 0], offset: 0 }],
+      planes: [{ normal: [1, 0, 0], offset: MIDDLE }],
       cutInternals: true,
       range: [at(-0.95), at(1.0)],
       camera: { position: [1.35, 0.32, 0.25], target: [0, -0.12, 0.02] },
@@ -112,7 +114,7 @@ export class TgvView implements EngineView {
       id: 'cab',
       label: 'Cab',
       description: 'The driver sits in the middle, in front of a desk with a handwheel, behind a nose that is there to be hit.',
-      planes: [{ normal: [1, 0, 0], offset: at(0.32) }],
+      planes: [{ normal: [1, 0, 0], offset: at(0.322) }],
       range: [at(-1.0), at(1.42)],
       camera: { position: [1.12, 0.4, -1.7], target: [0, -0.04, -1.42] },
     },

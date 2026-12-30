@@ -541,7 +541,8 @@ export function valvesGeometry(): { stop: G; stopWheel: G; throttle: G } {
   const throttle = merge([
     new THREE.SphereGeometry(0.235, 36, 24).scale(1, 1.15, 1).translate(0, T.y + 0.02, T.z),
     cylinder(0.14, 0.3, 'z', 32).translate(0, T.y, T.z + 0.18),
-    cylinder(0.24, 0.045, 'z', 36).translate(0, T.y, T.z + 0.2725),
+    // its flange a hair wider than the one of the chest it is let into: rims level with one another flicker
+    cylinder(0.241, 0.045, 'z', 36).translate(0, T.y, T.z + 0.2725),
     cylinder(0.13, 0.22, 'y', 32).translate(0, T.y + 0.24, T.z),
     bonnet(0, T.y, T.z - 0.19, 'z'),
   ]);
@@ -562,12 +563,14 @@ export const bypassPath = (k: number): THREE.Vector3[] => {
   const z = CHEST.z[k] - 0.1;
   const x = LAGGING.r + 0.1;
   const start = [v3(0.13, THROTTLE.y + 0.3, THROTTLE.z), v3(0.55, THROTTLE.y + 0.28, THROTTLE.z + 0.02), v3(0.95, 4.86, THROTTLE.z + 0.35), v3(x, 4.72, -0.4)];
-  return [...start, v3(x, 4.7, 0.4), v3(x, 4.7, z - 0.16), v3(x - 0.03, 4.7, z - 0.03), v3(x - 0.16, 4.7, z), v3(CHEST.inside[k], 4.7, z)];
+  // it ends a hair inside the chest, not level with the wall
+  return [...start, v3(x, 4.7, 0.4), v3(x, 4.7, z - 0.16), v3(x - 0.03, 4.7, z - 0.03), v3(x - 0.16, 4.7, z), v3(CHEST.inside[k] - 0.001, 4.7, z)];
 };
 export function bypassGeometry(): { pipes: G; valve: G } {
   const x = LAGGING.r + 0.1;
   return {
-    pipes: merge([sweepRod(bypassPath(2), 0.028, 90, 12), sweepRod(bypassPath(1), 0.0275, 70, 12)]),
+    // as far as the MP chest there is one pipe for both: the thinner branch begins inside it, where it turns off
+    pipes: merge([sweepRod(bypassPath(2), 0.028, 90, 12), sweepRod(bypassPath(1).slice(5), 0.022, 24, 12)]),
     valve: merge([new THREE.SphereGeometry(0.062, 20, 14).translate(x, 4.7, 0.15), cylinder(0.02, 0.2, 'x', 12).translate(x + 0.12, 4.7, 0.15), wheelGeometry(0.08, 0.009).rotateY(Math.PI / 2).translate(x + 0.22, 4.7, 0.15)]),
   };
 }

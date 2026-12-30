@@ -223,7 +223,9 @@ export function tankGeometry(): { shell: THREE.BufferGeometry; feet: THREE.Buffe
   const shell = extrude(roundedRect(t.w, t.d, 0.07), t.h, 0.012, 8)
     .rotateX(-Math.PI / 2)
     .translate(t.x, t.y0, t.z);
-  const feet = merge([-1, 1].map((s) => placed(box(t.w - 0.1, t.y0 - FLOOR_Y, 0.1), [t.x, (t.y0 + FLOOR_Y) / 2, t.z + s * 0.32])));
+  // a hair below the tank: faces that lie on one another flicker
+  const high = t.y0 - FLOOR_Y - 0.0005;
+  const feet = merge([-1, 1].map((s) => placed(box(t.w - 0.1, high, 0.1), [t.x, FLOOR_Y + high / 2, t.z + s * 0.32])));
   const cap = merge([placed(cylinder(0.05, 0.03, 'y', 20), [t.x - 0.12, t.y0 + t.h + 0.012, t.z - 0.25]), placed(cylinder(0.06, 0.012, 'y', 10), [t.x - 0.12, t.y0 + t.h + 0.03, t.z - 0.25])]);
   // the boost pump stands in the fuel at the outlet
   const pump = merge([placed(cylinder(0.045, 0.16, 'y', 18), [t.x + t.w / 2 - 0.09, t.y0 + 0.1, t.z + 0.3]), placed(cylinder(0.014, 0.1, 'x', 10), [t.x + t.w / 2 - 0.02, t.y0 + 0.1, t.z + 0.3])]);

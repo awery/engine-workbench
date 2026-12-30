@@ -79,6 +79,24 @@ const HATCH_CHUNK = /* glsl */ `
   }
 `;
 
+/**
+ * Where two parts touch, the far side of the one that is cut and the near side of the next lie in
+ * the same place, and rounding alone would decide, pixel by pixel, whether the section or the next
+ * part is seen: the hatching would blink with every movement of the camera. So while a cut is
+ * active, whatever faces away leans a hair toward the eye, and the section wins. The hair is about
+ * 0.15 mm, within limits: enough for the depth buffer to tell the two apart, and too little for the
+ * far side of a thin sheet to come through its near side.
+ *
+ * It cannot settle everything. Two faces that lie on one another and look the same way have to be
+ * kept a hair apart by the model, and a section plane must not run along a face.
+ */
+const LEAN_CHUNK = /* glsl */ `
+  #include <project_vertex>
+  if (uCutFill > 0.5 && dot(transformedNormal, mvPosition.xyz) > 0.0) {
+    gl_Position.z -= clamp(6e-6 / (gl_Position.w * gl_Position.w), 4e-7, 1e-6) * gl_Position.w;
+  }
+`;
+
 export class MaterialKit {
   private made: { dispose(): void }[] = [];
 
@@ -129,6 +147,7 @@ export class MaterialKit {
       shader.uniforms.uCutColor = cutColor;
       shader.uniforms.uCutFill = fill;
       shader.uniforms.uCutHatch = this.cutaway.hatch;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uCutFill;').replace('#include <project_vertex>', LEAN_CHUNK);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nuniform vec3 uCutColor;\nuniform float uCutFill;\n${HATCH_GLSL}`)
         .replace('#include <clipping_planes_fragment>', HATCH_CHUNK);

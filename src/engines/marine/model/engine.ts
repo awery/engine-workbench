@@ -376,10 +376,13 @@ export function coverGeometry(): THREE.BufferGeometry {
 }
 
 /** The long studs that hold each cover down on its liner against two hundred bar. */
-export function studsGeometry(): THREE.BufferGeometry {
+export function studsGeometry(cyl = 0): THREE.BufferGeometry {
   const y0 = Y.blockTop + 0.0003;
   const y1 = Y.coverTop + 0.07;
-  return merge(studCircle((x, z) => merge([cylinder(0.028, y1 - y0, 'y', 10).translate(x, (y0 + y1) / 2, z), cylinder(0.052, 0.05, 'y', 6).translate(x, Y.coverTop + 0.0253, z)])));
+  const stud = merge([cylinder(0.028, y1 - y0, 'y', 10).translate(0, (y0 + y1) / 2, 0), cylinder(0.052, 0.05, 'y', 6).translate(0, Y.coverTop + 0.0253, 0)]);
+  // where two covers meet, the nuts of the one run into those of the other: turned a little at every second cylinder, no flats lie level
+  if (cyl % 2) stud.rotateY(Math.PI / 6);
+  return merge(studCircle((x, z) => stud.clone().translate(x, 0, z)));
 }
 
 /** A fuel valve: a spring-loaded needle that lifts when the pump's pressure arrives. */

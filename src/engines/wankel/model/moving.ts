@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { box, circleHole, cylinder, extrude, gear, merge, placed, rodBetween, sweepPipe, v3 } from '../../../core/geom';
+import { box, circleHole, cylinder, extrude, gear, merge, placed, rodBetween, subtract, sweepPipe, v3 } from '../../../core/geom';
 import { DEG } from '../../../core/mathx';
 import { ChainLoop, linkGeometry } from '../../shared/loop';
 import { latheZ, polygon } from '../../shared/solids';
-import { CORNER, ECC, FLANKS, FLANK_C, FLANK_R, type P2, RECESS, R_GEN, TIP, WIDTH, flankRadius } from '../params';
+import { CORNER, ECC, FLANKS, type P2, RECESS, R_GEN, TIP, WIDTH, flankRadius } from '../params';
 import { COVER, END, FOOT, ROTOR_Z } from './housings';
 
 /**
@@ -165,38 +165,28 @@ const SLOT_FLOOR = 0.0935;
 /** A point of the rotor: `r` out in direction `a` (rad, clockwise from the first corner), `l` to the side of it, further round. */
 const at = (a: number, r: number, l = 0): P2 => [r * Math.sin(a) + l * Math.cos(a), r * Math.cos(a) - l * Math.sin(a)];
 
-/** The rotor's outline with a slot at each corner for its seal; `recess` cuts the tub in each flank down to its floor. */
-function outline(recess: boolean): THREE.Shape {
+/** The rotor's outline with a slot at each corner for its seal. */
+function outline(): THREE.Shape {
   const pts: P2[] = [];
   const n = 36;
   // where the slot meets the flank
   const edge = Math.asin(SLOT / CORNER);
-  const lip = Math.atan2(RECESS.half, Math.sqrt(FLANK_R * FLANK_R - RECESS.half * RECESS.half) - FLANK_C);
-  const foot = Math.atan2(RECESS.half, RECESS.floor);
   for (let k = 0; k < FLANKS; k++) {
     const corner = k * 120 * DEG;
     const mid = corner + 60 * DEG;
     pts.push(at(corner, SLOT_FLOOR, -SLOT), at(corner, SLOT_FLOOR, SLOT));
     const g0 = -60 * DEG + edge;
-    const arc = (from: number, to: number, count: number) => {
-      for (let i = 0; i <= count; i++) {
-        const g = from + ((to - from) * i) / count;
-        pts.push(at(mid + g, flankRadius(g)));
-      }
-    };
-    if (!recess) arc(g0, -g0, n);
-    else {
-      arc(g0, -lip, 8);
-      pts.push(at(mid - foot, Math.hypot(RECESS.half, RECESS.floor)), at(mid + foot, Math.hypot(RECESS.half, RECESS.floor)));
-      arc(lip, -g0, 8);
+    for (let i = 0; i <= n; i++) {
+      const g = g0 - (2 * g0 * i) / n;
+      pts.push(at(mid + g, flankRadius(g)));
     }
   }
   return polygon(pts);
 }
 
 /** The hollows in the rotor, three to a flank: the engine's oil is thrown about in them and carries off the heat. */
-function hollows(): THREE.Path[] {
-  const out: THREE.Path[] = [];
+function hollows(): P2[][] {
+  const out: P2[][] = [];
   const inner = 0.052;
   for (let k = 0; k < FLANKS; k++) {
     const mid = (60 + 120 * k) * DEG;
@@ -213,42 +203,42 @@ function hollows(): THREE.Path[] {
         pts.push(at(mid + g, wall));
       }
       for (let i = 10; i >= 0; i--) pts.push(at(mid + (a + ((b - a) * i) / 10) * DEG, inner));
-      const h = new THREE.Path();
-      pts.forEach(([x, y], i) => (i ? h.lineTo(x, y) : h.moveTo(x, y)));
-      h.closePath();
-      out.push(h);
+      out.push(pts);
     }
   }
   return out;
 }
 
-/** The rotor: cast iron, hollow, with a tub in each flank. */
+/** The tub in flank `k`, seen along the shaft, and open to the outside. */
+function tub(k: number): P2[] {
+  const mid = (60 + 120 * k) * DEG;
+  const { half, floor } = RECESS;
+  return [at(mid, floor, -half), at(mid, floor, half), at(mid, 0.12, half), at(mid, 0.12, -half)];
+}
+
+/**
+ * The rotor: cast iron, hollow, with a tub in each flank. It is cut from one piece: built up in
+ * layers, it would have faces inside the metal, which flicker in a section.
+ */
 export function rotorGeometry(side: number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  /** a layer of it between two planes; the gear is on the side where z is positive */
-  const layer = (z0: number, z1: number, recess: boolean, hole: number, hollow: boolean) => {
-    const s = outline(recess);
-    s.holes.push(circleHole(0, 0, hole));
-    if (hollow) s.holes.push(...hollows());
-    parts.push(extrude(s, z1 - z0, 0, 28).translate(0, 0, side > 0 ? z0 : -z1));
-  };
-  const hub = (z0: number, z1: number, r: number) => {
+  /** a prism between two planes; the gear is on the side where z is positive */
+  const prism = (s: THREE.Shape, z0: number, z1: number) => extrude(s, z1 - z0, 0, 28).translate(0, 0, side > 0 ? z0 : -z1);
+  const disc = (r: number): THREE.Shape => {
     const s = new THREE.Shape();
-    s.absarc(0, 0, 0.0535, 0, 2 * Math.PI, false);
-    s.holes.push(circleHole(0, 0, r));
-    parts.push(extrude(s, z1 - z0, 0, 28).translate(0, 0, side > 0 ? z0 : -z1));
+    s.absarc(0, 0, r, 0, 2 * Math.PI, false);
+    return s;
   };
-  const w = RECESS.width / 2;
   const face = 0.033;
-  layer(-HALF, -face, false, 0.0585, false);
-  layer(-face, -w, false, BEARING, true);
-  layer(-w, 0.0195, true, BEARING, true);
-  layer(0.0195, w, true, 0.0496, true);
-  layer(w, face, false, 0.0496, true);
-  layer(face, HALF, false, 0.0585, false);
-  hub(-HALF, -face, BEARING);
-  hub(face, HALF, 0.0496);
-  return merge(parts);
+  const past = HALF + 0.002;
+  const body = outline();
+  body.holes.push(circleHole(0, 0, BEARING));
+  const pocket = prism(disc(0.0496), 0.0195, past);
+  const inside = [...hollows().map((p) => prism(polygon(p), -face, face)), ...[0, 1, 2].map((k) => prism(polygon(tub(k)), -RECESS.width / 2, RECESS.width / 2)), pocket];
+  // a groove round the hub on either face, just deep enough to open into the hollows
+  const ring = disc(0.0585);
+  ring.holes.push(circleHole(0, 0, 0.0535));
+  const deep = face - 0.0003;
+  return subtract(prism(body, -HALF, HALF), merge(inside), merge([prism(ring, deep, past), prism(ring, -past, -deep)]));
 }
 
 /** The bearing the rotor turns in on its lobe. */
@@ -265,14 +255,16 @@ export function apexSealGeometry(k: number, cut = 1): THREE.BufferGeometry {
     pts.push(at(a, R_GEN + (TIP - 0.00005) * Math.sin(b), TIP * Math.cos(b)));
   }
   pts.push(at(a, R_GEN, TIP), at(a, SLOT_FLOOR + 0.0012, TIP));
-  const len = 2 * (WIDTH / 2 - 0.0002);
+  // a hair shorter than from side seal to side seal: level with their faces it would flicker
+  const len = 2 * (WIDTH / 2 - 0.00035);
   return extrude(polygon(pts), len * cut, 0, 4).translate(0, 0, -len / 2);
 }
 
 /** What seals the rotor's two faces against the side housings: a thin strip along each flank, a button at each corner, and two rings that keep the oil inside. */
 export function sideSealsGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const z0 = HALF - 0.0008;
+  // on the rotor's face, not in it: what is sunk in the metal shows through where the rotor is cut
+  const z0 = HALF + 0.0001;
   const z1 = WIDTH / 2 - 0.0002;
   for (const s of [1, -1]) {
     const put = (g: THREE.BufferGeometry) => parts.push(g.translate(0, 0, s > 0 ? z0 : -z1));

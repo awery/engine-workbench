@@ -80,7 +80,8 @@ export const TURBO = { x: -0.178, y: 0.158, zT: -0.012, zC: 0.074 };
 export function inletHosePath(): THREE.Vector3[] {
   const b = AIRBOX;
   const xb = (b.x0 + b.x1) / 2;
-  return [v3(xb, b.y0 + 0.004, 0.2), v3(xb, 0.27, 0.2), v3(xb + 0.01, 0.215, 0.205), v3(-0.205, 0.17, 0.19), v3(TURBO.x, TURBO.y, 0.16), v3(TURBO.x, TURBO.y, TURBO.zC + 0.04)];
+  // its end stands a hair proud of the air box's floor: level with it, the two would flicker
+  return [v3(xb, b.y0 + 0.0045, 0.2), v3(xb, 0.27, 0.2), v3(xb + 0.01, 0.215, 0.205), v3(-0.205, 0.17, 0.19), v3(TURBO.x, TURBO.y, 0.16), v3(TURBO.x, TURBO.y, TURBO.zC + 0.04)];
 }
 
 /** The hose, with the air-flow meter in its upper, straight part. */

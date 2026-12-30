@@ -261,6 +261,8 @@ export function spinnerStripeGeometry(): THREE.BufferGeometry {
 }
 
 export function fanDiscGeometry(): THREE.BufferGeometry {
+  // a hair wider than the bore of the shaft that ends in it: walls level with one another flicker
+  const bore = LP_SHAFT.bore + 0.0005;
   const parts = [
     latheZ([
       [FAN.zLE + 0.02, FAN.rHubLE],
@@ -269,8 +271,8 @@ export function fanDiscGeometry(): THREE.BufferGeometry {
       [FAN.z - 0.02, 0.2],
       [FAN.z - 0.02, 0.09],
       [LP_SHAFT.z0 - 0.04, 0.075],
-      [LP_SHAFT.z0 - 0.04, LP_SHAFT.bore],
-      [FAN.z + 0.02, LP_SHAFT.bore],
+      [LP_SHAFT.z0 - 0.04, bore],
+      [FAN.z + 0.02, bore],
       [FAN.z + 0.02, 0.2],
       [FAN.zLE, 0.26],
     ]),
@@ -645,11 +647,11 @@ export const CASCADES = { z0: 0.17, length: 0.36, rInner: 0.815, rOuter: 0.865, 
 export function cascadeGeometry(): THREE.BufferGeometry {
   const c = CASCADES;
   const parts: THREE.BufferGeometry[] = [];
-  // the frames, axial and round
+  // the frames, axial and round; the axial ones end a hair inside the rings: faces level with one another flicker
   for (let i = 0; i < c.boxes; i++) {
     const a = (i / c.boxes) * TAU;
     const mid = polar((c.rInner + c.rOuter) / 2, a, c.z0 - c.length / 2);
-    parts.push(placed(box(0.012, c.rOuter - c.rInner, c.length), [mid.x, mid.y, mid.z], [0, 0, a - Math.PI / 2]));
+    parts.push(placed(box(0.012, c.rOuter - c.rInner, c.length - 0.001), [mid.x, mid.y, mid.z], [0, 0, a - Math.PI / 2]));
   }
   parts.push(ring(c.z0, c.z0 - 0.02, c.rInner, c.rOuter + 0.012, 96));
   parts.push(ring(c.z0 - c.length + 0.02, c.z0 - c.length, c.rInner, c.rOuter, 96));
@@ -1102,7 +1104,8 @@ export function thrustFrameGeometry(): { frame: THREE.BufferGeometry; flexures: 
     rodBetween(v3(0, f.y, f.z1), v3(0, f.y, f.z1 + 0.35), 0.022, 12),
     placed(cylinder(0.05, 0.07, 'z', 24), [0, f.y, f.z1 + 0.18]),
     placed(box(0.12, f.ceiling - f.y + 0.05, 0.1), [0, (f.ceiling + f.y) / 2 + 0.02, f.z1 + 0.4]),
-    placed(box(2 * f.x + 0.16, 0.12, 0.12), [0, f.ceiling + 0.06, f.z1 + 0.4]),
+    // it ends a hair inside the girders, and above their underside: faces level with one another flicker
+    placed(box(2 * f.x + 0.159, 0.12, 0.12), [0, f.ceiling + 0.0605, f.z1 + 0.4]),
   ]);
   // the girders of the cell's roof structure that it all hangs from
   const ceiling = merge([1, -1].map((s) => placed(box(0.16, 0.22, 3.4), [s * f.x, f.ceiling + 0.11, -0.1])));

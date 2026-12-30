@@ -250,7 +250,8 @@ export function studsGeometry(): THREE.BufferGeometry {
   for (const sy of [-1, 1]) {
     for (const sz of [-1, 1]) {
       parts.push(cylinder(STUD.r, x1 - x0, 'x', 10).translate((x0 + x1) / 2, sy * STUD.at, sz * STUD.at));
-      parts.push(cylinder(0.022, 0.018, 'x', 6).translate(L.HEAD.x1 + 0.0092, sy * STUD.at, sz * STUD.at));
+      // the nuts sink a hair into the head: they stand in the walls of the cover, and undersides level with one another flicker
+      parts.push(cylinder(0.022, 0.018, 'x', 6).translate(L.HEAD.x1 + 0.0084, sy * STUD.at, sz * STUD.at));
     }
   }
   return merge(parts);
@@ -334,7 +335,8 @@ export function injectorGeometry(): THREE.BufferGeometry {
 /** One injection pump: a plunger in a barrel, standing on the deck over its cam. */
 export function pumpGeometry(): THREE.BufferGeometry {
   const P = L.PUMP;
-  const x0 = L.FRAME.deck1 + 0.0002;
+  // a hair into the deck: its foot runs under the collar of the jacket, and must not lie level with it
+  const x0 = L.FRAME.deck1 - 0.0006;
   return latheX(
     [
       [x0, 0],
@@ -438,7 +440,8 @@ export function turboCasingGeometry(): { turbine: THREE.BufferGeometry; nozzles:
     [c0 - 0.02, T.turbineR + 0.004],
     [T.nozzle - 0.005, T.turbineR + 0.004],
   ]);
-  const opening = cylinder(T.stackR - 0.012, 0.3, 'y', 28).translate(0, T.casingR, T.stackZ);
+  // a hair wider than the bore of the stack that stands in it: walls level with one another flicker
+  const opening = cylinder(T.stackR - 0.011, 0.3, 'y', 28).translate(0, T.casingR, T.stackZ);
   const turbine = up(subtract(body, opening));
   // the ring of fixed blades that turns the gas onto the wheel
   const vanes: THREE.BufferGeometry[] = [];
@@ -549,7 +552,8 @@ export function intercoolerGeometry(): { casing: THREE.BufferGeometry; core: THR
 /** The governor: a hydraulic speed regulator in a box of its own, driven from the gear train. */
 export function governorGeometry(): { body: THREE.BufferGeometry; links: THREE.BufferGeometry } {
   const G = L.GOVERNOR;
-  const body = merge([box(G.w, G.h, G.d).translate(G.x, G.y, G.z), cylinder(0.05, 0.07, 'y', 20).translate(G.x, G.y + G.h / 2 + 0.035, G.z), cylinder(0.04, 0.05, 'z', 16).translate(G.x, G.y - 0.06, G.z - G.d / 2 - 0.025)]);
+  // its drive ends a hair inside the box, not level with the cover it comes through
+  const body = merge([box(G.w, G.h, G.d).translate(G.x, G.y, G.z), cylinder(0.05, 0.07, 'y', 20).translate(G.x, G.y + G.h / 2 + 0.035, G.z), cylinder(0.04, 0.051, 'z', 16).translate(G.x, G.y - 0.06, G.z - G.d / 2 - 0.0245)]);
   // the linkage from the governor's output arm to the two rack shafts
   const out = v3(G.x - G.w / 2 - 0.02, G.y + 0.08, G.z);
   const links: THREE.BufferGeometry[] = [rodBetween(v3(G.x - G.w / 2, out.y, out.z), out, 0.009, 8)];

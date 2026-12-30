@@ -105,8 +105,9 @@ export class MarineView implements EngineView {
       description:
         'The aft end of the exhaust side opened up. Exhaust leaves the upper receiver through the turbine and goes up to the funnel. On the same shaft the compressor draws air through the filter and sends it down through the cooler; underneath, the two auxiliary blowers stand in the mouth of the scavenge air receiver.',
       planes: [
-        { normal: [-1, 0, 0], offset: d(1.65) },
-        { normal: [0, 0, -1], offset: d(2.6) },
+        // a hair outside the walls of the bedplate and the frame box: a cut that runs along a face flickers
+        { normal: [-1, 0, 0], offset: d(1.652) },
+        { normal: [0, 0, -1], offset: d(2.602) },
       ],
       wedge: true,
       range: [d(1.2), d(2.2)],

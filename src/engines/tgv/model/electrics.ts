@@ -88,7 +88,8 @@ export function pantoBaseGeometry(): THREE.BufferGeometry {
 }
 /** Lower arm, from its foot along +z. */
 export const pantoLowerGeometry = (): THREE.BufferGeometry =>
-  merge([cylinder(0.032, 0.44, 'x', 18), rodBetween(v3(0, 0, 0), v3(0, 0, P.lower), 0.036, 18), cylinder(0.028, 0.2, 'x', 16).translate(0, 0, P.lower), rodBetween(v3(0.07, -0.05, 0.03), v3(0.05, -0.05, P.lower - 0.02), 0.011, 8)]);
+  // the shaft at its foot stands a hair out of the brackets on either side
+  merge([cylinder(0.032, 0.443, 'x', 18), rodBetween(v3(0, 0, 0), v3(0, 0, P.lower), 0.036, 18), cylinder(0.028, 0.2, 'x', 16).translate(0, 0, P.lower), rodBetween(v3(0.07, -0.05, 0.03), v3(0.05, -0.05, P.lower - 0.02), 0.011, 8)]);
 /** Upper arm: a light fork from the knee along +z to the pan. */
 export const pantoUpperGeometry = (): THREE.BufferGeometry =>
   merge([

@@ -539,10 +539,10 @@ export function clutchCoverGeometry(): THREE.BufferGeometry {
       [c.coverZ0, c.coverR + 0.008],
       [c.coverZ0 - 0.004, c.coverR + 0.008],
       [c.coverZ0 - 0.004, c.coverR + 0.002],
-      [c.coverZ1 + 0.004, c.coverR - 0.006],
-      [c.coverZ1 + 0.004, 0.07],
-      [c.coverZ1, 0.07],
       [c.coverZ1, c.coverR - 0.002],
+      [c.coverZ1, 0.07],
+      [c.coverZ1 + 0.004, 0.07],
+      [c.coverZ1 + 0.004, c.coverR - 0.006],
     ],
     56,
   ).rotateY(-Math.PI / 2);

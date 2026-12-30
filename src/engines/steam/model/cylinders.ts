@@ -69,8 +69,9 @@ export function insideCylinderGeometry(): THREE.BufferGeometry {
     const e = onIncline(INSIDE.s - end * 0.404);
     return sweepRod([v3(vx - 0.02, VALVE_Y, INSIDE_Z + end * 0.3602), v3(vx - 0.14, VALVE_Y + 0.02, INSIDE_Z + end * 0.366), v3(0.2, e.y, e.z), v3(0.08, e.y, e.z)], 0.0225, 14, 14);
   };
+  // the barrel ends inside its flanges: with ends level the union turns bits of the face over, and they flicker against the covers
   const body = union(
-    tilt(cylinder(rOut, 2 * c.half, 'z', 48)),
+    tilt(cylinder(rOut, 2 * c.half - 0.03, 'z', 48)),
     tilt(cylinder(rOut + 0.024, 0.036, 'z', 48).translate(0, 0, -c.half + 0.018)),
     tilt(cylinder(rOut + 0.024, 0.036, 'z', 48).translate(0, 0, c.half - 0.018)),
     cylinder(chestOut - 0.004, 2 * c.chest, 'z', 40).translate(vx, VALVE_Y, INSIDE_Z),
@@ -214,13 +215,15 @@ export function pistonGeometry(reach: number): { piston: THREE.BufferGeometry; r
     ],
     48,
   );
+  // a hair proud of the piston, and short of the back of the sleeve they run in: faces level with one another flicker
+  const ro = c.r - 0.0012;
   const ring = (z: number) =>
     latheZ(
       [
         [z - 0.007, r - 0.004],
         [z + 0.007, r - 0.004],
-        [z + 0.007, c.r - 0.0004],
-        [z - 0.007, c.r - 0.0004],
+        [z + 0.007, ro],
+        [z - 0.007, ro],
         [z - 0.007, r - 0.004],
       ],
       48,

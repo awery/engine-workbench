@@ -5,7 +5,7 @@ import { beltRound } from '../../shared/loop';
 import { block, latheY } from '../../shared/solids';
 import * as cell from '../../shared/testCell';
 import * as tm from '../../shared/turboModel';
-import { END, EXHAUST_OUT, INTAKES, INTAKE_OUT, type PlugKind, ROTOR_Z, bar, exhaustPoint, intakePoint, oilNozzle, plugCap } from './housings';
+import { CLEAR, END, EXHAUST_OUT, INTAKES, INTAKE_OUT, type PlugKind, ROTOR_Z, bar, exhaustPoint, intakePoint, oilNozzle, plugCap } from './housings';
 import { FLYWHEEL, PULLEY } from './moving';
 
 /**
@@ -154,7 +154,8 @@ export const INTERCOOLER = { z: 0.7, t: 0.05, x: 0.26, y0: -0.13, y1: -0.02, tan
 export function inletHosePath(): THREE.Vector3[] {
   const b = AIRBOX;
   const x = (b.x0 + b.x1) / 2;
-  return [v3(x, b.y0 + 0.004, b.outZ), v3(x, 0.1, b.outZ), v3(x + 0.012, 0.035, 0.205), v3(-0.315, -0.03, 0.2), v3(TURBO.x, TURBO.y, 0.15), v3(TURBO.x, TURBO.y, TURBO.zC + 0.04)];
+  // its end stands a hair proud of the air box's floor: level with it, the two would flicker
+  return [v3(x, b.y0 + 0.0045, b.outZ), v3(x, 0.1, b.outZ), v3(x + 0.012, 0.035, 0.205), v3(-0.315, -0.03, 0.2), v3(TURBO.x, TURBO.y, 0.15), v3(TURBO.x, TURBO.y, TURBO.zC + 0.04)];
 }
 export function inletHoseGeometry(): { hose: THREE.BufferGeometry; meter: THREE.BufferGeometry } {
   const p = inletHosePath();
@@ -323,7 +324,7 @@ export function rearPlateGeometry(): THREE.BufferGeometry {
   const disc = placed(cylinder(p.r - 0.025, p.z1 - p.z0, 'z', 64), [0, 0, (p.z0 + p.z1) / 2]);
   const ear = placed(cylinder(0.046, p.z1 - p.z0, 'z', 32), [s.x, s.y, (p.z0 + p.z1) / 2]);
   const arm = placed(box(0.14, 0.085, p.z1 - p.z0), [0.115 * Math.cos(s.dir), 0.115 * Math.sin(s.dir), (p.z0 + p.z1) / 2], [0, 0, s.dir]);
-  const spacers = [70, 160, 250, 340].map((a) => rodBetween(v3(0.1 * Math.sin(a * DEG), 0.1 * Math.cos(a * DEG), -END), v3(0.1 * Math.sin(a * DEG), 0.1 * Math.cos(a * DEG), p.z1 + 0.002), 0.008, 12));
+  const spacers = [70, 160, 250, 340].map((a) => rodBetween(v3(0.1 * Math.sin(a * DEG), 0.1 * Math.cos(a * DEG), -END - 2 * CLEAR), v3(0.1 * Math.sin(a * DEG), 0.1 * Math.cos(a * DEG), p.z1 + 0.002), 0.008, 12));
   return subtract(union(disc, arm, ear, merge(spacers)), placed(cylinder(0.058, 0.04, 'z', 40), [0, 0, p.z0]), placed(cylinder(0.0165, 0.04, 'z', 24), [s.x, s.y, p.z0]));
 }
 
@@ -334,8 +335,9 @@ export const COILS = { x: 0.178, y: -0.1, h: 0.05 };
 const coilZ = (kind: PlugKind, rotor: number): number => ROTOR_Z[rotor] + (kind === 'leading' ? -0.022 : 0.022);
 export function coilsGeometry(): { bodies: THREE.BufferGeometry; rail: THREE.BufferGeometry } {
   const c = COILS;
+  const y = c.y + CLEAR;
   const bodies = ([0, 1] as const).flatMap((r) =>
-    (['leading', 'trailing'] as const).flatMap((k) => [placed(box(0.036, c.h, 0.034), [c.x, c.y, coilZ(k, r)]), placed(cylinder(0.008, 0.018, 'y', 14), [c.x, c.y + c.h / 2 + 0.008, coilZ(k, r)])]),
+    (['leading', 'trailing'] as const).flatMap((k) => [placed(box(0.036, c.h, 0.034), [c.x, y, coilZ(k, r)]), placed(cylinder(0.008, 0.018, 'y', 14), [c.x, y + c.h / 2 + 0.008, coilZ(k, r)])]),
   );
   const rail = merge([placed(box(0.05, 0.005, 0.22), [c.x, c.y - c.h / 2 - 0.0025, 0]), ...[-0.1, 0.1].map((z) => rodBetween(v3(0.1, -0.13, z), v3(c.x - 0.01, c.y - c.h / 2 - 0.004, z), 0.006, 8))]);
   return { bodies: merge(bodies), rail };

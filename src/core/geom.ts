@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ADDITION, Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
+import { ADDITION, Brush, Evaluator, HOLLOW_SUBTRACTION, SUBTRACTION } from 'three-bvh-csg';
 
 /**
  * Geometry helpers for building engine parts procedurally.
@@ -433,6 +433,14 @@ export function subtract(base: THREE.BufferGeometry, ...cutters: THREE.BufferGeo
     a = brush(r.geometry);
   }
   return a.geometry;
+}
+
+/**
+ * The surface of `base` outside the cutter, left open where the cutter went through it. For a solid
+ * drawn in two pieces: walls where the pieces meet would lie on one another, and flicker in a section.
+ */
+export function trim(base: THREE.BufferGeometry, cutter: THREE.BufferGeometry): THREE.BufferGeometry {
+  return evaluator.evaluate(brush(base), brush(cutter), HOLLOW_SUBTRACTION).geometry;
 }
 
 /** The union of several solids as one clean, closed surface. */

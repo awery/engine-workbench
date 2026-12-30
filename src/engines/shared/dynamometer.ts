@@ -100,7 +100,8 @@ export function dynoCradleGeometry(d: Dyno, bed: Bed): THREE.BufferGeometry {
 /** The load cell between the torque arm and the bed: the one place the engine's torque is felt, and so where it is measured. */
 export function loadCellGeometry(d: Dyno, bed: Bed): { link: THREE.BufferGeometry; cell: THREE.BufferGeometry } {
   const zc = middle(d);
-  const link = merge([rodBetween(v3(d.arm, -0.02, zc), v3(d.arm, bed.top + 0.012, zc), 0.007, 8), placed(box(0.09, 0.012, 0.09), [d.arm, bed.top + 0.006, zc]), placed(box(d.arm - bed.x + 0.06, 0.02, 0.06), [(d.arm + bed.x) / 2, bed.top - 0.01, zc])]);
+  // the plate under the cell ends a hair below the top of the rail: level with it, the two would flicker
+  const link = merge([rodBetween(v3(d.arm, -0.02, zc), v3(d.arm, bed.top + 0.012, zc), 0.007, 8), placed(box(0.09, 0.012, 0.09), [d.arm, bed.top + 0.006, zc]), placed(box(d.arm - bed.x + 0.06, 0.02, 0.06), [(d.arm + bed.x) / 2, bed.top - 0.0103, zc])]);
   const cell = placed(box(0.05, 0.07, 0.03), [d.arm, (bed.top - 0.02) / 2, zc]);
   return { link, cell };
 }

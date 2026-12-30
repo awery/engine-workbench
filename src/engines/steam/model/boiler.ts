@@ -279,7 +279,8 @@ export function foundationGeometry(): THREE.BufferGeometry {
   inner.lineTo(w, d.y - h);
   inner.closePath();
   sleeve.holes.push(inner);
-  return merge([plateY(outer, F.ringY, F.ringY + 0.07), plateZ(sleeve, b1 - 0.014, z1 + 0.01)]);
+  // its underside a hair above the edge of the wrapper it reaches into: level with it, it would flicker
+  return merge([plateY(outer, F.ringY + 0.001, F.ringY + 0.07), plateZ(sleeve, b1 - 0.014, z1 + 0.01)]);
 }
 
 /** Stays: copper bolts through the water legs, and long steel ones from the crown to the wrapper. */
@@ -311,11 +312,11 @@ export function staysGeometry(): { side: THREE.BufferGeometry; crown: THREE.Buff
       const y1 = Y + Math.sqrt((B.rBack - 0.012) ** 2 - x * x);
       crown.push(cylinder(0.013, y1 - y0, 'y', 7).translate(x, (y0 + y1) / 2, z));
     }
-  // and lengthwise at the back, between the two back plates
+  // and lengthwise at the back, between the two back plates, ending inside both like the others
   for (let y = 1.68; y < 3.2; y += 0.16)
     for (let x = -0.7; x <= 0.71; x += 0.14) {
       if (Math.abs(x) < 0.29 && Math.abs(y - F.door.y) < 0.24) continue;
-      side.push(cylinder(0.011, F.shell[1] - F.box[1], 'z', 7).translate(x, y, (F.shell[1] + F.box[1]) / 2));
+      side.push(cylinder(0.011, F.shell[1] - F.box[1] - 0.004, 'z', 7).translate(x, y, (F.shell[1] + F.box[1]) / 2 - 0.008));
     }
   return { side: merge(side), crown: merge(crown) };
 }
@@ -549,14 +550,15 @@ export function chimneyGeometry(): { throat: THREE.BufferGeometry; outer: THREE.
     [za, zb].map((z) =>
       upright(
         [
-          [b.choke - 0.16, 0.245],
+          // the two bell mouths stand side by side, a hair apart
+          [b.choke - 0.16, 0.2395],
           [b.choke - 0.08, 0.212],
           [b.choke, b.rChoke + 0.008],
           [top - 0.004, 0.228],
           [top - 0.004, 0.22],
           [b.choke, b.rChoke],
           [b.choke - 0.08, 0.204],
-          [b.choke - 0.16, 0.237],
+          [b.choke - 0.16, 0.2315],
         ],
         40,
       ).translate(0, 0, z),

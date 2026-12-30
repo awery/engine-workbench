@@ -34,6 +34,23 @@ function check(name: string, make: () => THREE.BufferGeometry, watertight = fals
   return g;
 }
 
+/** Area of the faces of `a` (m²) that lie on faces of `b` turned the other way, to within 10 µm. Taken triangle by triangle, by their middles. */
+function facesTouching(a: THREE.BufferGeometry, b: THREE.BufferGeometry): number {
+  const triangles = (g: THREE.BufferGeometry) => {
+    const p = (g.index ? g.toNonIndexed() : g).getAttribute('position');
+    return Array.from({ length: p.count / 3 }, (_, i) => {
+      const t = new THREE.Triangle(...([0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, 3 * i + k)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]));
+      return { t, n: t.getNormal(new THREE.Vector3()), middle: t.getMidpoint(new THREE.Vector3()), area: t.getArea() };
+    }).filter((x) => x.area > 1e-10);
+  };
+  const others = triangles(b);
+  let area = 0;
+  for (const x of triangles(a)) {
+    if (others.some((y) => x.n.dot(y.n) < -0.9999 && Math.abs(y.n.dot(x.middle) - y.n.dot(y.t.a)) < 1e-5 && y.t.containsPoint(x.middle))) area += x.area;
+  }
+  return area;
+}
+
 describe('rotary engine model geometry', () => {
   it('leaves a chamber the volume the simulation computes, at every angle', () => {
     expect((V_CLEAR + V_DISP) / V_CLEAR).toBeCloseTo(9, 6);
@@ -129,6 +146,33 @@ describe('rotary engine model geometry', () => {
     check('oil pump', () => p.body);
     check('oil pump wheel', () => p.wheel);
     expect(mov.COVER_ROOM).toBeGreaterThan(0.001);
+  });
+
+  it('leaves no two faces lying on one another, which would flicker in a section', () => {
+    const h = hsg.rotorHousingGeometry(0);
+    const l = hsg.linerGeometry(0);
+    const front = hsg.sideHousingGeometry('front');
+    const mid = hsg.sideHousingGeometry('mid');
+    const rear = hsg.sideHousingGeometry('rear');
+    const rotor = mov.rotorGeometry(1);
+    const coils = anc.coilsGeometry();
+    const parts = { hot: h.hot, cool: h.cool, linerHot: l.hot, linerCool: l.cool, front, mid, rear, rotor, seals: mov.sideSealsGeometry(), coils: coils.bodies, rail: coils.rail };
+    const pairs: [keyof typeof parts, keyof typeof parts][] = [
+      ...(['hot', 'cool', 'linerHot', 'linerCool'] as const).flatMap((a) => [[a, 'front'], [a, 'mid']] as [typeof a, 'front' | 'mid'][]),
+      ['hot', 'cool'],
+      ['linerHot', 'linerCool'],
+      ['hot', 'linerHot'],
+      ['cool', 'linerCool'],
+      ['front', 'front'],
+      ['rear', 'rear'],
+      ['rotor', 'rotor'],
+      ['rotor', 'seals'],
+      ['coils', 'rail'],
+    ];
+    for (const [a, b] of pairs) expect(facesTouching(parts[a], parts[b]), `${a} on ${b}`).toBeLessThan(1e-7);
+    // the measure itself: two blocks side by side share a face
+    const block = new THREE.BoxGeometry(1, 1, 1);
+    expect(facesTouching(block, block.clone().translate(1, 0, 0))).toBeCloseTo(1, 6);
   });
 
   it('lets the gears mesh as they roll round each other', () => {

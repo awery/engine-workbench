@@ -395,7 +395,8 @@ export function transitionGeometry(): THREE.BufferGeometry {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  return merge([smooth(outward(g)), ring(FACE.z + 0.034, FACE.z + 0.002, FACE.r + 0.012, FACE.r + 0.05, 72)]);
+  // the flange ends a hair short of the duct it sits on: faces level with one another flicker
+  return merge([smooth(outward(g)), ring(FACE.z + 0.034, FACE.z + 0.0028, FACE.r + 0.012, FACE.r + 0.05, 72)]);
 }
 
 // ───────────────────────────── the gas path ─────────────────────────────
@@ -773,17 +774,19 @@ export function exhaustConeGeometry(): THREE.BufferGeometry {
 export function jetPipeGeometry(): { pipe: THREE.BufferGeometry; lining: THREE.BufferGeometry } {
   const z0 = REAR_FLANGE.z - 0.001;
   const z1 = PRIMARY.zHinge + 0.03;
+  // the tube begins a hair inside its flange, and lines it: faces level with one another flicker
+  const zTube = z0 - 0.0008;
   const parts = [
     latheZ(
       [
-        [z0, 0.612],
+        [zTube, 0.612],
         [z1, 0.612],
         [z1, 0.624],
-        [z0, 0.624],
+        [zTube, 0.624],
       ],
       108,
     ),
-    ring(z0, z0 - 0.014, 0.612, 0.655, 96),
+    ring(z0, z0 - 0.014, 0.613, 0.655, 96),
   ];
   for (const z of [-2.45, -2.85, -3.2]) parts.push(ring(z + 0.012, z - 0.012, 0.62, 0.634, 96));
   // the corrugated lining, held a finger's breadth inside the pipe

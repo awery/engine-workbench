@@ -260,7 +260,8 @@ export function radiatorGeometry(): { core: THREE.BufferGeometry; tanks: THREE.B
   const T = L.HEADER_TANK;
   const tw = w - 0.2;
   const tb = (grow: number) => box(tw + grow, T.y1 - T.y0 + grow, T.z1 - T.z0 + grow).translate(xc, (T.y0 + T.y1) / 2, (T.z0 + T.z1) / 2);
-  const header = merge([hollow(tb(0), tb(-2 * T.wall)), cylinder(0.045, 0.04, 'y', 18).translate(xc + 0.25, T.y1 + 0.0204, (T.z0 + T.z1) / 2), box(w + 0.121, 0.012, 0.1).translate(xc, T.y0 - 0.0065, zc)]);
+  // the plate under the tank stands a hair proud of the uprights that hold it: faces level with one another flicker
+  const header = merge([hollow(tb(0), tb(-2 * T.wall)), cylinder(0.045, 0.04, 'y', 18).translate(xc + 0.25, T.y1 + 0.0204, (T.z0 + T.z1) / 2), box(w + 0.1222, 0.012, 0.1012).translate(xc, T.y0 - 0.0065, zc)]);
   return { core: merge(tubes), tanks, stand: merge(stand), shroud, header };
 }
 

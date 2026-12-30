@@ -78,8 +78,9 @@ export function framesGeometry(): THREE.BufferGeometry {
   across(3.32, 0.8, 1.42);
   across(6.4, 0.76, 1.28);
   // over the leading axle: the plate that carries the rear end of the inside slide bars
+  // its foot is a hair narrower than the bar it sinks into: sides level with one another flicker
   const e = onIncline(INSIDE.s - BARS.to + 0.03, BARS.top - 0.02);
-  parts.push(block(-F.x0, F.x0, e.y - 0.005, 1.85, e.z - 0.014, e.z + 0.014), block(-0.1, 0.1, e.y - 0.012, e.y + 0.03, e.z - 0.05, e.z + 0.05));
+  parts.push(block(-F.x0, F.x0, e.y - 0.005, 1.85, e.z - 0.014, e.z + 0.014), block(-0.099, 0.099, e.y - 0.012, e.y + 0.03, e.z - 0.05, e.z + 0.05));
   for (const s of [1, -1]) parts.push(block(s > 0 ? F.x0 - 0.02 : -F.x0, s > 0 ? F.x0 : -F.x0 + 0.02, 1.3, 1.85, e.z - 0.06, e.z + 0.06));
   // drag box
   parts.push(block(-0.62, 0.62, 0.8, 1.26, 7.34, 7.42), block(-0.16, 0.16, 0.98, 1.12, 7.0, 7.42));
@@ -136,6 +137,8 @@ export function boardsGeometry(): { boards: THREE.BufferGeometry; splashers: THR
   const y = BOARD.y;
   const f = BOARD.front;
   const t = 0.014;
+  // a hair into the front sheet of the cab: the clothing of the firebox, which they run through, ends level with it
+  const back = CAB.front + 0.001;
   const parts: THREE.BufferGeometry[] = [];
   const splash: THREE.BufferGeometry[] = [];
   const line: [number, number][] = [];
@@ -153,13 +156,13 @@ export function boardsGeometry(): { boards: THREE.BufferGeometry; splashers: THR
     strip(-5.04, WEIGHSHAFT.z - 0.24);
     if (s > 0) {
       parts.push(block(...m(BOARD.x0, WEIGHSHAFT.reachX - 0.022), y - t, y, WEIGHSHAFT.z - 0.24, WEIGHSHAFT.z + 0.24));
-      strip(WEIGHSHAFT.z + 0.24, CAB.front);
-    } else strip(WEIGHSHAFT.z - 0.24, CAB.front);
+      strip(WEIGHSHAFT.z + 0.24, back);
+    } else strip(WEIGHSHAFT.z - 0.24, back);
     const edges = [-5.04, ...AXLES.flatMap((z) => [z - chord, z + chord]), 3.9];
     for (let i = 0; i + 1 < edges.length; i += 2) parts.push(block(...m(0.66, BOARD.x0), y - t, y, edges[i], edges[i + 1]));
     parts.push(plateX(ramp, ...m(0.66, BOARD.x1)));
     // the edge that hangs down along the outside
-    parts.push(block(...m(BOARD.x1 - 0.012, BOARD.x1), y - 0.09, y - t, -5.02, CAB.front));
+    parts.push(block(...m(BOARD.x1 - 0.012, BOARD.x1), y - 0.09, y - t, -5.02, back));
     for (const z of AXLES) {
       const r = 1.1;
       const h = y - 1.016;
@@ -182,7 +185,8 @@ export function boardsGeometry(): { boards: THREE.BufferGeometry; splashers: THR
       parts.push(block(...m(1.02, 1.035), y0, z < 0 ? f - t : 1.72, z - 0.16, z + 0.16));
     }
   }
-  parts.push(block(-1.25, 1.25, f - t, f, FRAME.front - 0.012, -5.46));
+  // over the edge of the buffer beam, a hair proud of it at the front and the ends
+  parts.push(block(-1.251, 1.251, f - t, f, FRAME.front - 0.013, -5.46));
   return { boards: merge(parts), splashers: merge(splash) };
 }
 
@@ -259,7 +263,8 @@ export function cabGeometry(): { sheets: THREE.BufferGeometry; roof: THREE.Buffe
   parts.push(subtract(face, plateZ(shellShape(0.0005, 1.0), front - 0.2, front + 0.2, 0, 30), look(1), look(-1)));
   const roof = subtract(plateZ(cabShape(-0.012, CAB.roof - 0.02), front - 0.03, 7.36, 0, 36), plateZ(cabShape(0.0, 1.0), front - 0.2, 7.6, 0, 36));
   const boards = [block(-side + 0.013, side - 0.013, floor - 0.04, floor, FIREBOX.shell[1] + 0.03, back)];
-  for (const s of [1, -1]) boards.push(block(s > 0 ? 0.62 : -side + 0.013, s > 0 ? side - 0.013 : -0.62, floor, floor + 0.44, 6.72, 7.16));
+  // the seats, let a hair into the floor: the driver's feet stand level with it
+  for (const s of [1, -1]) boards.push(block(s > 0 ? 0.62 : -side + 0.013, s > 0 ? side - 0.013 : -0.62, floor - 0.001, floor + 0.44, 6.72, 7.16));
   return { sheets: merge(parts), roof, floor: merge(boards) };
 }
 
@@ -291,7 +296,8 @@ export function backheadGeometry(): { brass: THREE.BufferGeometry; steel: THREE.
       block(REVERSER.x - 0.05, REVERSER.x + 0.05, CAB.floor, REVERSER.y - 0.09, REVERSER.z - 0.1, REVERSER.z + 0.1),
       cylinder(0.055, 0.5, 'z', 20).translate(REVERSER.x, REVERSER.y, REVERSER.z),
       block(BRAKE_HANDLE.x - 0.05, BRAKE_HANDLE.x + 0.05, BRAKE_HANDLE.y - 0.1, BRAKE_HANDLE.y - 0.02, z + 0.01, BRAKE_HANDLE.z + 0.05),
-      cylinder(0.02, 0.92, 'y', 12).translate(BRAKE_HANDLE.x, BRAKE_HANDLE.y - 0.5, BRAKE_HANDLE.z),
+      // its pipe ends inside the floor boards
+      cylinder(0.02, 0.9, 'y', 12).translate(BRAKE_HANDLE.x, BRAKE_HANDLE.y - 0.49, BRAKE_HANDLE.z),
       // shelf over the fire hole, and the slides of its doors
       block(-0.34, 0.34, FIREBOX.door.y + 0.225, FIREBOX.door.y + 0.245, z, z + 0.16),
       block(-0.46, 0.46, FIREBOX.door.y - 0.2, FIREBOX.door.y - 0.175, z, z + 0.05),

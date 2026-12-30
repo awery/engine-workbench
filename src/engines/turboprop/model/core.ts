@@ -65,7 +65,8 @@ export function inletCaseGeometry(): THREE.BufferGeometry {
     [INLET.zRear - 0.012, INLET.rScreen + 0.012],
     [INLET.zRear - 0.012, INLET.rHub],
   ]);
-  const bell = sheet([[INLET.zScreen1, INLET.rScreen + 0.012], ...BELLMOUTH.slice(1)], 0.006);
+  // a hair in front of the compressor casing, which carries on along the same line: faces level with one another flicker
+  const bell = sheet(offsetLine([[INLET.zScreen1, INLET.rScreen + 0.0115], ...BELLMOUTH.slice(1)], -0.0003), 0.006);
   const body = latheZ([[INLET.zRear, 0], ...CENTRE_BODY.slice().reverse().map(([z, r]) => [z, r - 0.0005] as ZR), [-0.53, 0.054], [-0.53, 0]], 48);
   return merge([rear, bell, body]);
 }
@@ -73,11 +74,12 @@ export function inletCaseGeometry(): THREE.BufferGeometry {
 /** The screen round the inlet, which keeps stones and birds out of the compressor. */
 export function screenGeometry(): { mesh: THREE.BufferGeometry; frame: THREE.BufferGeometry } {
   const r = INLET.rScreen;
+  // the mesh ends in the middle of the outer hoops, and the bars a hair inside them: faces level with one another flicker
   const mesh = latheZ([
-    [INLET.zRear, r],
-    [INLET.zScreen1, r],
-    [INLET.zScreen1, r + 0.0015],
-    [INLET.zRear, r + 0.0015],
+    [INLET.zRear + 0.004, r],
+    [INLET.zScreen1 - 0.004, r],
+    [INLET.zScreen1 - 0.004, r + 0.0015],
+    [INLET.zRear + 0.004, r + 0.0015],
   ]);
   const frame: THREE.BufferGeometry[] = [];
   for (const z of [INLET.zRear + 0.004, (INLET.zRear + INLET.zScreen1) / 2, INLET.zScreen1 - 0.004]) {
@@ -92,7 +94,7 @@ export function screenGeometry(): { mesh: THREE.BufferGeometry; frame: THREE.Buf
   }
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU;
-    frame.push(rodBetween(polar(r + 0.002, a, INLET.zRear), polar(r + 0.002, a, INLET.zScreen1), 0.003, 6));
+    frame.push(rodBetween(polar(r + 0.002, a, INLET.zRear + 0.0003), polar(r + 0.002, a, INLET.zScreen1 - 0.0003), 0.003, 6));
   }
   return { mesh, frame: merge(frame) };
 }
@@ -314,7 +316,8 @@ export function diffuserCoverGeometry(): THREE.BufferGeometry {
 // ───────────────────────────── gas generator case ─────────────────────────────
 
 export function ggCaseGeometry(): THREE.BufferGeometry {
-  const line: ZR[] = [...CASE_DOME, [CASE.z1, CASE.r]];
+  // it ends a hair inside the front wall: faces level with one another flicker
+  const line: ZR[] = [...CASE_DOME, [CASE.z1 - 0.0003, CASE.r]];
   const parts = [sheet(line, CASE.t, 96)];
   // flanges front and rear, and a belt where the engine mount ring clamps on
   parts.push(
@@ -365,7 +368,9 @@ export function flameTubeGeometry(): THREE.BufferGeometry {
   ring(-0.105, 0.145, 0.172, 0.008, 10, 0);
   const tube = subtract(shell, merge(cutters));
   const duct = latheZ([...exitArc(0), ...exitArc(EXIT.t).reverse()], 96);
-  const nose = latheZ([...noseArc(), [EXIT.zc + 0.001, EXIT.noseR + EXIT.noseRadius], [EXIT.zc + 0.001, EXIT.noseR - EXIT.noseRadius]], 96);
+  // the lip of the nose runs a hair inside the walls it joins: faces level with one another flicker
+  const lip = EXIT.noseRadius - 0.0003;
+  const nose = latheZ([...noseArc(), [EXIT.zc + 0.001, EXIT.noseR + lip], [EXIT.zc + 0.001, EXIT.noseR - lip]], 96);
   return merge([tube, duct, nose]);
 }
 
@@ -550,10 +555,11 @@ export { bladeRow };
 
 /** The thin dish that closes the front of the duct, where the gearbox bolts on. */
 export function rgbAdapterGeometry(): THREE.BufferGeometry {
+  // a hair smaller than the flange of the gearbox that it sits in: rims level with one another flicker
   return latheZ([
     [EXH.zFront + EXH.t, 0.08],
-    [EXH.zFront + EXH.t, 0.255],
-    [EXH.zFront + EXH.t + 0.012, 0.255],
+    [EXH.zFront + EXH.t, 0.2545],
+    [EXH.zFront + EXH.t + 0.012, 0.2545],
     [EXH.zFront + EXH.t + 0.012, 0.08],
   ]);
 }
