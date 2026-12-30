@@ -59,6 +59,38 @@ describe('turbofan model geometry', () => {
     for (const [k, b] of Object.entries(m.BEARINGS)) checkAll(`bearing ${k}`, m.bearingGeometry(b));
   });
 
+  it('keeps the hot end of the core inside its cowl', () => {
+    // the outline of the cowl as [z, r] to [z, r]: every facet round it repeats the same few lines
+    const cowl = m.coreCowlGeometry();
+    const flat = cowl.index ? cowl.toNonIndexed() : cowl;
+    const pos = flat.attributes.position;
+    const outline = new Map<string, [number, number, number, number]>();
+    for (let i = 0; i < pos.count; i++) {
+      const j = i % 3 === 2 ? i - 2 : i + 1;
+      const line = [i, j].flatMap((k) => [pos.getZ(k), Math.hypot(pos.getX(k), pos.getY(k))]) as [number, number, number, number];
+      if (Math.abs(line[0] - line[2]) > 1e-6) outline.set(line.map((v) => v.toFixed(5)).join(), line);
+    }
+    /** The inside and the outside radius of the cowl at a station. */
+    const walls = (z: number): [number, number] => {
+      const r = [...outline.values()].filter(([z0, , z1]) => (z0 - z) * (z1 - z) <= 0).map(([z0, r0, z1, r1]) => r0 + ((r1 - r0) * (z - z0)) / (z1 - z0));
+      return [Math.min(...r), Math.max(...r)];
+    };
+    for (let z = m.BYPASS_EXIT.z - 0.005; z > m.CORE_EXIT.z; z -= 0.01) {
+      const [inside, outside] = walls(z);
+      expect(outside - inside, `thickness of the cowl at ${z.toFixed(3)}`).toBeGreaterThan(0.004);
+      // behind the turbine case the cowl is itself the wall of the core stream
+      expect(inside - m.coreOuterR(z), `cowl and core stream at ${z.toFixed(3)}`).toBeGreaterThan(-0.0005);
+    }
+    for (const [name, g] of Object.entries({ casing: m.coreCasingGeometry(), 'rear struts': m.bladeRow(m.REAR_STRUTS), 'cooling ring': m.clearanceManifoldGeometry(), 'egt harness': m.egtProbesGeometry().harness })) {
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const z = p.getZ(i);
+        if (z > m.BYPASS_EXIT.z - 0.001) continue;
+        expect(walls(z)[0] - Math.hypot(p.getX(i), p.getY(i)), `${name} under the cowl at ${z.toFixed(3)}`).toBeGreaterThan(0.001);
+      }
+    }
+  });
+
   it('builds the casings and the nacelle', () => {
     check('core casing', m.coreCasingGeometry(), true);
     check('hpc ribs', m.hpcRibsGeometry());

@@ -260,10 +260,17 @@ export interface GearSpec {
 }
 
 const IDLER = { x: 0.04479, y: 0.03993 };
+/**
+ * The idler of the right magneto sits lower, on the other side of the line from the crank to that
+ * magneto: it meshes with both of them and stands clear of the cam gear, which the left idler
+ * alone drives. Meshing with the cam gear as well, it would close a ring of gears whose teeth do
+ * not come out even.
+ */
+const IDLER_R = { x: -0.05198, y: 0.02998 };
 export const GEARS: GearSpec[] = [
   { id: 'crank', teeth: 20, radius: 0.03, x: 0, y: 0 },
   { id: 'idlerL', teeth: 20, radius: 0.03, x: IDLER.x, y: IDLER.y, drivenBy: 'crank' },
-  { id: 'idlerR', teeth: 20, radius: 0.03, x: -IDLER.x, y: IDLER.y, drivenBy: 'crank' },
+  { id: 'idlerR', teeth: 20, radius: 0.03, x: IDLER_R.x, y: IDLER_R.y, drivenBy: 'crank' },
   { id: 'cam', teeth: 40, radius: 0.06, x: 0, y: CAM_Y, drivenBy: 'idlerL' },
   { id: 'magL', teeth: 20, radius: 0.03, x: IDLER.x + 0.052, y: IDLER.y + 0.03, drivenBy: 'idlerL' },
   { id: 'magR', teeth: 20, radius: 0.03, x: -IDLER.x - 0.052, y: IDLER.y + 0.03, drivenBy: 'idlerR' },
@@ -273,9 +280,7 @@ export const GEARS: GearSpec[] = [
 
 export function gearGeometry(spec: GearSpec): THREE.BufferGeometry {
   const bore = spec.radius * 0.3;
-  // the idlers are a hair thinner than the gears they run between: level faces flicker where the teeth overlap
-  const half = spec.id.startsWith('idler') ? 0.0058 : 0.006;
-  const g = gear(spec.teeth, spec.radius, 2 * half, bore);
+  const g = gear(spec.teeth, spec.radius, 0.012, bore);
   // hub collars either side, so the gear does not look like a washer
   const collar = (z0: number, z1: number) =>
     latheX(
@@ -287,7 +292,7 @@ export function gearGeometry(spec: GearSpec): THREE.BufferGeometry {
       ],
       20,
     ).rotateY(-Math.PI / 2);
-  return merge([g, collar(half, 0.01), collar(-0.01, -half)]);
+  return merge([g, collar(0.006, 0.01), collar(-0.01, -0.006)]);
 }
 
 /** Large ring gear behind the propeller: the starter drives the engine through it. */

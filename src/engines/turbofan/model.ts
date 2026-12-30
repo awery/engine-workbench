@@ -66,8 +66,12 @@ export const BYPASS_INNER: [number, number][] = [
   [0.0, 0.52],
   [-0.3, 0.528],
   [BYPASS_EXIT.z, BYPASS_EXIT.rInner],
-  [-0.8, 0.5],
-  [-1.1, 0.472],
+  // full as far as the turbine's last stage, which is the widest part of the core, then in to the nozzle
+  [-0.8, 0.506],
+  [-1.04, 0.496],
+  [-1.14, 0.484],
+  [-1.19, 0.473],
+  [-1.22, 0.463],
   [CORE_EXIT.z, CORE_EXIT.rOuter + 0.012],
 ];
 
@@ -508,10 +512,15 @@ export function bypassInnerWallGeometry(): THREE.BufferGeometry {
   return latheZ(p, 96);
 }
 
-/** The cowl round the hot end of the core, from the bypass exit to the core nozzle. */
+/**
+ * The cowl round the hot end of the core, from the bypass exit to the core nozzle. Behind the
+ * turbine case it is itself the wall of the core stream; in front of that it steps out round the
+ * case, the struts of the rear frame and the cooling ring.
+ */
 export function coreCowlGeometry(): THREE.BufferGeometry {
   const p: [number, number][] = BYPASS_INNER.slice(6).map(([z, r]) => [z, r]);
-  p.push([CORE_EXIT.z, CORE_EXIT.rOuter], [-1.22, 0.446], [-1.1, 0.462], [-0.8, 0.49], [BYPASS_EXIT.z, BYPASS_EXIT.rInner - 0.01]);
+  const zCase = -1.2205;
+  p.push([CORE_EXIT.z, CORE_EXIT.rOuter], [zCase, 0.4452], [zCase, 0.4545], [-1.19, 0.4675], [-1.14, 0.476], [-1.04, 0.487], [-0.8, 0.496], [BYPASS_EXIT.z, BYPASS_EXIT.rInner - 0.01]);
   return latheZ(p, 96);
 }
 
@@ -713,8 +722,11 @@ const PYLON: [number, number][] = [
   [0.7, 1.5],
   [-0.9, 1.5],
   [-1.15, 1.28],
-  [-1.15, 0.47],
-  [-0.52, 0.51],
+  // the foot reaches into the core cowl, and is cut to its round
+  [-1.15, 0.459],
+  [-1.04, 0.473],
+  [-0.8, 0.483],
+  [-0.52, 0.487],
   [-0.52, 0.94],
 ];
 export const PYLON_HALF_WIDTH = 0.1;
@@ -755,7 +767,11 @@ function sideExtrusion(outline: [number, number][], halfWidth: number, bevel: nu
 
 export function pylonGeometry(): THREE.BufferGeometry {
   const w = PYLON_HALF_WIDTH;
-  return subtract(sideExtrusion(PYLON, w, 0.012), sideExtrusion(inset(PYLON, 0.03), w - 0.02, 0.004));
+  // it stands on the core cowl, and ends half-way into the cowl's wall
+  const cowl: [number, number][] = BYPASS_INNER.slice(6).map(([z, r]) => [z, r - 0.005]);
+  const [front, back] = [BYPASS_EXIT.z + 0.1, CORE_EXIT.z];
+  const inCowl = latheZ([[front, 0], [front, cowl[0][1]], ...cowl, [back, 0]], 96);
+  return subtract(sideExtrusion(PYLON, w, 0.012), sideExtrusion(inset(PYLON, 0.03), w - 0.02, 0.004), inCowl);
 }
 const BIFURCATION: [number, number][] = [
   [0.3, 0.5],

@@ -68,6 +68,20 @@ describe('flat-four model geometry', () => {
     check('ringGear', crank.ringGearGeometry());
   }, 60000);
 
+  it('has every two gears mesh as driver and driven, or stand clear of one another', () => {
+    const G = crank.GEARS;
+    // the tips of the teeth stand 0.9 modules outside the pitch circle, see gear()
+    const tip = (g: crank.GearSpec) => g.radius * (1 + 1.8 / g.teeth);
+    for (const [i, a] of G.entries()) {
+      for (const b of G.slice(i + 1)) {
+        const apart = Math.hypot(a.x - b.x, a.y - b.y);
+        const pair = `${a.id} and ${b.id}`;
+        if (a.drivenBy === b.id || b.drivenBy === a.id) expect(Math.abs(apart - a.radius - b.radius), `${pair} mesh`).toBeLessThan(0.0001);
+        else expect(apart - tip(a) - tip(b), `${pair} stand clear`).toBeGreaterThan(0.002);
+      }
+    }
+  });
+
   it('builds induction and exhaust', () => {
     check('carbBody', ind.carbBodyGeometry());
     check('floatBowl', ind.floatBowlGeometry());
